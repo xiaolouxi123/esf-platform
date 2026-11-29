@@ -333,11 +333,15 @@ function reportLastUpdateFailure() {
   }
   const target = String(info.targetVersion || '').trim();
   const installed = String(info.installedVersion || '').trim();
-  updateLog('WARN', `上次更新失败已回滚 target=${target || '-'} installed=${installed || '-'}`);
+  const reason = String(info.reason || '').trim();
+  updateLog('WARN', `上次更新失败已回滚 target=${target || '-'} installed=${installed || '-'} reason=${reason || '-'}`);
+  const crash = reason === 'start-crash';
   const options = {
     type: 'warning',
     title: '更新没有完成',
-    message: `上次更新到 ${target ? `v${target}` : '新版本'} 没有成功，已经退回${installed ? ` v${installed}` : '旧版本'}。`,
+    message: crash
+      ? `新版本 ${target ? `v${target}` : ''} 启动失败，已经退回${installed ? ` v${installed}` : '旧版本'}。`
+      : `上次更新到 ${target ? `v${target}` : '新版本'} 没有成功，已经退回${installed ? ` v${installed}` : '旧版本'}。`,
     detail: '账号和游戏文件不受影响。可以稍后再试一次更新，或到官网下载完整安装包覆盖安装。',
     buttons: ['知道了'],
     defaultId: 0,

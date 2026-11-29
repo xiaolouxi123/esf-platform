@@ -832,3 +832,85 @@
 - 不要在未做 HTTPS/举报/屏蔽前开放公测。
 
 （完）
+
+---
+
+## 19. 入口实施方案（2026-11-30 定稿）
+
+本节把 §4（入口）、§5（未读）、§18（落点）收敛成可直接施工的方案。此前 §17 问题清单里的第 1 条（A 还是 B）在此关闭：**采用方案 A，新增独立 rail 槽位**，理由是频道不是 IM、语义不该变宽；且方案 B 会让「频道」徽标同时背两个数字，失败模式比 A 多。
+
+### 19.1 入口位置与几何（不改动任何现有入口）
+
+- 顺序：龙珠 → 地图 → 频道 → **私聊** → 插件 → 弹性空隙 → 雷达/设置。私聊插在 频道 与 插件 之间，`esf-launcher/src/components/Lobby.jsx` 里位于频道按钮（约 1050 行）之后、插件按钮（约 1062 行）之前。
+- 尺寸：直接复用 `.game-tile game-tile--tool`（`src/App.css:7177` 44×42），不新增尺寸变量、不改 `.game-rail` 的 gap/padding。
+- 内容：`<Icon name="chat" size={18} />` + `<small>私聊</small>`；进入私聊页后 small 改成「返回」，与频道/插件现有写法一致。
+- 徽标：复用 `.game-badge`（`src/App.css:4649`，`position:absolute; top:1px; right:1px`），因此出现/消失**不参与布局**；三种状态（无徽标 / 1 位数字 / 99+）下 `getBoundingClientRect()` 宽高与 x/y 必须完全一致。
+- 配色：沿用现有 `.game-badge` 的红 `#ff4d5e`，不引入 §5.3 的橙色 `--dm-accent`。橙色在这个界面里已经被段位/头衔占用，再加一个橙色点会和「在线」语义打架（现有在线点已是绿色）。若后续确定要橙色，必须同时改 `--accent` 体系，不能只给私聊开小灶。
+- 未登录：整个 tile 不渲染（不留空槽），已登录但零会话：tile 显示、无徽标。
+
+### 19.2 私聊页结构（activePage === 'dm'）
+
+沿用现有 workspace 三栏：左 rail 不变、右侧成员栏常驻（产品约束），中间内容区改为两栏。
+
+- 会话列表 288px，独立滚动：
+  - 行高 56px，含 32px 头像、游戏名（角色色）、最后一条预览（单行省略）、相对时间、右侧未读圆点+数字；
+  - 排序：最近消息时间倒序；无消息的新会话按创建时间倒序；
+  - 空态：「还没有私聊」+ 说明「在右侧成员列表点头像，进资料卡后选『发私聊』」，不放按钮跳走以免打断。
+- 会话区：
+  - 头部 44px：头像、游戏名、在线点、角色 label、「…」菜单（屏蔽 / 举报 / 拉黑后仍显示历史）；
+  - 消息区：自己气泡右对齐、对方左对齐，左侧 2px 角色色边条（与成员卡身份色同源）；每条显示时间只在间隔 >5 分钟时出现；发送中显示灰点、失败显示红色重试；
+  - 输入区：多行 textarea，Enter 发送、Shift+Enter 换行（与频道一致），2000 字上限 + 剩余字数在 >1800 时才显示；
+  - 未选中会话时显示右侧空白态插画，不显示输入框。
+
+### 19.3 发起私聊的三个入口
+
+1. 成员资料卡底部「发私聊」主按钮（`src/components/MemberSidebar.jsx:895-1010` 的 modal 内），点后关闭 modal 并 `setPage('dm')` + 打开/创建会话；
+2. 右侧成员列表行悬停出现的小气泡按钮（可选，P2；先不做，避免成员栏拥挤）；
+3. 私聊页空态文案引导（见上），不额外放跳转按钮。
+
+其他位置（约战房间、排行榜）本期不加入口，避免入口爆炸。
+
+### 19.4 未读模型（服务端真实，客户端不做真相）
+
+- 表（`server/sql/046_dm.sql`）：
+  - `dm_conversations(id PK, user_low_id, user_high_id, created_at, last_message_at, last_message_id, UNIQUE(user_low_id,user_high_id))` —— 用规范化 id 对保证两人只有一条会话；
+  - `dm_participants(conversation_id, user_id, last_read_message_id, blocked_at, muted_until, PRIMARY KEY(conversation_id,user_id))`；
+  - `dm_messages(id PK AUTO_INCREMENT, conversation_id, sender_id, body, created_at, deleted_at, INDEX(conversation_id,id))`。
+- 未读定义：`SELECT COUNT(*) FROM dm_messages m JOIN dm_participants p ON p.conversation_id=m.conversation_id AND p.user_id=? WHERE m.conversation_id=? AND m.id > p.last_read_message_id AND m.sender_id<>? AND m.deleted_at IS NULL`。
+- 徽标数字：所有会话未读之和；`>99` 显示 `99+`，`title`/`aria-label` 用完整数字。
+- 已读上报：进入会话即 `POST /dm/conversations/:id/read {lastMessageId}`；页面可见且停留时收到新消息也立即上报（避免「看着消息还挂着未读」）；页面隐藏时不报。
+- 客户端禁止本地减未读后不回服务端（§18.3）：徽标只信 `/api/dm/summary` 的返回值，本地只做乐观 +1 并 3 秒后以服务端为准回滚。
+- 轮询：页面可见时 30s 拉一次 summary；会话打开时 4s 增量拉消息（复用现有 6s 频道的写法，但私聊更频繁一档）；页面隐藏全部暂停（现有 `document.visibilityState` 写法可复用）。
+- 兼容：频道未读也按同一套 read 表改造（`chat_read_states`），否则会出现「频道未读靠 localStorage、私聊靠服务端」两套语义。
+
+### 19.5 API 契约（`server/src/routes/dm.js`）
+
+| 方法 | 路径 | 说明 | 主要错误 |
+| --- | --- | --- | --- |
+| GET | `/api/dm/summary` | `{totalUnread, conversations:[{id,peer,unread,last}]}` 供徽标与列表 | 401 |
+| POST | `/api/dm/conversations` | `{userId}`，get-or-create，返回 `{id, peer}` | 400 SELF_DM / 404 USER_NOT_FOUND / 403 BLOCKED |
+| GET | `/api/dm/conversations/:id/messages` | `?before=&limit=50`，返回 `{messages, hasMore}` | 403 NOT_MEMBER |
+| POST | `/api/dm/conversations/:id/messages` | `{body}`，事务内插入 + 更新 last_message_* | 429 DM_RATE_LIMIT / 403 BLOCKED_BY_PEER / 400 EMPTY |
+| POST | `/api/dm/conversations/:id/read` | `{lastMessageId}` | 403 NOT_MEMBER |
+| POST | `/api/dm/conversations/:id/block` | `{blocked:true/false}` | 400 SELF |
+| POST | `/api/dm/messages/:id/report` | `{reason}`，落 audit + 消息快照 | 404 |
+
+限流：30 条/分钟/会话、100 条/小时/用户；文本转义，禁止 HTML；长度 2000；禁止空/全空白。
+
+### 19.6 分期与验收
+
+- 第 1 期（服务端，1.5 人日）：4 张表 + dm.js service + 路由 + 审计 + 单测（未读/权限/幂等/限流）。
+- 第 2 期（客户端入口与列表，1 人日）：rail tile + 徽标 + 会话列表 + 空态 + summary 轮询；成员卡「发私聊」。
+- 第 3 期（会话页，1.5 人日）：消息区、发送、已读上报、失败重试、键盘与滚动。
+- 第 4 期（安全，1 人日）：屏蔽/举报/限流回显 + 管理台只读快照。
+- 验收清单：
+  1. 1366×768 与 1180×780 下三种徽标状态 tile 的 bbox 完全一致；
+  2. 两个账号互发 20 条后重启启动器，未读数字与最后已读位置不变；
+  3. 未登录看不到入口、不发请求；
+  4. 被屏蔽方发送返回 403 且界面有明确提示；
+  5. 举报后台能看到消息快照（不是只存 id）；
+  6. 频道未读改造后，清缓存/换设备数字不跳变。
+
+### 19.7 与频道三栏的关系
+
+频道三栏（`ChatPanel.jsx:1-100` 仍是单频道 + 6s 轮询）与私聊共用「会话列表 + 消息区 + 服务端 read 状态」，因此**先做频道三栏的服务端未读，再做私聊**，可以少写一遍列表与 read 逻辑；两边不要并行开工，否则 CSS 与状态管理会打架。

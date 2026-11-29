@@ -315,6 +315,30 @@ check('就地更新脚本：装前备份、装后校验版本、失败还原，�
   assert.ok(restoreAt < relaunchAt, '先还原再重启，否则又会拉起坏掉的 exe');
 });
 
+check('就地更新脚本：装成功也要看能不能启动，20 秒内退出就回滚', () => {
+  const script = core.buildApplyUpdateScript({
+    installer: 'C:\\tmp\\setup.exe',
+    appDir: 'C:\\FCX\\ESF平台 0.62',
+    exeName: 'ESF 平台.exe',
+    pid: 7,
+    readyFile: 'C:\\Temp\\esf-update-1\\ready.txt',
+    targetVersion: '0.6.63',
+    backupDir: 'C:\\Users\\x\\AppData\\Roaming\\esf-launcher\\update-backup',
+    failureMarker: 'C:\\Users\\x\\AppData\\Roaming\\esf-launcher\\update-failed.json',
+  });
+  const startAt = script.indexOf('$newProc = Start-Process -FilePath $exePath -PassThru');
+  const waitAt = script.indexOf('Start-Sleep -Seconds 20');
+  const aliveAt = script.indexOf('$alive = -not $newProc.HasExited');
+  const crashAt = script.indexOf('new version crashed on start');
+  assert.ok(startAt > 0, '启动新版本必须带 -PassThru 才能观察存活');
+  assert.ok(waitAt > startAt, '启动后要等一段时间再判断');
+  assert.ok(aliveAt > waitAt, '等待之后才取存活状态');
+  assert.ok(crashAt > aliveAt, '确认退出后才走回滚分支');
+  assert.ok(script.includes("reason = 'start-crash'"), '启动即崩的标记要说明原因');
+  const removeAt = script.indexOf('Remove-Item -LiteralPath $backupDir -Recurse -Force');
+  assert.ok(removeAt > aliveAt, '备份只能在新版本存活确认后再删，否则没法回滚');
+});
+
 check('就地更新脚本：版本号只比前三段数字，0.6.62.0 与 0.6.62 等价', () => {
   const script = core.buildApplyUpdateScript({
     installer: 'a.exe',
