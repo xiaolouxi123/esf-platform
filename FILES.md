@@ -1,114 +1,106 @@
-# 文件说明
+# 目录与文件说明
 
-GitHub 仓库根目录的文件列表显示的是每个文件**最后一次提交信息**，不是文件描述。  
-下面按目录列出每个文件的用途，后续新增文件请同步更新本表。
+GitHub 文件列表显示的是每个文件**最后一次提交信息**，不是用途说明。本文件按目录解释各部分的职责，只在"单个文件承担关键职责"时才逐个列出。
 
-## 根目录
+> 维护约定：新增目录或关键文件请同步本表；只做功能微调不必逐文件登记，避免表格随版本漂移。
+> 文档该读哪一份见 [docs/README.md](docs/README.md)，当前状态见 [docs/kb/current-state.md](docs/kb/current-state.md)。
 
-| 文件 | 说明 |
-|---|---|
-| `README.md` | 项目总览、架构、本地开发、测试、安全说明 |
-| `CONTRIBUTING.md` | 分支、提交、PR、代码风格、密钥规范 |
-| `SECURITY.md` | 漏洞报告方式与生产部署安全建议 |
-| `LICENSE` | MIT 许可证 |
-| `CHANGELOG.md` | 版本更新记录 |
-| `FILES.md` | 本文件，逐文件说明 |
-| `.gitignore` | 忽略依赖、构建产物、数据库、密钥、安装包 |
-
-## `.github`
+## 根目录（文档）
 
 | 文件 | 说明 |
 |---|---|
-| `workflows/ci.yml` | GitHub Actions：启动器 lint/test/build + 后端 MySQL 测试 |
+| `README.md` | 项目总览、架构、本地开发、测试、运维与安全入口 |
+| `CHANGELOG.md` | 版本变更记录（发版必须追加） |
+| `PROJECT_STATUS.md` | 纯指针：指向 `docs/kb/index.md` 与 `current-state.md` |
+| `DESIGN.md` / `PRODUCT.md` | 设计原则与产品定位 |
+| `CONTRIBUTING.md` / `SECURITY.md` | 协作规范、漏洞报告与部署安全建议 |
+| `AGENTS.md` | 给 AI/新接手的工程约束（编码、测试、发布流程） |
+| `FILES.md` | 本文件 |
+| `PROJECT_REPORT.md` | 已作废的历史报告，仅作参考 |
 
-## `amxx`
-
-| 文件 | 说明 |
-|---|---|
-| `esf_platform_auth.sma` | 平台身份校验：读取 `_platform_token`、消费 token、记录在线时长、可选昵称一致性 |
-| `esf_ranked_lock.sma` | 排位比赛锁服：只允许本场参赛玩家进入 |
-| `esf_gamemode.sma` | 启动后兜底应用 `esf_force_gamemode`（0 混战 / 2 组队） |
-| `test_ranked.sma` | 1v1/2v2 比赛逻辑、队伍 HUD、平台战绩回写、结束 5 秒 quit |
-| `test_ranked-history.md` | 原 `test.sma` 的历史更新记录（从文件头移出） |
-| `README.md` | AMXX 插件编译、配置、行为说明 |
-| `local-verify.cjs` | 本机 listen server 的 token 验证辅助脚本 |
-
-## `esf-launcher`
+## `.github/workflows`
 
 | 文件 | 说明 |
 |---|---|
-| `main.cjs` | Electron 主进程：窗口、托盘、游戏启动/结束、更新、IPC |
+| `ci.yml` | 启动器 lint/test/build + 后端 MySQL 测试 |
+| `release.yml` | 打 tag 后构建安装包、发 GitHub Release、写 `latest.yml` |
+| `pages.yml` | 官网 GitHub Pages 部署 |
+| `uptime.yml` | 公网 API / 官网 / 更新源 / 备份心跳探测 |
+| `repair-blockmaps.yml` | 修复 Release 附件 blockmap 的补救流程 |
+
+## `esf-launcher`（Electron 客户端）
+
+| 路径 | 说明 |
+|---|---|
+| `main.cjs` | 主进程：窗口/托盘、游戏启动与结束、自动更新、IPC |
 | `preload.js` | 暴露给渲染层的安全 IPC API |
 | `api.cjs` | 后端 HTTP 客户端与统一错误处理 |
-| `store.cjs` | 本地设置与登录态（safeStorage） |
-| `launcher-core.cjs` | 纯 Node 逻辑：launcher.cfg、启动参数、game.cfg 模式写入、目录识别 |
-| `src/App.jsx` | 应用入口、登录态、页面切换 |
-| `src/components/Lobby.jsx` | 大厅主界面、开图、服务器、成员/频道/排位入口 |
-| `src/components/RankedPage.jsx` | 排位天梯：匹配、座位、竞猜、排行榜 |
-| `src/components/ServerHall.jsx` | 服务器大厅与房间详情 |
-| `src/components/ServerRoomList.jsx` | 房间列表、排位座位、锁定状态 |
-| `src/components/MemberSidebar.jsx` | 成员名单、头衔、右键管理、资料卡 |
-| `src/components/ChatPanel.jsx` | 大厅频道聊天 |
-| `src/components/AdminPanel.jsx` | 管理台：玩家、头衔、资源审核、审计 |
-| `src/components/SettingsDrawer.jsx` | 设置抽屉：目录、API、头像、插件、更新 |
-| `src/components/LoginPage.jsx` | 登录页 |
-| `src/components/RegisterPage.jsx` | 注册页 |
-| `src/App.css` | 全局样式与页面样式 |
-| `scripts/shot.cjs` | 无头截图/回归截图脚本 |
-| `scripts/mock-preload.cjs` | 截图用 mock API |
-| `tests/` | 启动器核心与 IPC 测试 |
+| `store.cjs` | 本地设置与登录态（safeStorage）、默认地址与迁移 |
+| `launcher-core.cjs` | 纯 Node 逻辑：`launcher.cfg`、启动参数、目录识别、更新脚本生成 |
+| `archive.cjs` | 本地演示录像/存档相关逻辑 |
+| `config.json` | 打包期注入的构建配置 |
+| `src/` | React 界面：`App.jsx` 入口，`components/` 页面与面板（大厅、排位、比赛、管理台、成员/频道等），`lib/` 纯前端工具（格式化、地图、排位缓存、音效），`styles/` 样式 |
+| `build/installer.nsh` | NSIS 安装脚本定制（安装前结束进程等） |
+| `build/update-fix/` | 更新链路修复用的辅助产物 |
+| `scripts/` | 开发工具：截图/回归（`shot.cjs`、`cdp-shot.cjs`）、mock API、审核版构建（`build-review.mjs`）、字体与死 CSS 审计 |
+| `tests/` | `node --test` 用例：核心逻辑、IPC/主进程、比赛流程、存档 |
 
-## `server`
+## `server`（后端）
+
+| 路径 | 说明 |
+|---|---|
+| `src/app.js` / `src/server.js` | Express 应用（路由挂载、Range 更新下载）与启动入口 |
+| `src/env.js` / `src/db.js` | 环境变量校验、MySQL 连接池 |
+| `src/routes/` | 全部 API：`auth`、`me`、`servers`、`launch`、`members`、`presence`、`titles`、`economy`、`ranked`、`ranks`、`challenges`、`assets`、`admin`、`ops`、`plugins`、`chat`、`favorites`、`config`、`health` |
+| `src/services/` | 业务核心：`tokenService`、`ranked`、`challenges`、`arena`、`economy`、`platform`、`sessions`、`invites`、`mail`、`totp`、`audit`、`serverPoller` |
+| `src/middleware/` | `auth`、`roles`、`rateLimit`、`securityHeaders`、`errorHandler` |
+| `src/lib/` | 密码、错误类型、查询防注入等基础件 |
+| `scripts/` | 迁移（`migrate.js`）、本地 MySQL（`dev-db.cjs`）、冒烟（`smoke.cjs`、`smoke-updates.cjs`）、验收模拟、运维小工具 |
+| `sql/` | 初始 schema、种子与增量迁移 SQL（编号顺序执行） |
+| `test/` | 后端 API / 排位 / 比赛 / 资源 / 更新测试 |
+| `updates/` | 更新产物目录（git 忽略），由发布流程写入 |
+
+## `amxx` / `deploy`（游戏服）
+
+| 路径 | 说明 |
+|---|---|
+| `amxx/*.sma` | 插件源码：平台鉴权、排位锁服、比赛逻辑（`test_ranked.sma`）、gamemode 兜底 |
+| `amxx/tools/` | 编译、安装、ASCII 日志映射等脚本 |
+| `deploy/deploy-esf-server.ps1` | Windows 服务器一键部署（Node/MySQL/服务/防火墙） |
+| `deploy/backup/` | 每日 `mysqldump` + SHA-256 + 保留策略、恢复演练脚本与说明 |
+| `deploy/ops-agent/` | 服务器端 ops agent 安装与实现 |
+| `deploy/security/` | 管理员口令轮换等安全脚本 |
+| `deploy/amxx/`（gitignore） | 含数据库密码的 AMXX 安装包，仅私下分发 |
+
+隧道与本地测试辅助（`start-tunnel.ps1`、`tunnel-watch.ps1`、`启动本地测试服.bat` 等）也在 `deploy/`。
+
+## `scripts`（仓库级发布/工具）
 
 | 文件 | 说明 |
 |---|---|
-| `src/app.js` | Express 应用、路由挂载、Range 更新下载 |
-| `src/server.js` | 启动入口 |
-| `src/env.js` | 环境变量解析与校验 |
-| `src/db.js` | MySQL 连接池 |
-| `src/middleware/auth.js` | JWT 鉴权、token_version 失效 |
-| `src/routes/auth.js` | 注册、登录、登出 |
-| `src/routes/me.js` | 当前用户、资料、战绩、头像 |
-| `src/routes/servers.js` | 服务器列表、A2S 查询、排位占用 |
-| `src/routes/launch.js` | 连服 token 签发 |
-| `src/routes/members.js` | 成员名册、详情、格斗等级 |
-| `src/routes/presence.js` | 在线心跳、金币结算 |
-| `src/routes/titles.js` | 头衔 CRUD / 授予 |
-| `src/routes/economy.js` | 金币钱包/流水 |
-| `src/routes/ranked.js` | 排位匹配、准备、竞猜、观战、结算 |
-| `src/routes/assets.js` | 模型/声音/特效上传、审核、安装 |
-| `src/routes/admin.js` | 管理台、审计、平台设置 |
-| `src/routes/chat.js` | 大厅频道 |
-| `src/routes/health.js` | 健康检查 |
-| `src/services/tokenService.js` | token 签发、服务器校验、排位锁 |
-| `src/services/economy.js` | 金币钱包、在线时长结算 |
-| `src/services/ranked.js` | 排位匹配算法、比赛、竞猜、排行榜 |
-| `src/services/platform.js` | 公告/维护设置 |
-| `scripts/migrate.js` | 建表、补列、权限、结算存储过程 |
-| `scripts/dev-db.cjs` | 本地 MySQL 开发实例 |
-| `scripts/smoke.cjs` | 全链路冒烟 |
-| `scripts/smoke-updates.cjs` | 更新源冒烟 |
-| `test/` | 后端 API / 排位 / 更新测试 |
-| `sql/` | 初始 SQL schema 与种子数据 |
+| `release.ps1` | 统一发版入口：版本同步 → 校验 → 构建 → 发布 |
+| `check-versions.cjs` | 12 项版本一致性校验，发版前必须全 PASS |
+| `sync-versions.cjs` | 跨端版本号同步 |
+| `build-server-bundle.cjs` / `.py` | 生成服务器部署包 |
+| `update-releases.js` / `announce-release.cjs` | 更新源与公告相关脚本 |
+| `publish-amxx.ps1` | AMXX 构建产物发布 |
 
-## `deploy`
+## `docs`
 
-| 文件 | 说明 |
+| 路径 | 说明 |
 |---|---|
-| `deploy-esf-server.ps1` | Windows 服务器一键部署（Node/MySQL/服务/防火墙） |
-| `backup/backup-db.ps1` | 每日 mysqldump、SHA-256、保留、可选异地复制 |
-| `backup/verify-backup.ps1` | 临时库恢复演练（建库/导入/计数/删库） |
-| `backup/README.md` | 备份、计划任务、恢复与故障排查 |
-| `amxx/`（gitignore） | 含数据库密码的 AMXX 安装包，不进入公开仓库 |
-
-> `deploy/amxx` 被 `.gitignore` 排除；插件源码在 `amxx/`，安装包请私下分发。
+| `README.md` | **文档入口与阅读顺序**（先读它） |
+| `HANDOFF-2026-11-30.md` | 最近一次交接总览：现状、约束、P0 清单、下一步 |
+| `kb/` | 知识库：`current-state.md`（当前版本与线上状态）、`index.md`、`log.md`、`decision/`、`pattern/`、`environment/`、`debugging/` |
+| `design/` | 设计稿与规格：`ESF-UI-SPEC-v2.md`、各页面 HTML/PNG/PDF、`mockups/` 视觉参考 |
+| `archive/` | 已归档历史文档（只读，不要"纠正"归档内容） |
+| 其余 `*.md` | 专题文档：验收（`ACCEPTANCE-*`）、监控、发布流程、评审流程、性能/资源审计、比赛方案等 |
 
 ## `website`
 
 | 文件 | 说明 |
 |---|---|
-| `index.html` | 官网单页：产品介绍、功能、排位、下载、更新日志 |
-| `assets/icon.png` | 官网品牌图标 |
-| `assets/ranked.png` | 排位界面展示图 |
-| `assets/dashboard.png` | 大厅界面展示图 |
-| `README.md` | 域名 / HTTPS / 更新源接入说明 |
+| `index.html` / `privacy.html` | 官网单页与隐私页 |
+| `assets/` | 官网品牌图与界面展示图 |
+| `version.json` | 官网展示的版本信息 |
+| `sitemap.xml` / `robots.txt` | 搜索引擎相关 |

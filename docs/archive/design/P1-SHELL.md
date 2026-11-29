@@ -37,11 +37,11 @@ author: "设计系统 v1 · 阶段 P1"
 
 改造前（0.4.13 线上版）：导航是描边高亮，顶栏右侧只有用户胶囊。
 
-![改造前](mockups/app-before.png)
+![改造前](../../design/mockups/app-before.png)
 
 改造后（P1，真实客户端截图）：整块橙色选中态、金币与在线胶囊、rail 选中发光。
 
-![改造后](mockups/app-after-p1.png)
+![改造后](../../design/mockups/app-after-p1.png)
 
 ## 验收清单
 

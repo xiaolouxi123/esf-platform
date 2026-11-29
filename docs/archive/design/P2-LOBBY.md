@@ -45,21 +45,21 @@ author: "设计系统 v1 · 阶段 P2"
 
 改造前（P1 外壳 + 旧大厅排布）：hero 在快捷卡下面，HUD 挤在右上角，收藏卡是一张 1.15fr 的大卡。
 
-![改造前](mockups/app-after-p1.png)
+![改造前](../../design/mockups/app-after-p1.png)
 
 改造后（P2，真实客户端 1320×900）：hero 置顶、三 HUD 贴底、主 CTA 在右下，快捷三卡等宽，公告卡收在首屏底部。
 
-![改造后](mockups/app-after-p2.png)
+![改造后](../../design/mockups/app-after-p2.png)
 
 最小宽度 1180×780：导航收成一行，快捷卡与房间表不横向溢出（高度不足时纵向滚动）。
 
-![1180](mockups/app-after-p2-1180.png)
+![1180](../../design/mockups/app-after-p2-1180.png)
 
 长公告折叠态：超出两行才在卡头出现「展开全文」，展开后回到完整文本并变回「收起」，页面高度不变。
 
-![公告折叠](mockups/app-after-p2-notice.png)
+![公告折叠](../../design/mockups/app-after-p2-notice.png)
 
-![公告展开](mockups/app-after-p2-notice-open.png)
+![公告展开](../../design/mockups/app-after-p2-notice-open.png)
 
 ## 验收清单
 

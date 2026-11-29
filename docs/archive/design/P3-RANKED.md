@@ -38,19 +38,19 @@ author: "设计系统 v1 · 阶段 P3"
 
 空闲态（真实客户端 1320×900，青铜 900 分、5 场战绩）：段位轨道、三个 HUD、模式切换与开始匹配同屏；hero 吃掉多余高度，页面底部不留空带。后两张用模拟数据（黄金 1380）复现匹配中与对局已找到，版式与真实客户端一致。
 
-![空闲](mockups/app-after-p3.png)
+![空闲](../../design/mockups/app-after-p3.png)
 
 匹配中：hero 换成「2v2 · 已等待 23 秒」+ 取消匹配，主体顶部是一条雷达条，战绩仍在原位。
 
-![匹配中](mockups/app-after-p3-queue.png)
+![匹配中](../../design/mockups/app-after-p3-queue.png)
 
 对局已找到：hero 换成「等待全员准备」，主体换成 A/B 队座位、已准备计数与操作按钮。
 
-![对局已找到](mockups/app-after-p3-match.png)
+![对局已找到](../../design/mockups/app-after-p3-match.png)
 
 最小宽度 1180×780：hero 高度与字号收缩，右列保留排行榜与规则，不出现横向溢出。
 
-![1180](mockups/app-after-p3-1180.png)
+![1180](../../design/mockups/app-after-p3-1180.png)
 
 ## 验收清单
 

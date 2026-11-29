@@ -45,19 +45,19 @@ author: "ESF 平台"
 
 ### 列表：从「左说明右表单 + 卡片网格」到「三行表单 + 一张表」
 
-![改前 · 左说明右表单 + 卡片网格](mockups/app-before-p4.png)
+![改前 · 左说明右表单 + 卡片网格](../../design/mockups/app-before-p4.png)
 
-![改后 · 列表态](mockups/app-after-p4.png)
+![改后 · 列表态](../../design/mockups/app-after-p4.png)
 
 ### 房内
 
-![等待中 · 2/4 人](mockups/app-after-p4-room.png)
+![等待中 · 2/4 人](../../design/mockups/app-after-p4-room.png)
 
-![进行中 · 3/4 人](mockups/app-after-p4-live.png)
+![进行中 · 3/4 人](../../design/mockups/app-after-p4-live.png)
 
 ### 最小宽度
 
-![1180×780](mockups/app-after-p4-1180.png)
+![1180×780](../../design/mockups/app-after-p4-1180.png)
 
 ## 验收清单
 

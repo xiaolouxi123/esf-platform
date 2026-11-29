@@ -43,17 +43,17 @@ author: "ESF 平台"
 
 ### 整页
 
-![改前 · 四格统计 + 独立查询 + 卡片列表](mockups/app-before-p5.png)
+![改前 · 四格统计 + 独立查询 + 卡片列表](../../design/mockups/app-before-p5.png)
 
-![改后 · 1320×900](mockups/app-after-p5.png)
+![改后 · 1320×900](../../design/mockups/app-after-p5.png)
 
 ### 添加服务器
 
-![点 hero 的添加服务器：表单在左卡内展开并聚焦](mockups/app-after-p5-add.png)
+![点 hero 的添加服务器：表单在左卡内展开并聚焦](../../design/mockups/app-after-p5-add.png)
 
 ### 最小宽度
 
-![1180×780](mockups/app-after-p5-1180.png)
+![1180×780](../../design/mockups/app-after-p5-1180.png)
 
 ## 验收清单
 
