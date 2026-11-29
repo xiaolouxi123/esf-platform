@@ -1,6 +1,6 @@
 /* ============================================================
    ESF 设计系统 · P0 设计令牌
-   来源：docs/design/ESF-UI-AUDIT.md + docs/design/mockups/tokens.css
+   来源：docs/archive/design/ESF-UI-AUDIT.md + docs/design/mockups/tokens.css（审计已归档，token 本身仍为现行）
    规则：新增/修改样式一律引用这里的 token，不再写裸色值。
    旧变量名（--bg-0/--panel/--accent…）保持兼容，只换取值。
    ============================================================ */

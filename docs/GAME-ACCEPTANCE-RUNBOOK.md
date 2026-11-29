@@ -1,6 +1,6 @@
 # 游戏侧验收 Runbook（需本机人工执行）
 
-- 目的：补齐 `docs/ACCEPTANCE-SIM-2026-11-11.md` 中 **API 层无法覆盖**的 4 项
+- 目的：补齐 `docs/archive/assessment/ACCEPTANCE-SIM-2026-11-11.md` 中 **API 层无法覆盖**的 4 项
 - 日期：2026-11-11
 - 结论先说：**这 4 项不能靠脚本代跑**。需要两个真实游戏客户端进服、看 HUD 与控制台输出，
   由人确认结果。本文档把步骤、命令、观察点与证据模板固定下来，便于一次跑完并归档。
@@ -23,7 +23,7 @@
 - `esf-launcher` 的 `--test-profile` 提供独立登录态，不碰正式账号
 
 > **安全**：全程使用本地 dev 库与本地 API，**不要连生产库或生产 API**。
-> 测试账号用一次性名字，跑完按 `docs/ACCEPTANCE-SIM-2026-11-11.md` 的清理方式删除。
+> 测试账号用一次性名字，跑完按 `docs/archive/assessment/ACCEPTANCE-SIM-2026-11-11.md` 的清理方式删除。
 
 ## 关键约束：双开会互相覆盖 token
 
@@ -123,4 +123,4 @@ node amxx/local-verify.cjs <tokenA> 测试A esf_cell
 ```
 
 跑完把结果回写 `docs/kb/current-state.md` 待办 1 与 `docs/kb/log.md`，并更新
-`docs/ACCEPTANCE-SIM-2026-11-11.md` 的「仍需验证」清单。
+`docs/archive/assessment/ACCEPTANCE-SIM-2026-11-11.md` 的「仍需验证」清单。

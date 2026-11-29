@@ -2,7 +2,7 @@
 
 当前源码 `BUILD` = **0.54**（含开局自动分边修复 + 本地 listen server 开房放行）。
 0.53 包已上传更新源；0.54 只影响本地开房，**暂未上传生产**（生产是 dedicated server，本来就不触发该问题）。
-发布清单见 `docs/RELEASE-2026-11-11.md`，唯一权威状态见 `docs/kb/current-state.md`。
+发布清单见 `docs/kb/pattern/release-amxx.md`，唯一权威状态见 `docs/kb/current-state.md`；2026-11-11 的旧发布清单已归档到 `docs/archive/release/RELEASE-2026-11-11.md`。
 `esf_platform_auth.sma` / `esf_ranked_lock.sma` 的 `BUILD` = `"0.54"`，
 `esf_ranked_lock.sma` 的 `VERSION` = `"1.3.0"`；`test_ranked.sma` 沿用 FCX_BATTLE `1.2.0-r14` 基线。
 构建方式：amxxpc 1.10.0.5392 + `-d1` + UTF-8 无 BOM 直编（详见下文「构建链现状」）。
@@ -195,7 +195,7 @@ EXECUTE ON PROCEDURE esf_platform.settle_challenge_match TO 'esf_amxx'@'<游戏�
   `AMXX_EXPECTED_*` 默认值与静态测试已同步；zip + manifest 已本地产出并**已装入本机游戏目录**
   （`G:\FCX1\FCX7.02融合版\esf\addons\amxmodx\plugins\`，旧文件备份在 `backup-before-0.54-*`）。
   **未上传生产更新源**：0.54 的改动只在 listen server 生效，生产 dedicated 服无影响，
-  留到下次常规发布一并上线即可。上传与验证步骤见 `docs/RELEASE-2026-11-11.md`；
+  留到下次常规发布一并上线即可。上传与验证步骤见 `docs/kb/pattern/release-amxx.md`（2026-11-11 旧清单见 `docs/archive/release/RELEASE-2026-11-11.md`）；
   发布后仍需核对 114 两台服 4 个 `.amxx` 的 SHA256 与 `SHA256SUMS.txt` 一致。
 - **`amxx/tools/build-r14.ps1` 是 r14/0.4.6 时代的历史脚本**：转 GBK 后编译、产出
   `esf-challenge-plugins-0.4.6-r14.zip`，**不要用于 0.52 及以后**，仅作历史参考。

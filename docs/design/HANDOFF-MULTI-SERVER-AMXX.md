@@ -488,7 +488,7 @@ platform_allow_guest 0
 - EVM-A/B：119.29.82.217 上两台游戏实例（具体路径/服务待核验）；
 - EVM-C：119.91.99.176（旧平台主机，API 是否停待核验）；
 - 密码/密钥只从既有密码库读取，不写入本文件或仓库；
-- 发布记录：`docs/kb/log.md`、`docs/design/HANDOFF-0.5.21.md`（历史参考）。
+- 发布记录：`docs/kb/log.md`、`docs/archive/design/HANDOFF-0.5.21.md`（历史参考）。
 
 ---
 

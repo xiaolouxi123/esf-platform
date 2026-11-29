@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-11-30T06:40:00+08:00
+updated: 2026-11-30T07:10:00+08:00
 ---
 
 # 线上现状（2026-11-30）
@@ -64,4 +64,5 @@ updated: 2026-11-30T06:40:00+08:00
 4. **0.6.61 的已知限制**：候场只登记不自动进场；目标地图来自 A2S，最多滞后 15 秒；服务端 bundle 部署失败会回滚源码，但客户端就地更新没有事务回滚。
 5. 老 119 清理 `esfops`、`LocalAccountTokenFilterPolicy`、一次性安装脚本；114 残留 0.2.1 对齐。
 6. 217 Node 18 与 `engines>=20` 不一致；下次维护窗口评估升到 Node 20/22。
-7. 文档漂移已在本轮交接中修正：`current-state.md`、`launcher-updater.md`、README 交接入口；`RELEASE.md` 仍是手工发布旧流程，待补 `-Approved`、缓存事故与自动部署说明。
+7. 文档入口已整理：新增 `docs/README.md` 单一入口，23 份历史交接/阶段设计/旧评估/旧发布清单移到 `docs/archive/`；`RELEASE.md` 仍是手工发布旧流程，待补 `-Approved`、缓存事故与自动部署说明。
+8. UI 收尾见 `docs/HANDOFF-2026-11-30.md` 第 6.5 节：频道三栏（与私聊未读一起）、地图抽屉本地开图 CTA、设置折叠改 React 状态并记忆 + 统一吸底保存栏、1366×768/1180×780 回归、字号 token 与关键页基准截图。

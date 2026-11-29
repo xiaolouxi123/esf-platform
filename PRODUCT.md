@@ -57,8 +57,8 @@ Electron 45 + React 19 + Vite（启动器）；Express + MySQL 8（后端 API）
 
 ## Evidence on Hand
 
-- 线上版本 0.6.51，两台 `/api/config` 一致；`CHANGELOG.md` 记录 0.4 → 0.6.51 的完整变更。
-- `docs/kb/`（架构、运维、版本事实）、`docs/HANDOFF-2026-11-11.md`、`docs/HANDOFF-UI-REDESIGN.md`（UI 修复清单与五条硬约束）。
+- 线上版本 0.6.61（2026-11-30）；两台 `/api/config` 一致；`CHANGELOG.md` 记录 0.4 → 0.6.61 的完整变更。
+- `docs/README.md`（文档入口）、`docs/HANDOFF-2026-11-30.md`（交接与 UI 进度）、`docs/kb/`（架构、运维、版本事实）。
 - `DESIGN.md` 与 `.impeccable/design.json`：现有视觉系统的规范化记录。
 - 缺：用户访谈、留存 / 转化数据、竞品评测。后续设计不得编造这些内容。
 

@@ -6,10 +6,11 @@ ESF（Dragon Ball）私服的一体化平台：Electron 启动器 + Express 后�
 
 ## 知识库（先查再答）
 
-项目背景、历史决定、线上版本与踩坑记录都在 **[docs/kb/index.md](docs/kb/index.md)**。
-回答"为什么这么做 / 现在是什么版本 / 服务器怎么配的"之前，先读知识库；新决定请写回 KB，作废内容直接删。
+先读 **[docs/README.md](docs/README.md)**：它把交接、版本、验收、设计、运维文档分成“必读 / 按需 / 归档”三档，避免全量扫描。
 
-新接手项目请先读 **[docs/HANDOFF-2026-11-30.md](docs/HANDOFF-2026-11-30.md)**：架构、代码地图、环境与凭据位置、版本发布机制、当前线上快照、完成度/风险、待办与已知坑。历史交接见 [docs/HANDOFF-2026-11-11.md](docs/HANDOFF-2026-11-11.md)。
+项目背景、历史决定、线上版本与踩坑记录在 **[docs/kb/index.md](docs/kb/index.md)**；新决定请写回 KB，作废内容先归档到 `docs/archive/` 再确认删除。
+
+新接手项目直接读 **[docs/HANDOFF-2026-11-30.md](docs/HANDOFF-2026-11-30.md)**：架构、代码地图、环境与凭据位置、版本发布机制、当前线上快照、完成度/风险、待办与已知坑。旧交接已归档到 [docs/archive/handoff/](docs/archive/handoff/)。
 
 ## 组成
 

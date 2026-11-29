@@ -69,6 +69,6 @@
 ## 六、关联文档
 
 - `docs/ASSET-LIBRARY-AUDIT-2026-11-21.md`
-- `docs/ACCEPTANCE-SIM-2026-11-11.md`
+- `docs/archive/assessment/ACCEPTANCE-SIM-2026-11-11.md`（历史证据）
 - `docs/GAME-ACCEPTANCE-RUNBOOK.md`
 - 发布记录：`CHANGELOG.md` 0.6.59 / 0.6.60

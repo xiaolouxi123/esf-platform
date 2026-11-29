@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-11-17T05:55:00+08:00
+updated: 2026-11-30T07:10:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-11-30 · **文档治理与 UI 进度补齐**：`docs/HANDOFF-2026-11-30.md` 新增 6.5 UI 模块进度（0.5.0 P0–P9 冻结、0.6.56–0.6.61 增量、剩余 UI 收尾）；新增 `docs/README.md` 单一入口与 `docs/archive/README.md`，23 份历史交接/阶段设计/旧评估/旧发布清单用 `git mv` 归档；修正 README、PRODUCT、kb/index、toolchain、amxx/README、验收 runbook 中的旧链接。依据：HANDOFF 6.5 与 `git status`。
 
 - 2026-11-17 · **发布 0.6.2（邀请注册 / 更新体验 / 画面与渲染）**：exe 128,770,021 B、blockmap 135,372 B；差量 0.6.1 → 0.6.2 下载 7,414,151 B（sha512 校验一致）；两机 config 0.6.2，notice 249 字符。
 - 2026-11-17 · **CHANGELOG 事故修复**：`20d7d9f` 用 PowerShell 读写 UTF-8 导致乱码与 211 行丢失，已从 `v0.6.1` 标签重建并补 0.6.2 段（27 个版本段，提交 `d885dd8`）。
@@ -29,7 +31,7 @@ updated: 2026-11-17T05:55:00+08:00
   amxxpc 编译 0 error / 0 warning，4 个 `.amxx` 已覆盖本机游戏目录并逐文件校验 SHA256，
   旧件备份在 `plugins/backup-before-0.54-20261111-064942/`。0.54 包**未上传生产**
   （线上 dedicated 无此问题，留待下次常规发布）。
-- 2026-11-11 · 新增 `docs/HANDOFF-2026-11-11.md` 交接总览（架构 / 代码地图 / 凭据位置 / 版本发布机制 /
+- 2026-11-11 · 新增 `docs/archive/handoff/HANDOFF-2026-11-11.md` 交接总览（2026-11-30 归档）（架构 / 代码地图 / 凭据位置 / 版本发布机制 /
   线上快照 / 命令速查 / 本次接手完成的 13 项变更 / 待办风险 / 已知坑），挂入 `docs/kb/index.md`「交接入口」
   与根 README「新接手请先读」。文档在公开仓库中，**不含任何口令、邀请码、令牌的具体值**；
   所有链接目标已校验存在。KB `index.md` / `log.md` 的 updated 同步刷新。
@@ -59,7 +61,7 @@ updated: 2026-11-17T05:55:00+08:00
   **插件升 BUILD 0.53**（不升版本 114 的 updater 不会拉取），同步 `AMXX_EXPECTED_*` 默认值、
   静态测试断言与部署脚本。编译 0 error / 0 warning，本地产出
   `dist/amxx-release/esf-challenge-plugins-0.53.zip`（37,908 B / sha256 `b8d8a480…`）与无 BOM manifest。
-  发布清单见 `docs/RELEASE-2026-11-11.md`。**线上仍是 0.52**：上传到新机、114 自动更新与
+  发布清单见 `docs/archive/release/RELEASE-2026-11-11.md`（2026-11-30 归档）。**线上仍是 0.52**：上传到新机、114 自动更新与
   `git push origin main` 需维护者执行；发布后把 `current-state` 的线上插件包改为 0.53。
 - 2026-11-11 · **修复开局自动分边（KB 待办 9 / known-issues #8）**：`amxx/test_ranked.sma` 新增
   `platformAssignTeam()`，在排位/约战识别回调拿到平台队伍后主动 `engclient_cmd(jointeam)`；
@@ -89,11 +91,11 @@ updated: 2026-11-17T05:55:00+08:00
   新增 `docs/GAME-ACCEPTANCE-RUNBOOK.md`：4 项游戏侧验收需真人/双开 hl.exe，明确当前 token 写
   `launcher.cfg` 导致双开互相覆盖，正解是待办 3 的 `+setinfo`；开局自动分边已知 FAIL。
 - 2026-11-11 · **插件源码基线统一**：`fix/amxx-ascii-logs`（13 个提交，含线上 0.49–0.52 与 `amxx/tools/`）合并进 main，冲突仅 `amxx/README.md`，已解决并清掉 r14/0.4.6 过期版本号。合并后源码 `BUILD="0.52"`（auth/lock）、lock `VERSION=1.3.0`。**重要更正**：`amxx/tools/build-r14.ps1` 是 r14 历史脚本（转 GBK 编译、产出 0.4.6-r14 包），**不能复现当前 0.52**；当前用 UTF-8 无 BOM 直编 + `scripts/publish-amxx.ps1` 打包，见 [[toolchain]] / [[release-amxx]]。合并把 3 个 r14 静态断言带成红灯（版本串、约战 SELECT 列、SQL 缓冲区抓错心跳语句），已对齐 0.52 实现；后端 **99/99 全绿**、启动器 3 文件 / 66 检查点通过、模拟验收 9/9 通过。
-- 2026-11-11 · 本机模拟验收 9 项全通过：新增 `server/scripts/acceptance-sim.cjs` + `npm run test:acceptance`，覆盖观战 4 人上限、锁服排队排位优先、AFK −30 结算与战绩标记、结算补交幂等与鉴权；记录见 `docs/ACCEPTANCE-SIM-2026-11-11.md`，`current-state` 待办 1 已拆为「服务端已验收 / 游戏端待验」。验收中发现并修复 `/api/ranked/settle` 信息泄露：`settleFromClient` 原先在参赛者校验前做「已结算」短路，任何登录用户可拿走比赛详情；已把鉴权提前并用 `callerId` 取详情。后端回归 81/81 全绿。
+- 2026-11-11 · 本机模拟验收 9 项全通过：新增 `server/scripts/acceptance-sim.cjs` + `npm run test:acceptance`，覆盖观战 4 人上限、锁服排队排位优先、AFK −30 结算与战绩标记、结算补交幂等与鉴权；记录见 `docs/archive/assessment/ACCEPTANCE-SIM-2026-11-11.md`（2026-11-30 归档），`current-state` 待办 1 已拆为「服务端已验收 / 游戏端待验」。验收中发现并修复 `/api/ranked/settle` 信息泄露：`settleFromClient` 原先在参赛者校验前做「已结算」短路，任何登录用户可拿走比赛详情；已把鉴权提前并用 `callerId` 取详情。后端回归 81/81 全绿。
 - 2026-11-11 · administrator 口令轮换**完成**（两台）：新机用 `rotate-admin-password.ps1` 复连验证通过；114 用 RDP + `net user administrator *` 回显「命令成功完成」（前两次因两次输入不一致报「密码不匹配」，最初一次 `net administrator *` 是语法错误、无副作用）。两台使用不同口令，均不记明文。旧值仅留在 git 历史但已失效，**决定不重写历史**（force push 会波及未合并分支）。剩余收尾：本机 `cmdkey` 删除 `TERMSRV/119.29.82.217`、`TERMSRV/114.132.84.150`（Domain + LegacyGeneric 两条）后重新保存；确认 114 `AutoAdminLogon` 未使用旧口令；复核 27016/27017 与 `amxx_builds` 心跳。
 - 2026-11-11 · administrator 口令轮换（一阶段完成）：新机 119.29.82.217 已用 `deploy/security/rotate-admin-password.ps1` 轮换并用新口令复连验证成功，新值写回 `%TEMP%\esf-newbox.pwd`（WinRM/发布脚本自动可用）。114 游戏服仅 RDP，待人工改密；**两台机必须设不同口令**（泄露根因是复用）。本机 `cmdkey /list` 中 `TERMSRV/119.29.82.217`、`TERMSRV/114.132.84.150`（Domain + LegacyGeneric 两条）保存凭据均需删除后重新保存；`.rdp` 文件本身不含明文口令。114 上 `ESFAmxxUpdate`、`ESFOpsAgent` 与新机 `ESFAPI`/`ESFDBBackup` 均为 SYSTEM 运行，改密不影响服务；但需确认 114 未配置使用旧口令的自动登录，否则重启后会卡在登录界面导致 HLDS 起不来。
 - 2026-11-11 · 修复 `npm test`（Node 22 下 `node --test <dir>` 把目录当模块而失败）：两个 package.json 的 test 脚本改为显式文件列表，Node 18/20/22 均可跑；实测启动器 3 文件/66 检查点、后端 81 用例全绿（后端需先 `npm run db:start` + `migrate`）。修复 `test/challenges.test.js` 未跟上 0.5.23「约战只开放单挑 1」的过时用例（改用 `fcx-1v1-1`，临时服务器仅保留给收藏/管理台用例）。
-- 2026-11-11 · 凭据泄露处置（一阶段）：`docs/ESF_MP_ARCHIVE.md` 移除两台服务器 administrator 明文口令并标作废（历史版本仍在 git 历史，administrator 口令待轮换）；`PROJECT_REPORT.md` 标作废；`README.md` 总档案指引改指向 KB；`.gitignore` 新增 `CREDENTIALS.txt`/`*.cnf`/`*.pwd`/`ops-key.txt`/`*.pem` 等凭据模式与 `.agents/`；新增 `deploy/security/rotate-admin-password.ps1`（WinRM 远程轮换 administrator 口令，校验后才写回密码文件）。评估报告见 `docs/ASSESSMENT-2026-11-11.md`。
+- 2026-11-11 · 凭据泄露处置（一阶段）：`docs/ESF_MP_ARCHIVE.md` 移除两台服务器 administrator 明文口令并标作废（历史版本仍在 git 历史，administrator 口令待轮换）；`PROJECT_REPORT.md` 标作废；`README.md` 总档案指引改指向 KB；`.gitignore` 新增 `CREDENTIALS.txt`/`*.cnf`/`*.pwd`/`ops-key.txt`/`*.pem` 等凭据模式与 `.agents/`；新增 `deploy/security/rotate-admin-password.ps1`（WinRM 远程轮换 administrator 口令，校验后才写回密码文件）。评估报告见 `docs/archive/assessment/ASSESSMENT-2026-11-11.md`（2026-11-30 归档）。
 
 - 2026-11-10 · 启动器 0.6.0 发布（`98cb7db`，tag v0.6.0）：成员状态补全约战、成员面板全站常驻可收缩（320/56，Ctrl/Cmd+M）、AFK 180s 提醒/300s 判负并固定扣 30 分（战绩公开 AFK 标记）、观战 4 人上限、锁服排队（排位优先着色）、准备 120s/空房 600s 自动解散、管理台占用看板、比赛结束 10 秒倒计时退出；插件 0.50 已由 114 自动更新（心跳 07:27）。安装包 128,767,331 B / blockmap 135,121 B，0.5.23→0.6.0 差量 41 ops / 9,103,896 B；两机 `/api/config` 均 0.6.0。新增发布自动同步 `src/data/releases.json`（`scripts/update-releases.js`，`release.ps1` bump 后调用），并回填 0.4.15/0.4.16/0.5.1/0.5.2/0.5.21/0.5.23 说明。
 
@@ -101,7 +103,7 @@ updated: 2026-11-17T05:55:00+08:00
 
 - 2026-11-10 · 启动器 0.5.23：约战只开放「单挑 1」（`fcx-1v1-1`），单局 15 分钟限时，到点按击杀比分自动结算（平局记 A 队）；服务端 180 秒宽限自动关闭僵尸房间；客户端房间卡显示「限时 15 分钟 / 剩余 N 分钟」，服务器下拉只列单挑 1。插件 0.49（`TASK_CHALLENGE_TIMEOUT 4950`）经 114 自动更新，`amxx_builds` 上报 0.49。发布流程改为只推新机、老机读共享 DB 的 `platform_settings`（版本/说明/下载地址），`release.ps1` 首次实跑通过；提交 0faa15c，tag v0.5.23；差量 0.5.21→0.5.23 下载 1,697,637 B。新增 `decision/challenge-limits`。
 
-- 2026-11-10 · 启动器 0.5.21：插件中心独立页（左侧栏，不再挤设置）；测试 profile 在 Chromium 启动前切 `userData`，不串正式账号；AMXX 心跳接口与面板；比赛结束标记强杀，只杀本次 PID 避免壳/子进程误杀；修复首次进服选队、比赛期 V 换队、`test_ranked` 心跳、HUD 非 ASCII 队名。交接单 `docs/design/HANDOFF-0.5.21.md`。
+- 2026-11-10 · 启动器 0.5.21：插件中心独立页（左侧栏，不再挤设置）；测试 profile 在 Chromium 启动前切 `userData`，不串正式账号；AMXX 心跳接口与面板；比赛结束标记强杀，只杀本次 PID 避免壳/子进程误杀；修复首次进服选队、比赛期 V 换队、`test_ranked` 心跳、HUD 非 ASCII 队名。交接单 `docs/archive/design/HANDOFF-0.5.21.md`（2026-11-30 归档）。
 
 - 2026-11-10 · 启动器 0.5.2：大厅新增本地地图记忆（`settings.lastMap`，进大厅自动选上次地图，换图/随机都写入）；管理台改为栏目折叠（默认只展开玩家管理，点栏目标题切换），hero 压缩；所有者可在管理台「注销」其他账号（软删除：改名为 `deleted_<id>_…`、清邮箱/状态/会话，历史对局保留）。提交 5bea8a7，tag v0.5.2；差量 0.5.1→0.5.2 下载 7,365,460 B。发布脚本部署段改为 20×2s 健康重试。
 
@@ -109,7 +111,7 @@ updated: 2026-11-17T05:55:00+08:00
 
 - 2026-11-09 · 插件 0.48 审计修正：线上 `fix/amxx-ascii-logs`（dd3a868）包含 r14 提交 c333c33 + 0.48 修复，r14 的 R1/R5/R7/R8/R10 修复已在线上；main 306cd47 早于线上，不能作为现状基线。剩余功能缺口是自动分边。另发现源码 `BUILD 0.47` / `lock VERSION 1.3.0` 与包 `0.48` / README `1.2.0` 不一致，0.48 发布物不能由当前分支构建脚本直接复现；已记入 `current-state` 的版本一致性行与 `known-issues` 第 8 条。
 - 2026-11-09 · 插件待办：记录“开局不会自动分配队伍”——`autoPlayerStart()` 只统计 `Get_Team()`，全文件无 `jointeam` 下发；ESF 切队有 8 秒冷却。候选方案（engclient_cmd + 8.2s 重试 + 校验 / 逆向 ESF.dll 找冷却 cvar / 启动器预选）写入 `debugging/known-issues` 第 8 条，并挂到 `current-state` 待办 9。
-- 2026-11-09 · 启动器 0.5.0（UI Beta 冻结）：P0–P9 全站界面重做（令牌/外壳/大厅/排位/约战/服务器/资源库/管理台/设置/登录/频道），提交 0238202，tag v0.5.0；差量 0.4.16→0.5.0 下载 3,480,839 B。修复 `release.ps1` 的 bump 未传版本参数导致 `package.json` 丢 `version` 键的旧 bug。交接单 `docs/design/HANDOFF-ui-redesign.md` 已补齐各阶段提交号。
+- 2026-11-09 · 启动器 0.5.0（UI Beta 冻结）：P0–P9 全站界面重做（令牌/外壳/大厅/排位/约战/服务器/资源库/管理台/设置/登录/频道），提交 0238202，tag v0.5.0；差量 0.4.16→0.5.0 下载 3,480,839 B。修复 `release.ps1` 的 bump 未传版本参数导致 `package.json` 丢 `version` 键的旧 bug。交接单 `docs/archive/design/HANDOFF-ui-redesign.md` 已补齐各阶段提交号（2026-11-30 归档）。
 - 2026-11-09 · 启动器 0.4.16：TOTP 两步验证（10 个一次性备用码）、登录设备列表与撤销、密码强度（≥10 位且 ≥3 类）、接口安全响应头。提交 7f4ea11，tag v0.4.16；差量 0.4.15→0.4.16 下载 7,357,162 B。新增 `decision/account-security` 的 0.4.16 段。
 
 - 2026-11-09 · 启动器 0.4.15：忘记密码三步、设置内绑定 QQ 邮箱与改密、管理台重置临时密码（强制改密）、登录 10 次锁定；两台 API 配好 QQ SMTP 并全链路实测。提交 e4aa157，tag v0.4.15；差量 0.4.14→0.4.15 下载 7,625,781 B。新增 `decision/account-security`、`decision/maintenance-channel`。
