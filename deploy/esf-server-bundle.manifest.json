@@ -1,5 +1,5 @@
 {
-  "launcherVersion": "0.6.61",
+  "launcherVersion": "0.6.62",
   "serverVersion": "0.1.0",
   "sha256": "deb787500cbf7d825c813e96a555e589b6c3c8df8e7e3555086102178dbb5a67",
   "size": 171175,
@@ -8,5 +8,5 @@
   "routeCount": 19,
   "envTemplateVars": 53,
   "hasSettlementProcedures": true,
-  "builtAt": "2026-11-21T23:46:47.453Z"
+  "builtAt": "2026-11-29T23:30:16.765Z"
 }
