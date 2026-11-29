@@ -9,7 +9,7 @@ ESF（Dragon Ball）私服的一体化平台：Electron 启动器 + Express 后�
 项目背景、历史决定、线上版本与踩坑记录都在 **[docs/kb/index.md](docs/kb/index.md)**。
 回答"为什么这么做 / 现在是什么版本 / 服务器怎么配的"之前，先读知识库；新决定请写回 KB，作废内容直接删。
 
-新接手项目请先读 **[docs/HANDOFF-2026-11-11.md](docs/HANDOFF-2026-11-11.md)**：架构、代码地图、环境与凭据位置、版本发布机制、当前线上快照、命令速查、待办与已知坑。
+新接手项目请先读 **[docs/HANDOFF-2026-11-30.md](docs/HANDOFF-2026-11-30.md)**：架构、代码地图、环境与凭据位置、版本发布机制、当前线上快照、完成度/风险、待办与已知坑。历史交接见 [docs/HANDOFF-2026-11-11.md](docs/HANDOFF-2026-11-11.md)。
 
 ## 组成
 
@@ -31,7 +31,8 @@ esf-platform/
 - 自动更新（electron-updater，支持差量）
 - Discord 式成员名单、头衔、自定义头像、右键管理
 - 金币、格斗等级、排位段位、竞猜、排行榜
-- 频道未读、龙珠雷达、服务器离线提示
+- 公开频道、公开频道未读提示（客户端估算）；私聊与服务端真实未读见 [docs/FEATURE-PRIVATE-CHAT-UNREAD.md](docs/FEATURE-PRIVATE-CHAT-UNREAD.md)
+- 龙珠雷达、服务器离线提示
 
 ### 后端
 
