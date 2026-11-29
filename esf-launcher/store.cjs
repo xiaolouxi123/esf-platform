@@ -12,8 +12,16 @@ const fs = require('fs');
 const path = require('path');
 const { app, safeStorage } = require('electron');
 
-// 0.4.7 及更早版本的默认后端地址。0.4.8 起平台迁到 119.29.82.217。
-const LEGACY_DEFAULT_API_BASE_URL = 'http://119.91.99.176:3000';
+// 平台正式入口：0.6.62 起统一走 HTTPS（Caddy 反代到服务器本机 3000），
+// 玩家侧不再出现明文端口，避免登录/令牌在公网裸奔。
+const PLATFORM_API_BASE_URL = 'https://119.29.82.217';
+
+// 历史上出现过的「平台默认地址」。升级时只有还等于这些值的才改写，
+// 玩家手动填过的地址（含自建服务器）原样保留。
+const LEGACY_DEFAULT_API_BASE_URLS = [
+  'http://119.91.99.176:3000', // 0.4.7 及更早
+  'http://119.29.82.217:3000', // 0.4.8 - 0.6.61
+];
 
 // 开发/测试版用独立 profile，避免和正式版的登录态、设置、自建服务器混在一起。
 // 快捷方式传 --test-profile 即可；正式版不带这个参数，仍用原来的 userData。
@@ -25,7 +33,7 @@ const DEFAULT_SETTINGS = {
   hlPath: '',
   esfModDir: '',
   // 开发测试指向本机；审核版要连正式后端，否则审核时全是离线。
-  apiBaseUrl: IS_REVIEW_BUILD ? 'http://119.29.82.217:3000' : (TEST_PROFILE ? 'http://127.0.0.1:3000' : 'http://119.29.82.217:3000'),
+  apiBaseUrl: IS_REVIEW_BUILD ? PLATFORM_API_BASE_URL : (TEST_PROFILE ? 'http://127.0.0.1:3000' : PLATFORM_API_BASE_URL),
   localServerKey: 'fcx-1v1-1',
   updateFeedUrl: '',
   soundEnabled: true,
@@ -68,9 +76,8 @@ function seedTestProfile() {
       hlPath: String(prod.hlPath || ''),
       esfModDir: String(prod.esfModDir || ''),
       localServerKey: String(prod.localServerKey || 'fcx-1v1-1'),
-      apiBaseUrl: IS_REVIEW_BUILD
-        ? String(prod.apiBaseUrl || 'https://119.29.82.217')
-        : 'http://127.0.0.1:3000',
+      // 审核版固定连正式入口（HTTPS），避免复制到玩家手填的明文地址。
+      apiBaseUrl: IS_REVIEW_BUILD ? PLATFORM_API_BASE_URL : 'http://127.0.0.1:3000',
       updateFeedUrl: '',
       soundEnabled: true,
     };
@@ -132,12 +139,13 @@ function migrateLegacyConfig(settings) {
 }
 
 /**
- * 平台机房迁移：老版本把默认后端写进了 settings.json，
- * 升级到 0.4.8 后仍会指向 119.91.99.176。只改「还是旧默认值」的情况，
- * 玩家手动填过的地址原样保留。
+ * 平台入口收敛：老版本把默认后端写进了 settings.json，
+ * 升级后仍指向明文端口（119.91.99.176:3000 / 119.29.82.217:3000）。
+ * 只改「空值或还是历史默认值」的情况，玩家手动填过的地址原样保留。
  */
 function migrateApiBaseUrl(settings) {
-  if (String(settings.apiBaseUrl || '').trim() === LEGACY_DEFAULT_API_BASE_URL) {
+  const current = String(settings.apiBaseUrl || '').trim().toLowerCase();
+  if (!current || LEGACY_DEFAULT_API_BASE_URLS.includes(current)) {
     settings.apiBaseUrl = DEFAULT_SETTINGS.apiBaseUrl;
   }
   return settings;
