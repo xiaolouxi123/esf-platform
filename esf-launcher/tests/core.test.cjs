@@ -289,5 +289,56 @@ check('就地更新脚本：先写 ready 标记，启动器等它才退出', () 
   assert.ok(noReady.includes("$readyFile = ''"), '缺省 readyFile 应为空串');
 });
 
+check('就地更新脚本：装前备份、装后校验版本、失败还原，顺序不能乱', () => {
+  const script = core.buildApplyUpdateScript({
+    installer: 'C:\\tmp\\setup.exe',
+    appDir: 'C:\\FCX\\ESF平台 0.62',
+    exeName: 'ESF 平台.exe',
+    pid: 7,
+    readyFile: 'C:\\Temp\\esf-update-1\\ready.txt',
+    targetVersion: '0.6.62',
+    backupDir: 'C:\\Users\\x\\AppData\\Roaming\\esf-launcher\\update-backup',
+    failureMarker: 'C:\\Users\\x\\AppData\\Roaming\\esf-launcher\\update-failed.json',
+  });
+  assert.ok(script.includes("$targetVersion = '0.6.62'"), '缺少目标版本');
+  assert.ok(script.includes("foreach ($rel in @('resources\\app.asar'"), '缺少 app.asar 备份');
+  assert.ok(script.includes("Copy-Item -LiteralPath (Join-Path $appDir $exeName) -Destination (Join-Path $backupDir $exeName)"), '缺少 exe 备份');
+  assert.ok(script.includes('Set-Content -LiteralPath $failureMarker'), '缺少失败标记写入');
+  assert.ok(script.includes('Restore-EsfApp | Out-Null'), '缺少还原调用');
+  const backupAt = script.indexOf('$backupOk = Backup-EsfApp');
+  const installAt = script.indexOf('$psi.FileName = $installer');
+  const verifyAt = script.indexOf('verify ok=');
+  const restoreAt = script.indexOf('Restore-EsfApp | Out-Null');
+  const relaunchAt = script.indexOf('relaunch $exePath');
+  assert.ok(backupAt > 0 && backupAt < installAt, '备份必须早于安装');
+  assert.ok(verifyAt > installAt && verifyAt < restoreAt, '校验必须晚于安装、早于还原');
+  assert.ok(restoreAt < relaunchAt, '先还原再重启，否则又会拉起坏掉的 exe');
+});
+
+check('就地更新脚本：版本号只比前三段数字，0.6.62.0 与 0.6.62 等价', () => {
+  const script = core.buildApplyUpdateScript({
+    installer: 'a.exe',
+    appDir: 'C:\\a',
+    exeName: 'a.exe',
+    pid: 1,
+    targetVersion: '0.6.62',
+  });
+  assert.ok(script.includes('function Get-EsfVersion($value)'), '缺少版本归一化函数');
+  assert.ok(script.includes("$parts[0..2] -join '.'"), '版本比较必须只取前三段');
+  assert.ok(script.includes("while ($parts.Count -lt 3) { $parts += 0 }"), '缺段要补 0');
+  assert.ok(script.includes('$verifyOk = ($gotVersion -eq $wantVersion)'), '缺少版本比对');
+  assert.ok(script.includes('$info.ProductVersion'), '优先读 ProductVersion');
+});
+
+check('就地更新脚本：不传回滚参数时降级为「exe 还在就算成功」，不能崩', () => {
+  const script = core.buildApplyUpdateScript({ installer: 'a.exe', appDir: 'C:\\a', exeName: 'a.exe', pid: 1 });
+  assert.ok(script.includes("$targetVersion = ''"), '缺省 targetVersion 应为空串');
+  assert.ok(script.includes("$backupDir = ''"), '缺省 backupDir 应为空串');
+  assert.ok(script.includes("$failureMarker = ''"), '缺省 failureMarker 应为空串');
+  assert.ok(script.includes('if (-not $backupDir) { return $false }'), '没有备份目录要直接跳过');
+  assert.ok(script.includes('elseif (-not (Test-Path -LiteralPath $exePath)) { $verifyOk = $false }'), '没版本号时退化为 exe 存在性检查');
+  assert.ok(script.endsWith('\r\n'), '行尾必须是 CRLF');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n通过 ${passed} 项检查${process.exitCode ? '（存在失败）' : ''}`);

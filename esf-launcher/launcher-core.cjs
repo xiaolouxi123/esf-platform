@@ -614,15 +614,28 @@ function appendLog(modDir, line) {
 // ================= 就地更新 =================
 
 /**
- * 生成「等启动器退出 → 静默覆盖安装到当前目录 → 重新打开」的 PowerShell 脚本。
+ * 生成「等启动器退出 → 备份→静默覆盖安装到当前目录 → 校验版本 →（失败则还原）→ 重新打开」的 PowerShell 脚本。
  *
  * 为什么不直接用 electron-updater 的 quitAndInstall：绿色整合包没有安装记录，
  * NSIS 会装到 %LOCALAPPDATA%\Programs，启动器所在目录永远不更新。
  * 为什么不把 /D 交给 Node spawn：NSIS 规定 /D= 必须是最后一个参数且不能带引号，
  * 而 Node 会给含空格的参数自动加引号，安装器就忽略 /D 装回默认目录。脚本里改用
  * ProcessStartInfo.Arguments 原样拼命令行，路径里的空格不会被加引号。
+ *
+ * 安装失败（杀软拦截、包损坏、NSIS 静默失败）时 exe 可能被换掉却没更新成功，
+ * 所以装前把 exe / app.asar / app-update.yml 备份出来，装后用 exe 的版本号核对，
+ * 对不上就还原备份并留失败标记，下次启动弹窗告知玩家，不至于留下半坏的安装。
  */
-function buildApplyUpdateScript({ installer, appDir, exeName, pid, readyFile }) {
+function buildApplyUpdateScript({
+  installer,
+  appDir,
+  exeName,
+  pid,
+  readyFile,
+  targetVersion,
+  backupDir,
+  failureMarker,
+} = {}) {
   const psString = (value) => `'${String(value == null ? '' : value).replace(/'/g, "''")}'`;
   const lines = [
     "$ErrorActionPreference = 'Stop'",
@@ -631,12 +644,58 @@ function buildApplyUpdateScript({ installer, appDir, exeName, pid, readyFile }) 
     `$exeName = ${psString(exeName)}`,
     `$installer = ${psString(installer)}`,
     `$readyFile = ${psString(readyFile)}`,
+    `$targetVersion = ${psString(targetVersion)}`,
+    `$backupDir = ${psString(backupDir)}`,
+    `$failureMarker = ${psString(failureMarker)}`,
     // 先落「脚本已跑起来」标记，启动器等到它才退出；否则子进程可能没起来就丢更新
     "if ($readyFile) { try { Set-Content -LiteralPath $readyFile -Value 'ready' -Encoding ASCII } catch {} }",
     "$log = Join-Path $env:TEMP 'esf-update-apply.log'",
     'function Write-EsfLog($msg) { Add-Content -LiteralPath $log -Value ("[{0}] {1}" -f (Get-Date -Format \'s\'), $msg) -Encoding UTF8 }',
+    // 只取前三段数字，"0.6.62.0" 与 "0.6.62" 视为同一版本
+    'function Get-EsfVersion($value) {',
+    "  if (-not $value) { return '' }",
+    '  $parts = @()',
+    "  foreach ($piece in ($value -split '\\.')) {",
+    "    if ($piece -match '^\\d+$') { $parts += [int]$piece } else { break }",
+    '  }',
+    '  if ($parts.Count -eq 0) { return \'\' }',
+    '  while ($parts.Count -lt 3) { $parts += 0 }',
+    "  return ($parts[0..2] -join '.')",
+    '}',
+    // 备份 exe 与两个会被覆盖的关键文件；备份失败不算致命，但回滚能力就没了
+    'function Backup-EsfApp {',
+    '  if (-not $backupDir) { return $false }',
+    '  try {',
+    '    New-Item -ItemType Directory -Force -Path $backupDir | Out-Null',
+    '    Copy-Item -LiteralPath (Join-Path $appDir $exeName) -Destination (Join-Path $backupDir $exeName) -Force -ErrorAction Stop',
+    '  } catch { Write-EsfLog ("backup exe failed: " + $_.Exception.Message); return $false }',
+    "  foreach ($rel in @('resources\\app.asar', 'resources\\app-update.yml')) {",
+    '    $src = Join-Path $appDir $rel',
+    '    if (Test-Path -LiteralPath $src) {',
+    '      try { Copy-Item -LiteralPath $src -Destination (Join-Path $backupDir (Split-Path $rel -Leaf)) -Force -ErrorAction Stop }',
+    '      catch { Write-EsfLog ("backup " + $rel + " failed: " + $_.Exception.Message) }',
+    '    }',
+    '  }',
+    '  Write-EsfLog "backup done -> $backupDir"',
+    '  return $true',
+    '}',
+    'function Restore-EsfApp {',
+    '  try {',
+    '    Copy-Item -LiteralPath (Join-Path $backupDir $exeName) -Destination (Join-Path $appDir $exeName) -Force -ErrorAction Stop',
+    '  } catch { Write-EsfLog ("restore exe failed: " + $_.Exception.Message); return $false }',
+    "  foreach ($pair in @(@('app.asar', 'resources\\app.asar'), @('app-update.yml', 'resources\\app-update.yml'))) {",
+    '    $src = Join-Path $backupDir $pair[0]',
+    '    if (Test-Path -LiteralPath $src) {',
+    '      try { Copy-Item -LiteralPath $src -Destination (Join-Path $appDir $pair[1]) -Force -ErrorAction Stop }',
+    '      catch { Write-EsfLog ("restore " + $pair[0] + " failed: " + $_.Exception.Message) }',
+    '    }',
+    '  }',
+    '  Write-EsfLog "restore done"',
+    '  return $true',
+    '}',
     'Write-EsfLog "wait launcher exit pid=$targetPid"',
     'while ($targetPid -gt 0 -and (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 700 }',
+    '$backupOk = Backup-EsfApp',
     'Write-EsfLog "install $installer -> $appDir"',
     '$psi = New-Object System.Diagnostics.ProcessStartInfo',
     '$psi.FileName = $installer',
@@ -649,8 +708,35 @@ function buildApplyUpdateScript({ installer, appDir, exeName, pid, readyFile }) 
     '  Write-EsfLog "installer exit $($proc.ExitCode)"',
     '} catch { Write-EsfLog ("install failed: " + $_.Exception.Message) }',
     'Start-Sleep -Seconds 1',
+    // 校验：exe 在、版本号与目标一致；没给目标版本时退化成「exe 还在」
+    '$exePath = Join-Path $appDir $exeName',
+    '$installedVersion = \'\'',
+    'if (Test-Path -LiteralPath $exePath) {',
+    '  try {',
+    '    $info = (Get-Item -LiteralPath $exePath).VersionInfo',
+    '    $installedVersion = $info.ProductVersion',
+    '    if (-not $installedVersion) { $installedVersion = $info.FileVersion }',
+    '  } catch { Write-EsfLog ("read version failed: " + $_.Exception.Message) }',
+    '}',
+    '$wantVersion = Get-EsfVersion $targetVersion',
+    '$gotVersion = Get-EsfVersion $installedVersion',
+    '$verifyOk = $true',
+    'if ($wantVersion) { $verifyOk = ($gotVersion -eq $wantVersion) }',
+    'elseif (-not (Test-Path -LiteralPath $exePath)) { $verifyOk = $false }',
+    'Write-EsfLog ("verify ok=$verifyOk installed=" + $installedVersion + " want=" + $targetVersion)',
+    'if (-not $verifyOk) {',
+    '  if ($backupOk) { Restore-EsfApp | Out-Null } else { Write-EsfLog "no backup, skip rollback" }',
+    '  if ($failureMarker) {',
+    '    try {',
+    '      $payload = @{ targetVersion = $targetVersion; installedVersion = $installedVersion; at = (Get-Date -Format \'s\') }',
+    '      $payload | ConvertTo-Json -Compress | Set-Content -LiteralPath $failureMarker -Encoding UTF8',
+    '      Write-EsfLog "failure marker -> $failureMarker"',
+    '    } catch { Write-EsfLog ("write marker failed: " + $_.Exception.Message) }',
+    '  }',
+    '} elseif ($backupDir) {',
+    '  Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue',
+    '}',
     'try {',
-    '  $exePath = Join-Path $appDir $exeName',
     '  if (Test-Path -LiteralPath $exePath) {',
     '    $running = Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorAction SilentlyContinue',
     '    if (-not $running) { Write-EsfLog "relaunch $exePath"; Start-Process -FilePath $exePath }',

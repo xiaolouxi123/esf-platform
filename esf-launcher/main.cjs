@@ -277,6 +277,14 @@ function isWritableDir(dir) {
   }
 }
 
+function updateBackupDir() {
+  return path.join(app.getPath('userData'), 'update-backup');
+}
+
+function updateFailureMarkerPath() {
+  return path.join(app.getPath('userData'), 'update-failed.json');
+}
+
 function writeApplyUpdateScript() {
   const installer = String(updateState.downloadedFile || '');
   if (!installer || !fs.existsSync(installer)) throw new Error('更新包已被清理，请重新检查更新');
@@ -295,10 +303,57 @@ function writeApplyUpdateScript() {
     exeName,
     pid: process.pid,
     readyFile: readyPath,
+    targetVersion: String(updateState.version || ''),
+    backupDir: updateBackupDir(),
+    failureMarker: updateFailureMarkerPath(),
   });
   // PowerShell 5.1 读无 BOM 的 UTF-8 会按 ANSI 解析，中文路径会变乱码
   fs.writeFileSync(scriptPath, `\ufeff${body}`, 'utf8');
   return { scriptPath, readyPath };
+}
+
+// 上次更新失败时脚本会留下标记：装完版本对不上、已把备份还原回旧版。
+// 这里读一次就删，用原生弹窗告诉玩家，避免「以为更新了其实还是旧版」。
+function reportLastUpdateFailure() {
+  const marker = updateFailureMarkerPath();
+  let raw = '';
+  try {
+    raw = fs.readFileSync(marker, 'utf8').replace(/^\uFEFF/, '');
+  } catch {
+    return;
+  }
+  try {
+    fs.unlinkSync(marker);
+  } catch {}
+  let info = {};
+  try {
+    info = JSON.parse(raw) || {};
+  } catch {
+    info = {};
+  }
+  const target = String(info.targetVersion || '').trim();
+  const installed = String(info.installedVersion || '').trim();
+  updateLog('WARN', `上次更新失败已回滚 target=${target || '-'} installed=${installed || '-'}`);
+  const options = {
+    type: 'warning',
+    title: '更新没有完成',
+    message: `上次更新到 ${target ? `v${target}` : '新版本'} 没有成功，已经退回${installed ? ` v${installed}` : '旧版本'}。`,
+    detail: '账号和游戏文件不受影响。可以稍后再试一次更新，或到官网下载完整安装包覆盖安装。',
+    buttons: ['知道了'],
+    defaultId: 0,
+    noLink: true,
+  };
+  setTimeout(() => {
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    try {
+      updateLog('INFO', `弹更新失败提示 parent=${parent ? 'window' : 'none'}`);
+      const pending = parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+      pending.then((res) => updateLog('INFO', `更新失败提示已关闭 response=${res && res.response}`))
+        .catch((err) => updateLog('WARN', `更新失败提示出错 ${err && err.message}`));
+    } catch (err) {
+      updateLog('WARN', `更新失败提示异常 ${err && err.message}`);
+    }
+  }, 1500);
 }
 
 async function applyUpdateInPlace() {
@@ -2491,6 +2546,7 @@ if (!gotLock) {
     setupAutoUpdater();
     createWindow();
     createTray();
+    reportLastUpdateFailure();
     setTimeout(() => submitPendingResult(0), 6000);
 
     // 启动 8 秒后静默检查一次；没配更新源就跳过
