@@ -148,6 +148,7 @@ new g_challengeRemaining = 0;
 new Float:g_lastActivity[33];
 new bool:g_afkWarned[33];
 new bool:g_afkMarked[33];
+new bool:g_spectateForced[33];
 new bool:g_challengeAfk[33];
 new g_matchEndLeft = 0;
 new g_challengeSettleQuery[320];
@@ -228,6 +229,7 @@ public client_putinserver(id)
     g_challengeTotalKills[id]=0;
     g_challengeTotalDeaths[id]=0;
     g_challengeName[id][0]=0;
+    g_spectateForced[id]=false;
     g_challengeBaseKills[id]=get_user_frags(id);
     g_challengeBaseDeaths[id]=get_user_deaths(id);
     g_lastActivity[id]=halflife_time();
@@ -1153,8 +1155,10 @@ public taskForceSpectate(taskid)
     if(!g_challengeActive || g_challengeSettled || !g_iBattle) return;
     if(g_challengeTeam[id] != 0) return;
     if(!isPlatformSpectator(id)) return;
+    if(g_spectateForced[id]) return;
 
     client_cmd(id, "spectate");
+    g_spectateForced[id] = true;
     log_amx("[ESF-CHALLENGE] spectate_forced id=%d room=%d", id, g_challengeRoomId);
 }
 
@@ -3764,7 +3768,7 @@ markAfk(id)
 
 public plugin_init()
 {
-    register_plugin("FCX_BATTLE", "1.2.0-r14", "CLOUD / ESF Platform");
+    register_plugin("FCX_BATTLE", "1.2.0-r15", "CLOUD / ESF Platform");
 
 //--------------------START_PRE--------------------
     // 自动检测模式：沿用启动器/地图的 mp_gamemode（0=混战，2=组队），不再强制覆盖
@@ -3836,7 +3840,7 @@ public plugin_init()
     register_clcmd("say scoard","ResetS")
 
 //----------------------------------------------
-    register_concmd("spec_mode","hookcmd",-1);
+    // spec_mode NOT blocked: platform spectators need it to switch camera modes
     // register_concmd("change_class","hookClass");
 
     set_task(1.0,"showIconDisplay",TASK_TIMEREMAIN_LARGE,"",0,"b");
