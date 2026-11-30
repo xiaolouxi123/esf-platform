@@ -502,7 +502,7 @@ Write-Host "exe HEAD $($h.StatusCode) len=$($h.Headers['Content-Length'])"
 $range = & curl.exe -s -o NUL -w "%{http_code} %{size_download}" -r 0-99 "https://119.29.82.217/updates/ESF-Platform-Setup-$Version.exe"
 Write-Host "range: $range"
 
-foreach ($hostUrl in @('http://119.29.82.217:3000', 'http://119.91.99.176:3000')) {
+foreach ($hostUrl in @('http://119.29.82.217:3000')) {
   $cfg = Invoke-RestMethod "$hostUrl/api/config" -TimeoutSec 15
   Write-Host "$hostUrl latest=$($cfg.data.latestVersion)"
 }
