@@ -367,11 +367,12 @@ export default function Lobby({
           downloadUrl: updateInfo?.downloadUrl || '',
           hasUpdate: Boolean(updateInfo?.hasUpdate),
           failed: true,
+          manualOnly: autoUpdate?.code === 'UPDATE_NO_WRITE',
         }),
       0
     );
     return () => clearTimeout(timer);
-  }, [updateInfo, appInfo?.version, autoUpdate?.status]);
+  }, [updateInfo, appInfo?.version, autoUpdate?.status, autoUpdate?.code]);
 
   const dismissReleaseNotice = () => {
     if (releaseNotice?.version) {
@@ -489,6 +490,14 @@ export default function Lobby({
     unsubscribe = window.electronAPI.update?.onStatus?.((state) => setAutoUpdate(state)) || null;
     return () => {
       if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  // 主进程「游戏没有窗口」弹窗里点「打开设置换整合包」→ 直接展开设置
+  useEffect(() => {
+    const off = window.electronAPI.ui?.onOpenSettings?.(() => setSettingsOpen(true));
+    return () => {
+      if (off) off();
     };
   }, []);
   useEffect(() => {
@@ -1428,26 +1437,46 @@ export default function Lobby({
               {!hideUpdateStrip && autoUpdate?.status === 'error' && (
                 <div className="update-strip update-strip--error">
                   <Icon name="alert" size={15} />
-                  <span>
-                    更新 <b>v{autoUpdate.version || updateInfo?.latest}</b> 没有完成
-                    {autoUpdate.message ? ` · ${autoUpdate.message}` : ''}
-                  </span>
+                  {autoUpdate.code === 'UPDATE_NO_WRITE' ? (
+                    <span>
+                      更新 <b>v{autoUpdate.version || updateInfo?.latest}</b> 需要管理员权限
+                      · 手动下载安装包覆盖安装一次即可，之后可恢复到用户目录
+                    </span>
+                  ) : (
+                    <span>
+                      更新 <b>v{autoUpdate.version || updateInfo?.latest}</b> 没有完成
+                      {autoUpdate.message ? ` · ${autoUpdate.message}` : ''}
+                    </span>
+                  )}
                   <div className="update-actions">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => window.electronAPI.update.check().catch(() => {})}
-                    >
-                      重试
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      onClick={() => window.electronAPI.shell.openExternal(updateInfo?.downloadUrl).catch(() => {})}
-                      disabled={!updateInfo?.downloadUrl}
-                    >
-                      手动下载
-                    </button>
+                    {autoUpdate.code === 'UPDATE_NO_WRITE' ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => window.electronAPI.shell.openExternal(updateInfo?.downloadUrl).catch(() => {})}
+                        disabled={!updateInfo?.downloadUrl}
+                      >
+                        手动下载
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => window.electronAPI.update.check().catch(() => {})}
+                      >
+                        重试
+                      </button>
+                    )}
+                    {autoUpdate.code !== 'UPDATE_NO_WRITE' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => window.electronAPI.shell.openExternal(updateInfo?.downloadUrl).catch(() => {})}
+                        disabled={!updateInfo?.downloadUrl}
+                      >
+                        手动下载
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost"
@@ -1502,19 +1531,27 @@ export default function Lobby({
                       <div className="update-modal-actions">
                         {releaseNotice.failed ? (
                           <>
+                            {releaseNotice.manualOnly ? (
+                              <p className="update-modal-hint">
+                                当前安装在 Program Files，自动覆盖需要管理员权限。下载安装包后双击安装并允许管理员权限即可，
+                                装到用户目录（如 D:\Games\ESF）以后就会恢复后台自动更新。
+                              </p>
+                            ) : null}
                             <button type="button" className="btn btn-primary" onClick={downloadRelease}>
                               <Icon name="download" size={15} /> 手动下载完整包
                             </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost"
-                              onClick={() => {
-                                setReleaseNotice(null);
-                                window.electronAPI.update.check().catch(() => {});
-                              }}
-                            >
-                              重试自动更新
-                            </button>
+                            {!releaseNotice.manualOnly && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost"
+                                onClick={() => {
+                                  setReleaseNotice(null);
+                                  window.electronAPI.update.check().catch(() => {});
+                                }}
+                              >
+                                重试自动更新
+                              </button>
+                            )}
                             <button type="button" className="btn btn-ghost" onClick={dismissReleaseNotice}>
                               稍后
                             </button>

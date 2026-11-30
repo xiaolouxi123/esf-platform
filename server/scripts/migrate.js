@@ -699,6 +699,7 @@ BEGIN
   END IF;
 END
     `);
+    await conn.query("ALTER TABLE challenge_rooms MODIFY status ENUM('waiting','live','closed','cancelled') NOT NULL DEFAULT 'waiting'");
     await conn.query('DROP PROCEDURE IF EXISTS settle_challenge_match');
     await conn.query(`
       CREATE PROCEDURE settle_challenge_match(
@@ -710,19 +711,27 @@ END
         IN p_limit INT
       )
       BEGIN
-        INSERT INTO challenge_results
-          (room_id, winner, score_a, score_b, victory_type, victory_limit, ended_at)
-        VALUES (p_room_id, p_winner, p_score_a, p_score_b, p_victory_type, p_limit, NOW())
-        ON DUPLICATE KEY UPDATE
-          winner = VALUES(winner),
-          score_a = VALUES(score_a),
-          score_b = VALUES(score_b),
-          victory_type = VALUES(victory_type),
-          victory_limit = VALUES(victory_limit),
-          ended_at = VALUES(ended_at);
-        UPDATE challenge_rooms
-           SET status = 'closed', closed_at = NOW()
-         WHERE id = p_room_id AND status = 'live';
+        -- 0:0 只可能来自「对手没来/掉线/开赛后才进服」的自动结算。
+        -- 这种情况没有真正打过，不能记胜负，否则会白送一场胜利，直接作废房间。
+        IF IFNULL(p_score_a, 0) = 0 AND IFNULL(p_score_b, 0) = 0 THEN
+          UPDATE challenge_rooms
+             SET status = 'cancelled', closed_at = NOW()
+           WHERE id = p_room_id AND status IN ('waiting', 'live');
+        ELSE
+          INSERT INTO challenge_results
+            (room_id, winner, score_a, score_b, victory_type, victory_limit, ended_at)
+          VALUES (p_room_id, p_winner, p_score_a, p_score_b, p_victory_type, p_limit, NOW())
+          ON DUPLICATE KEY UPDATE
+            winner = VALUES(winner),
+            score_a = VALUES(score_a),
+            score_b = VALUES(score_b),
+            victory_type = VALUES(victory_type),
+            victory_limit = VALUES(victory_limit),
+            ended_at = VALUES(ended_at);
+          UPDATE challenge_rooms
+             SET status = 'closed', closed_at = NOW()
+           WHERE id = p_room_id AND status = 'live';
+        END IF;
       END
     `);
     await conn.query("ALTER TABLE challenge_results MODIFY victory_type ENUM('kills','deaths','series') NOT NULL");

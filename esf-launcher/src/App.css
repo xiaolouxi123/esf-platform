@@ -5758,6 +5758,15 @@ select:focus {
 }
 .update-modal-meta b { color: #a9bbb4; }
 
+/* 装在 Program Files 时只能手动覆盖安装，给一段说明而不是让玩家反复点重试 */
+.update-modal-hint {
+  flex: 1 0 100%;
+  margin: 10px 0 2px;
+  color: #b9a08a;
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
 .update-modal-actions {
   display: flex;
   gap: 9px;
@@ -12660,6 +12669,22 @@ select:focus {
 .drawer-section:hover h3::after { opacity: 0.6; }
 /* 说明文字贴合标题下沿，字段区与说明之间留一档呼吸 */
 .drawer-hint { margin: -3px 0 0; }
+
+/* 选中 Steam 正版目录时当场提醒，不等到启动失败才说 */
+.drawer .field-warn {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 158, 69, 0.35);
+  border-radius: 8px;
+  background: rgba(255, 158, 69, 0.08);
+  color: #e7b084;
+  font-size: var(--fs-caption);
+  line-height: 1.55;
+}
+.drawer .field-warn svg { flex: none; margin-top: 2px; }
 .drawer-section > .path-box,
 .drawer-section > .field,
 .drawer-section > .field-row,

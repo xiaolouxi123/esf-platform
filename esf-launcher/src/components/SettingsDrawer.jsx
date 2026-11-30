@@ -494,6 +494,13 @@ export default function SettingsDrawer({
               <code title={draft.esfModDir || '未设置'}>{draft.esfModDir || '未设置'}</code>
             </div>
 
+            {/steamapps/i.test(draft.hlPath || '') && (
+              <p className="field-warn">
+                <Icon name="alert" size={14} />
+                Steam 正版目录打不开 ESF。请选择整合包文件夹（目录里同时有 hl.exe 和 esf）。
+              </p>
+            )}
+
             <div className="drawer-actions">
               <button type="button" className="btn btn-ghost" onClick={autoFindDir} disabled={busy}>
                 <Icon name="search" size={15} /> 自动寻找

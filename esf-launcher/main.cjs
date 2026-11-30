@@ -131,6 +131,18 @@ function setupAutoUpdater() {
 
   autoUpdater.on('checking-for-update', () => sendUpdate({ status: 'checking' }));
   autoUpdater.on('update-available', (info) => {
+    const blocked = installDirBlock();
+    if (blocked) {
+      // 装在受保护目录：跳过 129MB 自动下载，直接给「手动下载覆盖安装」的路径
+      updateLog('WARN', `安装目录不可写，改为手动更新: ${blocked.appDir}`);
+      sendUpdate({
+        status: 'error',
+        code: blocked.code,
+        version: info && info.version,
+        message: `当前装在 ${blocked.appDir}，需要手动下载覆盖安装`,
+      });
+      return;
+    }
     sendUpdate({ status: 'available', version: info && info.version });
     setTimeout(() => startUpdateDownload(info && info.version), 300);
   });
@@ -285,12 +297,27 @@ function updateFailureMarkerPath() {
   return path.join(app.getPath('userData'), 'update-failed.json');
 }
 
+/**
+ * 装在 Program Files 等受保护目录时，静默覆盖安装一定会失败（NSIS 需要管理员权限）。
+ * 这里提前探到，给界面一个可识别的错误码，改成「手动下载覆盖安装」的一次性引导。
+ */
+function installDirBlock() {
+  const appDir = path.dirname(app.getPath('exe'));
+  if (isWritableDir(appDir)) return null;
+  return { code: 'UPDATE_NO_WRITE', appDir };
+}
+
 function writeApplyUpdateScript() {
   const installer = String(updateState.downloadedFile || '');
   if (!installer || !fs.existsSync(installer)) throw new Error('更新包已被清理，请重新检查更新');
   const appDir = path.dirname(app.getPath('exe'));
   const exeName = path.basename(app.getPath('exe'));
-  if (!isWritableDir(appDir)) throw new Error(`没有写入权限：${appDir}`);
+  const blocked = installDirBlock();
+  if (blocked) {
+    const err = new Error(`安装目录需要管理员权限：${blocked.appDir}`);
+    err.code = blocked.code;
+    throw err;
+  }
 
   const dir = path.join(app.getPath('temp'), `esf-update-${Date.now()}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -998,20 +1025,33 @@ function launchDirectNoHl(gameDir) {
 function showNoWindowDialog(gameDir) {
   if (noWindowDialogShown) return;
   noWindowDialogShown = true;
+  const steam = /[\\/]steamapps[\\/]/i.test(String(gameDir || ''));
   const canDirect = fs.existsSync(path.join(gameDir, 'no_hl.exe'));
-  const buttons = [...(canDirect ? ['直接启动 no_hl.exe'] : []), '打开启动日志', '关闭'];
-  dialog.showMessageBox({
-    type: 'warning',
-    title: '游戏已启动但没有窗口',
-    message: '游戏进程已经起来了，但 25 秒内没有检测到窗口。',
-    detail: '常见原因：显卡驱动/渲染模式不兼容、杀毒或 Overlay 拦截、Windows 兼容性问题。\n'
-      + '可以先试“直接启动 no_hl.exe”，或在设置里打开兼容模式（窗口化 800×600 + OpenGL）。',
-    buttons,
-    defaultId: 0,
-    cancelId: buttons.length - 1,
-  }).then(({ response }) => {
+  if (steam) appendLaunchLog('no window: steam install detected');
+  const buttons = [...(steam ? ['打开设置换整合包'] : []), ...(canDirect ? ['直接启动 no_hl.exe'] : []), '打开启动日志', '关闭'];
+  const options = steam
+    ? {
+      type: 'warning',
+      title: 'Steam 正版目录打不开 ESF',
+      message: '当前选的是 Steam 正版 Half-Life 目录，游戏进程会起来但没有窗口。',
+      detail: 'ESF 需要整合包自带的引擎（FCX）。请点「打开设置换整合包」，'
+        + '把游戏目录改成整合包文件夹（里面有 hl.exe 和 esf 目录，例如 D:\\FCX\\FCX7.02融合版）。\n'
+        + 'Steam 正版目录只保留给还没装整合包的玩家做提示，不会用来启动游戏。',
+    }
+    : {
+      type: 'warning',
+      title: '游戏已启动但没有窗口',
+      message: '游戏进程已经起来了，但 25 秒内没有检测到窗口。',
+      detail: '常见原因：显卡驱动/渲染模式不兼容、杀毒或 Overlay 拦截、Windows 兼容性问题。\n'
+        + '可以先试“直接启动 no_hl.exe”，或在设置里打开兼容模式（窗口化 800×600 + OpenGL）。',
+    };
+  dialog.showMessageBox({ ...options, buttons, defaultId: 0, cancelId: buttons.length - 1 }).then(({ response }) => {
     const choice = buttons[response];
-    if (choice === '直接启动 no_hl.exe') {
+    if (choice === '打开设置换整合包') {
+      try {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ui:open-settings');
+      } catch {}
+    } else if (choice === '直接启动 no_hl.exe') {
       if (!launchDirectNoHl(gameDir)) {
         dialog.showErrorBox('没找到 no_hl.exe', '游戏目录下没有 no_hl.exe，请检查整合包是否完整。');
       }
@@ -1609,7 +1649,7 @@ handle('update:auto-install', async () => {
   } catch (err) {
     // 不再退回 quitAndInstall：绿色包会被装到 %LOCALAPPDATA%\Programs，等于更新失败
     updateLog('ERROR', '就地更新启动失败:', err.message);
-    sendUpdate({ status: 'error', message: err.message });
+    sendUpdate({ status: 'error', message: err.message, code: err.code || '' });
     throw err;
   }
   return true;

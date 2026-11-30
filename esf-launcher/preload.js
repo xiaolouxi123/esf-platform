@@ -127,6 +127,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     get: () => call('stats:get'),
   },
 
+  ui: {
+    onOpenSettings: (callback) => {
+      const handler = () => callback();
+      ipcRenderer.on('ui:open-settings', handler);
+      return () => ipcRenderer.removeListener('ui:open-settings', handler);
+    },
+  },
+
   servers: {
     list: () => call('servers:list'),
     lookup: (address) => call('servers:lookup', { address }),
