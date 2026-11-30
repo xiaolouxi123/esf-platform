@@ -86,6 +86,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     send: (body) => call('chat:send', { body }),
   },
 
+  dm: {
+    summary: () => call('dm:summary'),
+    conversations: () => call('dm:conversations'),
+    start: (userId) => call('dm:start', { userId }),
+    messages: (conversationId, after) => call('dm:messages', { conversationId, after }),
+    send: (conversationId, body) => call('dm:send', { conversationId, body }),
+    read: (conversationId, messageId) => call('dm:read', { conversationId, messageId }),
+    typing: (conversationId) => call('dm:typing', { conversationId }),
+    block: (conversationId, blocked) => call('dm:block', { conversationId, blocked }),
+    report: (messageId, reason) => call('dm:report', { messageId, reason }),
+  },
+
   titles: {
     list: () => call('titles:list'),
     create: (payload) => call('titles:create', payload),

@@ -61,6 +61,7 @@ app.use('/api', require('./routes/admin'));
 app.use('/api', require('./routes/presence'));
 app.use('/api', require('./routes/members'));
 app.use('/api', require('./routes/chat'));
+app.use('/api/dm', require('./routes/dm'));
 app.use('/api', require('./routes/titles'));
 app.use('/api', require('./routes/economy'));
 app.use('/api', require('./routes/ranked'));

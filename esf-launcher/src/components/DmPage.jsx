@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Avatar from './Avatar';
+import Icon from './Icon';
+import { formatRelative, roleLabel } from '../lib/format';
+
+const POLL_OPEN_MS = 4000;
+const POLL_LIST_MS = 12000;
+const TYPING_THROTTLE_MS = 3000;
+
+function mergeMessages(previous, incoming) {
+  const seen = new Set(previous.filter((item) => !item.pending).map((item) => item.id));
+  const fresh = incoming.filter((item) => !seen.has(item.id));
+  if (fresh.length === 0) return previous;
+  return [...previous.filter((item) => item.pending), ...fresh];
+}
+
+/** 私聊页：左会话列表 + 右会话。未读/已读/正在输入都以服务端为准。 */
+export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBack }) {
+  const [conversations, setConversations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeId, setActiveId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [readState, setReadState] = useState({ myReadId: 0, peerReadId: 0 });
+  const [peerTyping, setPeerTyping] = useState(false);
+  const [peer, setPeer] = useState(null);
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockedByPeer, setBlockedByPeer] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const bottomRef = useRef(null);
+  const listRef = useRef(null);
+  const activeRef = useRef(null);
+  const lastIdRef = useRef(0);
+  const typingAtRef = useRef(0);
+
+  const showError = useCallback(
+    (err) => {
+      if (toast) toast(err?.message || '私聊加载失败', 'error');
+    },
+    [toast]
+  );
+
+  const refreshList = useCallback(async () => {
+    try {
+      const data = await window.electronAPI.dm.conversations();
+      const list = Array.isArray(data) ? data : Array.isArray(data?.conversations) ? data.conversations : [];
+      setConversations(list);
+      return list;
+    } catch (err) {
+      showError(err);
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, [showError]);
+
+  const applyPeerState = useCallback((data) => {
+    if (data.peer) setPeer(data.peer);
+    if (typeof data.peerTyping === 'boolean') setPeerTyping(data.peerTyping);
+    if (typeof data.blockedByMe === 'boolean') setBlockedByMe(data.blockedByMe);
+    if (typeof data.blockedByPeer === 'boolean') setBlockedByPeer(data.blockedByPeer);
+    if (data.myReadId != null && data.peerReadId != null) {
+      setReadState({ myReadId: Number(data.myReadId), peerReadId: Number(data.peerReadId) });
+    }
+  }, []);
+
+  const markRead = useCallback(async (conversationId, messageId) => {
+    if (!conversationId) return;
+    try {
+      const state = await window.electronAPI.dm.read(conversationId, messageId);
+      if (state) setReadState((prev) => ({ ...prev, myReadId: Number(state.myReadId) }));
+    } catch {
+      /* 读回执失败不打断输入 */
+    }
+  }, []);
+
+  const openConversation = useCallback(
+    async (conversationId, seedPeer) => {
+      activeRef.current = conversationId;
+      setActiveId(conversationId);
+      setMessages([]);
+      lastIdRef.current = 0;
+      setMenuOpen(false);
+      setPeer(seedPeer || null);
+      try {
+        const data = await window.electronAPI.dm.messages(conversationId, 0);
+        const list = Array.isArray(data?.messages) ? data.messages : [];
+        setMessages(list);
+        lastIdRef.current = list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+        applyPeerState(data);
+        const lastPeerMessage = [...list].reverse().find((item) => Number(item.senderId) !== Number(user?.id));
+        await markRead(conversationId, lastPeerMessage ? lastPeerMessage.id : undefined);
+        setConversations((prev) =>
+          prev.map((item) => (item.id === conversationId ? { ...item, unread: 0 } : item))
+        );
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [applyPeerState, markRead, showError, user?.id]
+  );
+
+  // 首屏：拉列表；如果是从成员卡点进来的，先建会话再打开
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const list = await refreshList();
+      if (!alive) return;
+      if (initialPeer?.id) {
+        try {
+          const result = await window.electronAPI.dm.start(initialPeer.id);
+          if (!alive) return;
+          await refreshList();
+          if (result?.conversationId) openConversation(result.conversationId, initialPeer);
+        } catch (err) {
+          showError(err);
+        } finally {
+          if (onPeerConsumed) onPeerConsumed();
+        }
+        return;
+      }
+      if (list.length > 0) openConversation(list[0].id, list[0].peer);
+    })();
+    return () => {
+      alive = false;
+    };
+    // 只在进入页面时执行一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 轮询：会话内 4s 增量，列表 12s
+  useEffect(() => {
+    let alive = true;
+    const timer = setInterval(
+      async () => {
+        const conversationId = activeRef.current;
+        if (!conversationId) {
+          if (alive) refreshList();
+          return;
+        }
+        try {
+          const data = await window.electronAPI.dm.messages(conversationId, lastIdRef.current);
+          if (!alive) return;
+          const incoming = Array.isArray(data?.messages) ? data.messages : [];
+          if (incoming.length > 0) {
+            setMessages((prev) => mergeMessages(prev, incoming));
+            lastIdRef.current = incoming.reduce(
+              (max, item) => Math.max(max, Number(item.id) || 0),
+              lastIdRef.current
+            );
+            const lastPeerMessage = [...incoming]
+              .reverse()
+              .find((item) => Number(item.senderId) !== Number(user?.id));
+            if (lastPeerMessage) markRead(conversationId, lastPeerMessage.id);
+          }
+          applyPeerState(data);
+        } catch {
+          /* 轮询失败保持现状 */
+        }
+      },
+      activeId ? POLL_OPEN_MS : POLL_LIST_MS
+    );
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [activeId, applyPeerState, markRead, refreshList, user?.id]);
+
+  useEffect(() => {
+    if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end' });
+  }, [messages.length, peerTyping]);
+
+  const handleDraft = (value) => {
+    setDraft(value);
+    const conversationId = activeRef.current;
+    if (!conversationId || !value.trim()) return;
+    const now = Date.now();
+    if (now - typingAtRef.current < TYPING_THROTTLE_MS) return;
+    typingAtRef.current = now;
+    window.electronAPI.dm.typing(conversationId).catch(() => {});
+  };
+
+  const send = async () => {
+    const conversationId = activeRef.current;
+    const body = draft.trim();
+    if (!conversationId || !body || sending) return;
+    const tempId = `tmp-${Date.now()}`;
+    setDraft('');
+    setSending(true);
+    setMessages((prev) => [...prev, { id: tempId, body, senderId: user?.id, pending: true, createdAt: new Date().toISOString() }]);
+    try {
+      const data = await window.electronAPI.dm.send(conversationId, body);
+      const message = data?.message;
+      setMessages((prev) =>
+        prev.map((item) => (item.id === tempId ? { ...message } : item))
+      );
+      if (message?.id) lastIdRef.current = Math.max(lastIdRef.current, Number(message.id));
+      setConversations((prev) =>
+        prev.map((item) =>
+          item.id === conversationId
+            ? {
+                ...item,
+                unread: 0,
+                lastMessage: { body: message?.body || body, createdAt: message?.createdAt, mine: true },
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      setMessages((prev) => prev.map((item) => (item.id === tempId ? { ...item, failed: true } : item)));
+      showError(err);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleBlock = async () => {
+    const conversationId = activeRef.current;
+    if (!conversationId) return;
+    setMenuOpen(false);
+    try {
+      const result = await window.electronAPI.dm.block(conversationId, !blockedByMe);
+      setBlockedByMe(Boolean(result?.blockedByMe));
+      if (toast) toast(result?.blockedByMe ? '已屏蔽对方' : '已解除屏蔽', 'success');
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const reportLast = async () => {
+    setMenuOpen(false);
+    const conversationId = activeRef.current;
+    if (!conversationId) return;
+    const target = [...messages].reverse().find((item) => Number(item.senderId) !== Number(user?.id) && !item.pending);
+    if (!target) {
+      if (toast) toast('还没有对方的消息可以举报', 'error');
+      return;
+    }
+    if (typeof window.confirm === 'function' && !window.confirm('举报最近一条消息给管理员？')) return;
+    try {
+      await window.electronAPI.dm.report(target.id, '用户在私聊中举报');
+      if (toast) toast('已提交举报', 'success');
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const active = conversations.find((item) => item.id === activeId) || null;
+  const lastOwnMessage = [...messages].reverse().find((item) => Number(item.senderId) === Number(user?.id) && !item.pending);
+  const lastMessage = messages[messages.length - 1];
+  const showReceipt = Boolean(
+    lastOwnMessage && lastMessage && Number(lastMessage.id) === Number(lastOwnMessage.id),
+  );
+
+  return (
+    <div className="dm-page">
+      <div className="channel-page-bar">
+        <button type="button" className="channel-back" onClick={onBack}>
+          ← 返回大厅
+        </button>
+        <div className="channel-title">
+          <b>私聊</b>
+          <small>只有你和对方能看到</small>
+        </div>
+        <span className="channel-online">私密</span>
+      </div>
+
+      <div className="dm-body">
+        <aside className="dm-list" ref={listRef}>
+          <div className="dm-list-head">
+            <b>会话</b>
+            <span className="pill">{conversations.length}</span>
+          </div>
+          {loading ? (
+            <p className="dm-empty">加载中…</p>
+          ) : conversations.length === 0 ? (
+            <div className="dm-empty">
+              <p>还没有私聊。</p>
+              <p className="dim">在右侧成员列表点开头像，点「发私聊」开始。</p>
+            </div>
+          ) : (
+            conversations.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={`dm-row${item.id === activeId ? ' is-active' : ''}`}
+                onClick={() => openConversation(item.id, item.peer)}
+              >
+                <Avatar user={item.peer} size="sm" />
+                <span className="dm-row-main">
+                  <span className="dm-row-top">
+                    <b>{item.peer?.gameName || item.peer?.username}</b>
+                    <time>{item.lastMessage?.createdAt ? formatRelative(item.lastMessage.createdAt) : ''}</time>
+                  </span>
+                  <span className="dm-row-bottom">
+                    <span className="dm-preview">
+                      {item.lastMessage
+                        ? `${item.lastMessage.mine ? '我：' : ''}${item.lastMessage.body}`
+                        : '还没有消息'}
+                    </span>
+                    {item.unread > 0 && <span className="dm-unread">{item.unread > 99 ? '99+' : item.unread}</span>}
+                  </span>
+                </span>
+              </button>
+            ))
+          )}
+        </aside>
+
+        <section className="dm-chat">
+          {!active ? (
+            <div className="dm-chat-empty">
+              <p>选择左侧会话开始聊天</p>
+            </div>
+          ) : (
+            <>
+              <header className="dm-chat-head">
+                <div className="dm-chat-peer">
+                  <Avatar user={peer || active.peer} size="sm" />
+                  <div>
+                    <b>{peer?.gameName || peer?.username || active.peer?.gameName}</b>
+                    <small>{roleLabel(peer?.role || active.peer?.role)}</small>
+                  </div>
+                </div>
+                <div className="dm-chat-actions">
+                  {blockedByMe && <span className="pill">已屏蔽</span>}
+                  <div className="dm-menu-wrap">
+                    <button
+                      type="button"
+                      className="dm-icon-btn"
+                      aria-label="更多"
+                      onClick={() => setMenuOpen((value) => !value)}
+                    >
+                      <Icon name="more" size={16} />
+                    </button>
+                    {menuOpen && (
+                      <div className="dm-menu">
+                        <button type="button" onClick={reportLast}>
+                          举报最近一条消息
+                        </button>
+                        <button type="button" onClick={toggleBlock}>
+                          {blockedByMe ? '解除屏蔽' : '屏蔽对方'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </header>
+
+              <div className="dm-messages">
+                {messages.length === 0 && <p className="dm-empty dim">发第一条消息打个招呼吧</p>}
+                {messages.map((item) => {
+                  const mine = Number(item.senderId) === Number(user?.id);
+                  return (
+                    <div key={item.id} className={`dm-msg${mine ? ' is-mine' : ''}`}>
+                      {!mine && <Avatar user={peer || active.peer} size="xs" />}
+                      <div className={`dm-bubble${item.failed ? ' is-failed' : ''}`}>{item.body}</div>
+                    </div>
+                  );
+                })}
+                {peerTyping && !blockedByMe && !blockedByPeer && (
+                  <p className="dm-typing">对方正在输入…</p>
+                )}
+                {showReceipt && (
+                  <p className="dm-receipt">
+                    {readState.peerReadId >= Number(lastOwnMessage.id) ? '已读' : '已送达'}
+                  </p>
+                )}
+                <div ref={bottomRef} />
+              </div>
+
+              <footer className="dm-compose">
+                {blockedByMe || blockedByPeer ? (
+                  <p className="dm-blocked">
+                    {blockedByMe ? '你已屏蔽对方，解除后才能继续发消息。' : '对方已屏蔽你，暂时无法发送。'}
+                  </p>
+                ) : (
+                  <div className="dm-compose-row">
+                    <textarea
+                      value={draft}
+                      maxLength={2000}
+                      rows={2}
+                      placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+                      onChange={(event) => handleDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                          event.preventDefault();
+                          send();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary dm-send"
+                      disabled={!draft.trim() || sending}
+                      onClick={send}
+                    >
+                      发送
+                    </button>
+                  </div>
+                )}
+              </footer>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

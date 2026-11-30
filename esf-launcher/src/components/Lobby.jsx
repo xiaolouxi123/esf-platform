@@ -7,6 +7,7 @@ import AdminPanel from './AdminPanel';
 import AssetLibrary from './AssetLibrary';
 import MemberSidebar from './MemberSidebar';
 import ChatPanel from './ChatPanel';
+import DmPage from './DmPage';
 import RadarBadge from './RadarBadge';
 import RankedPage from './RankedPage';
 import ChallengePage from './ChallengePage';
@@ -67,6 +68,8 @@ export default function Lobby({
   const [servers, setServers] = useState([]);
   const [titles, setTitles] = useState([]);
   const [chatUnread, setChatUnread] = useState(0);
+  const [dmUnread, setDmUnread] = useState(0);
+  const [dmTarget, setDmTarget] = useState(null);
   const lastReadRef = useRef(Number(localStorage.getItem('esf:chat:lastRead') || 0));
   const [serversLoading, setServersLoading] = useState(true);
   const [stats, setStats] = useState(null);
@@ -273,6 +276,26 @@ export default function Lobby({
       }
     };
 
+    tick();
+    const timer = setInterval(tick, 10000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [activePage]);
+
+  // 私聊未读：服务端 read 指针算出来的总数，频道与私聊各管各的徽标
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const data = await window.electronAPI.dm.summary();
+        if (!alive) return;
+        setDmUnread(activePage === 'dm' ? 0 : Number(data?.totalUnread) || 0);
+      } catch {
+        /* 未读统计失败不影响主流程 */
+      }
+    };
     tick();
     const timer = setInterval(tick, 10000);
     return () => {
@@ -950,6 +973,13 @@ export default function Lobby({
 
   const openSettings = () => setSettingsOpen(true);
 
+  // 从成员卡发起私聊：带目标进入私聊页，页面负责建会话
+  const openDm = (peer) => {
+    if (!peer?.id) return;
+    setDmTarget(peer);
+    setPage('dm');
+  };
+
   const memberCollapsed = settings?.memberPanelCollapsed === true;
   const toggleMemberPanel = async () => {
     const next = await window.electronAPI.settings.update({
@@ -1057,6 +1087,18 @@ export default function Lobby({
             <small>{activePage === 'channel' ? '返回' : '频道'}</small>
             {chatUnread > 0 && (
               <span className="game-badge">{chatUnread > 99 ? '99+' : chatUnread}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            className={`game-tile game-tile--tool${activePage === 'dm' ? ' is-active' : ''}`}
+            onClick={() => setPage(activePage === 'dm' ? 'lobby' : 'dm')}
+            title={activePage === 'dm' ? '返回大厅' : '私聊'}
+          >
+            <Icon name="chat" size={18} />
+            <small>{activePage === 'dm' ? '返回' : '私聊'}</small>
+            {dmUnread > 0 && activePage !== 'dm' && (
+              <span className="game-badge">{dmUnread > 99 ? '99+' : dmUnread}</span>
             )}
           </button>
           <button
@@ -1230,6 +1272,14 @@ export default function Lobby({
               </div>
               <ChatPanel user={user} toast={toast} titles={titles} showIntro />
             </div>
+          ) : activePage === 'dm' ? (
+            <DmPage
+              user={user}
+              toast={toast}
+              initialPeer={dmTarget}
+              onPeerConsumed={() => setDmTarget(null)}
+              onBack={() => setPage('lobby')}
+            />
           ) : activePage === 'servers' ? (
             <ServerHall
               servers={servers}
@@ -1918,6 +1968,7 @@ export default function Lobby({
             onTitlesChanged={loadTitles}
             onOpenSettings={openSettings}
             onOpenAdmin={() => setPage('admin')}
+            onMessage={openDm}
             collapsed={memberCollapsed}
             onToggleCollapse={toggleMemberPanel}
           />

@@ -564,6 +564,53 @@ const chatList = (settings, token, after) =>
 const chatSend = (settings, token, body) =>
   request(settings, { method: 'POST', path: '/api/chat', token, body: { body } });
 
+// ---- 私聊 ----
+const dmSummary = (settings, token) => request(settings, { path: '/api/dm/summary', token });
+const dmConversations = (settings, token) =>
+  request(settings, { path: '/api/dm/conversations', token });
+const dmStart = (settings, token, userId) =>
+  request(settings, {
+    method: 'POST',
+    path: '/api/dm/conversations',
+    token,
+    body: { userId },
+  });
+const dmMessages = (settings, token, id, after = 0, limit = 50) =>
+  request(settings, {
+    path: `/api/dm/conversations/${id}/messages${queryString({ after, limit })}`,
+    token,
+  });
+const dmSend = (settings, token, id, body) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/dm/conversations/${id}/messages`,
+    token,
+    body: { body },
+  });
+const dmRead = (settings, token, id, messageId) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/dm/conversations/${id}/read`,
+    token,
+    body: messageId ? { messageId } : {},
+  });
+const dmTyping = (settings, token, id) =>
+  request(settings, { method: 'POST', path: `/api/dm/conversations/${id}/typing`, token });
+const dmBlock = (settings, token, id, blocked) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/dm/conversations/${id}/block`,
+    token,
+    body: { blocked },
+  });
+const dmReport = (settings, token, messageId, reason) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/dm/messages/${messageId}/report`,
+    token,
+    body: { reason },
+  });
+
 const updateProfile = (settings, token, patch) =>
   request(settings, { method: 'PATCH', path: '/api/me', token, body: patch });
 
@@ -703,6 +750,15 @@ module.exports = {
   challengeQueue,
   chatList,
   chatSend,
+  dmSummary,
+  dmConversations,
+  dmStart,
+  dmMessages,
+  dmSend,
+  dmRead,
+  dmTyping,
+  dmBlock,
+  dmReport,
   updateProfile,
   titles,
   createTitle,

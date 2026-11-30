@@ -1533,6 +1533,41 @@ handle('chat:send', async ({ body } = {}) => {
   return apiCall(api.chatSend, getSettings(), requireToken(), text);
 });
 
+// ---- 私聊 ----
+handle('dm:summary', async () => apiCall(api.dmSummary, getSettings(), requireToken()));
+
+handle('dm:conversations', async () => apiCall(api.dmConversations, getSettings(), requireToken()));
+
+handle('dm:start', async ({ userId } = {}) =>
+  apiCall(api.dmStart, getSettings(), requireToken(), userId)
+);
+
+handle('dm:messages', async ({ conversationId, after = 0 } = {}) =>
+  apiCall(api.dmMessages, getSettings(), requireToken(), conversationId, after)
+);
+
+handle('dm:send', async ({ conversationId, body } = {}) => {
+  const text = String(body || '').trim();
+  if (!text) throw new Error('消息不能为空');
+  return apiCall(api.dmSend, getSettings(), requireToken(), conversationId, text);
+});
+
+handle('dm:read', async ({ conversationId, messageId } = {}) =>
+  apiCall(api.dmRead, getSettings(), requireToken(), conversationId, messageId)
+);
+
+handle('dm:typing', async ({ conversationId } = {}) =>
+  apiCall(api.dmTyping, getSettings(), requireToken(), conversationId)
+);
+
+handle('dm:block', async ({ conversationId, blocked } = {}) =>
+  apiCall(api.dmBlock, getSettings(), requireToken(), conversationId, Boolean(blocked))
+);
+
+handle('dm:report', async ({ messageId, reason } = {}) =>
+  apiCall(api.dmReport, getSettings(), requireToken(), messageId, reason)
+);
+
 // ---- 版本更新 ----
 handle('update:check', async () => {
   const config = await api.config(getSettings());

@@ -39,6 +39,7 @@ export default function MemberSidebar({
   onTitlesChanged,
   onOpenSettings,
   onOpenAdmin,
+  onMessage,
   collapsed = false,
   onToggleCollapse,
 }) {
@@ -980,6 +981,18 @@ export default function MemberSidebar({
               </dl>
 
               <div className="member-card-actions">
+                {onMessage && Number(profile.id) !== Number(user?.id) && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      onMessage(profile);
+                      setProfile(null);
+                    }}
+                  >
+                    <Icon name="chat" size={12} /> 发私聊
+                  </button>
+                )}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => copyName(profile.gameName)}>
                   <Icon name="copy" size={12} /> 复制昵称
                 </button>
