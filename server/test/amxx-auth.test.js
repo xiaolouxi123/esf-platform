@@ -274,10 +274,10 @@ test('fail-open paths record verify_timeout=1 (AC-R6-4)', () => {
   );
 });
 
-test('both plugins report build 0.65', () => {
-  // 0.65 = 约战自动排队/擂台闭环；auth VERSION 1.2.0 / lock VERSION 1.3.0
-  assert.match(source, /#define BUILD "0\.65"/, 'auth 构建号必须是 0.65');
-  assert.match(lockSource, /#define BUILD "0\.65"/, 'lock 构建号必须是 0.65');
+test('plugins report their running builds', () => {
+  // auth/test_ranked 0.69；lock 自 0.65 起未改动，二进制直接复用
+  assert.match(source, /#define BUILD "0\.69"/, 'auth 构建号必须是 0.69');
+  assert.match(lockSource, /#define BUILD "0\.65"/, 'lock 构建号必须与线上 0.65 包一致');
   assert.match(source, /#define VERSION "1\.2\.0"/, 'auth 版本必须是 1.2.0');
   assert.match(lockSource, /#define VERSION "1\.3\.0"/, 'lock 版本必须是 1.3.0');
 });

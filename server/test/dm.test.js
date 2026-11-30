@@ -273,3 +273,20 @@ test('保留策略：180 天前的消息会被清理', async () => {
   const left = await q('SELECT id FROM dm_messages WHERE id = ?', [oldId]);
   assert.equal(left.length, 0);
 });
+
+test('删号：参与行随 users 级联清理', async () => {
+  const carol = await makeUser('dm_c', '私聊丙');
+  const conv = await q(
+    'INSERT INTO dm_conversations (user_low, user_high) VALUES (?, ?)',
+    [Math.min(carol.id, bobId), Math.max(carol.id, bobId)]
+  );
+  await q(
+    'INSERT INTO dm_participants (conversation_id, user_id) VALUES (?, ?), (?, ?)',
+    [conv.insertId, carol.id, conv.insertId, bobId]
+  );
+  await q('DELETE FROM users WHERE id = ?', [carol.id]);
+  const rows = await q('SELECT user_id FROM dm_participants WHERE conversation_id = ?', [conv.insertId]);
+  assert.deepEqual(rows.map((r) => r.user_id), [bobId]);
+  await q('DELETE FROM dm_participants WHERE conversation_id = ?', [conv.insertId]);
+  await q('DELETE FROM dm_conversations WHERE id = ?', [conv.insertId]);
+});

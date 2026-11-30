@@ -70,7 +70,7 @@ test('challenge mode drives slots and safe start fallback', () => {
   assert.match(source, /g_challengeExpected = g_challengeSlots \* 2/);
   assert.match(source, /\[ESF-CHALLENGE\] start_partial known=%d expected=%d/);
   assert.match(source, /public client_infochanged\(id\)/);
-  assert.match(source, /"1\.2\.0-r14"/);
+  assert.match(source, /"1\.2\.0-r16"/);
 });
 
 test('challenge HUD uses one centered DHUD channel and platform counters', () => {
@@ -107,9 +107,10 @@ test('challenge forfeit uses a 20s grace and settlement retries are wired', () =
 
 test('challenge completion forces a return to the platform', () => {
   assert.match(source, /new bool:wasChallenge = g_challengeActive/);
+  assert.match(source, /new bool:wasPlatform = \(wasChallenge \|\| wasRanked \|\| g_challengeRoomId != 0\)/);
   assert.match(
     source,
-    /if\(!wasArena && \(wasBattle \|\| wasChallenge\) && \(get_pcvar_num\(g_pcQuitEnable\) \|\| wasChallenge\)\)/,
+    /if\(!wasArena && wasPlatform && \(get_pcvar_num\(g_pcQuitEnable\) \|\| wasChallenge\)\)/,
     '约战结束不能因为 battle_quit_enable=0 就卡在游戏里',
   );
 });
