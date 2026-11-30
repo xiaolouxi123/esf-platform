@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const env = require('../env');
 const { one, q } = require('../db');
 const { unauthorized } = require('../lib/errors');
+const moderation = require('../services/moderation');
 
 /**
  * 校验 Bearer JWT。
@@ -43,6 +44,7 @@ async function requireAuth(req, res, next) {
     if (!user) throw unauthorized('账号不存在');
     if (Number(user.token_version) !== Number(payload.tv)) throw unauthorized('登录状态已失效，请重新登录');
     if (user.status !== 'active') throw unauthorized('账号已被封禁');
+    if (await moderation.isBanned(user.id)) throw unauthorized('账号已被封禁');
 
     if (session) {
       const lastSeen = new Date(session.last_seen_at).getTime();

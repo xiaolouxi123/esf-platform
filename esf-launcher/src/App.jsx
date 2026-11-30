@@ -41,6 +41,23 @@ export default function App() {
     setToast({ message, tone, at: Date.now() });
   }, []);
 
+  const notifySanctions = useCallback(
+    (sanctions) => {
+      const item = sanctions
+        .slice()
+        .sort((a, b) => Number(b.id) - Number(a.id))
+        .find((row) => row.kind === 'mute' || row.kind === 'warn');
+      if (!item) return;
+      const until = item.expiresAt
+        ? `（至 ${String(item.expiresAt).slice(0, 10)}）`
+        : item.kind === 'mute'
+          ? ''
+          : '';
+      showToast(`管理处理：${item.kind === 'mute' ? '禁言' : '警告'}${until} · ${item.reason || ''}`, 'error');
+    },
+    [showToast]
+  );
+
   const checkBackend = useCallback(async () => {
     try {
       const config = await window.electronAPI.app.config();
@@ -97,8 +114,9 @@ export default function App() {
 
       setBootMessage('正在恢复登录状态…');
       try {
-        const { user: me } = await window.electronAPI.auth.me();
+        const { user: me, sanctions } = await window.electronAPI.auth.me();
         if (alive) setUser(me);
+        if (alive && sanctions && sanctions.length) notifySanctions(sanctions);
       } catch {
         /* 没登录就留在登录页 */
       } finally {
@@ -109,7 +127,7 @@ export default function App() {
     return () => {
       alive = false;
     };
-  }, [checkBackend]);
+  }, [checkBackend, notifySanctions]);
 
   const handleLogin = async ({ username, password, challengeToken, code }) => {
     const result = challengeToken
@@ -121,6 +139,7 @@ export default function App() {
       // 登录响应只带基础字段；再拉一次 /me 获取改名冷却等资料元数据。
       const fresh = await window.electronAPI.auth.me();
       if (fresh?.user) me = fresh.user;
+      if (fresh?.sanctions?.length) notifySanctions(fresh.sanctions);
     } catch {
       /* 元数据拿不到时不影响登录 */
     }

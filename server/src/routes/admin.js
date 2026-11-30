@@ -28,6 +28,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireRole, isAdmin, ROLES } = require('../middleware/roles');
 const { badRequest, notFound, forbidden, conflict } = require('../lib/errors');
 const { logAction, listAudit } = require('../services/audit');
+const moderation = require('../services/moderation');
 const invites = require('../services/invites');
 const { getPlatformSettings, updatePlatformSettings } = require('../services/platform');
 
@@ -140,6 +141,9 @@ router.get('/admin/overview', requireRole(...STAFF_ROLES), async (req, res, next
           total: Number(servers.total || 0),
           enabled: Number(servers.enabled || 0),
           online: Number(online.c || 0),
+        },
+        reports: {
+          open: await moderation.pendingCount(),
         },
         sessions: { total: Number(sessions.total || 0), today: Number(sessions.today || 0) },
         tokens: { today: Number(tokens.today || 0) },
@@ -785,6 +789,73 @@ router.get('/admin/occupancy', requireRole('admin', 'owner'), async (req, res, n
         generatedAt: new Date().toISOString(),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ---------------- 举报与处罚（治理闭环） ---------------- */
+
+router.get('/admin/reports', requireRole(...STAFF_ROLES), async (req, res, next) => {
+  try {
+    const data = await moderation.listReports({
+      status: String(req.query.status || 'open').trim(),
+      kind: String(req.query.kind || '').trim(),
+      limit: req.query.limit,
+      before: req.query.before,
+    });
+    res.json({ ok: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/reports/:id', requireRole(...STAFF_ROLES), async (req, res, next) => {
+  try {
+    const report = await moderation.getReport(req.params.id);
+    const history = await moderation.sanctionsFor(report.target.id, { limit: 10 });
+    res.json({ ok: true, data: { report, history } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const reportActionSchema = z.object({
+  action: z.enum(['warn', 'mute', 'ban', 'dismiss']),
+  days: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7), z.literal(30)]).optional(),
+  note: z.string().max(500).optional(),
+});
+
+router.post('/admin/reports/:id/action', requireRole('admin', 'owner'), async (req, res, next) => {
+  try {
+    const body = reportActionSchema.parse(req.body || {});
+    const data = await moderation.resolveReport({
+      id: req.params.id,
+      action: body.action,
+      days: body.days,
+      note: body.note,
+      actor: req.user,
+    });
+    res.json({ ok: true, data });
+  } catch (err) {
+    if (err instanceof z.ZodError) return next(badRequest('处理参数不正确'));
+    next(err);
+  }
+});
+
+router.get('/admin/users/:id/sanctions', requireRole(...STAFF_ROLES), async (req, res, next) => {
+  try {
+    const data = await moderation.sanctionsFor(req.params.id);
+    res.json({ ok: true, data: { sanctions: data } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/sanctions/:id/revoke', requireRole('admin', 'owner'), async (req, res, next) => {
+  try {
+    const data = await moderation.revokeSanction({ id: req.params.id, actor: req.user });
+    res.json({ ok: true, data });
   } catch (err) {
     next(err);
   }

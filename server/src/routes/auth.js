@@ -21,6 +21,7 @@ const {
 } = require('../middleware/rateLimit');
 const { conflict, unauthorized, forbidden, badRequest, notFound } = require('../lib/errors');
 const mail = require('../services/mail');
+const moderation = require('../services/moderation');
 const totp = require('../services/totp');
 const sessions = require('../services/sessions');
 const invites = require('../services/invites');
@@ -260,6 +261,12 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       await logLogin(body.username, user.id, ip, false, 'BANNED');
       throw forbidden('账号已被封禁');
     }
+    const ban = await moderation.activeSanction(user.id, ['ban']);
+    if (ban) {
+      await logLogin(body.username, user.id, ip, false, 'BANNED');
+      const until = ban.expires_at ? `，解封时间 ${new Date(ban.expires_at).toISOString().slice(0, 16).replace('T', ' ')}` : '';
+      throw forbidden(`账号已被封禁：${ban.reason || '违反社区规则'}${until}`);
+    }
 
     // 已开启两步验证：先发一张 5 分钟的中间票据，动态码校验通过后才发正式 token。
     if (Number(user.totp_enabled) === 1) {
@@ -303,6 +310,7 @@ router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
 
     const user = await one('SELECT * FROM users WHERE id = ? LIMIT 1', [payload.sub]);
     if (!user || user.status !== 'active') throw unauthorized('账号不可用');
+    if (await moderation.isBanned(user.id)) throw forbidden('账号已被封禁');
     if (Number(user.token_version) !== Number(payload.tv)) throw unauthorized('登录状态已失效，请重新登录');
 
     const ip = clientIp(req);

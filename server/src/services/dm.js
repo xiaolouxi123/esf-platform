@@ -6,6 +6,7 @@
  */
 
 const { q, one } = require('../db');
+const moderation = require('./moderation');
 
 const MAX_BODY = 2000;
 const RETENTION_DAYS = 180;
@@ -235,6 +236,7 @@ async function sendMessage(conversationId, userId, rawBody) {
   const member = await membership(conversationId, userId);
   if (!member) throw new DmError(403, 'NOT_MEMBER', '你不是这个会话的成员');
   const peer = await peerOf(conversationId, userId);
+  await moderation.requireNotMuted(userId);
   if (member.blocked_at) throw new DmError(403, 'BLOCKED_BY_ME', '你已屏蔽对方，发送前请先解除屏蔽');
   if (peer && peer.peer_blocked) throw new DmError(403, 'BLOCKED_BY_PEER', '对方已屏蔽你');
 
@@ -320,11 +322,16 @@ async function reportMessage(messageId, userId, reason) {
   if (!row) throw new DmError(404, 'MESSAGE_NOT_FOUND', '消息不存在');
   if (Number(row.sender_id) === Number(userId)) throw new DmError(400, 'SELF_REPORT', '不能举报自己');
   const text = String(reason || '').trim().slice(0, 200) || '未填写原因';
-  await q(
-    'INSERT INTO dm_reports (message_id, reporter_id, target_user_id, reason, body_snapshot) VALUES (?, ?, ?, ?, ?)',
-    [messageId, userId, row.sender_id, text, row.body]
-  );
-  return { ok: true };
+  const created = await moderation.report({
+    kind: 'dm',
+    targetUserId: row.sender_id,
+    reporterId: userId,
+    messageId: row.id,
+    conversationId: row.conversation_id,
+    reason: text,
+    body: row.body,
+  });
+  return { ok: true, id: created.id };
 }
 
 module.exports = {

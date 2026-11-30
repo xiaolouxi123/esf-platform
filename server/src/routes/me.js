@@ -10,6 +10,7 @@ const { requireAuth } = require('../middleware/auth');
 const { unauthorized, badRequest, conflict } = require('../lib/errors');
 const { checkPassword } = require('../lib/password');
 const { getWallet } = require('../services/economy');
+const moderation = require('../services/moderation');
 
 const router = express.Router();
 
@@ -39,6 +40,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const wallet = await getWallet(req.user.id);
     const gameNameMeta = await gameNameState(req.user.id);
+    const sanctions = await moderation.activeForUser(req.user.id);
     res.json({
       ok: true,
       data: {
@@ -58,6 +60,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
           coins: wallet.coins,
           ...gameNameMeta,
         },
+        sanctions,
       },
     });
   } catch (err) {

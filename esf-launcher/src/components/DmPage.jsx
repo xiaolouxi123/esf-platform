@@ -261,7 +261,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     if (typeof window.confirm === 'function' && !window.confirm('举报最近一条消息给管理员？')) return;
     try {
       await window.electronAPI.dm.report(target.id, '用户在私聊中举报');
-      if (toast) toast('已提交举报', 'success');
+      if (toast) toast('已提交，管理员会在 24 小时内处理', 'success');
     } catch (err) {
       showError(err);
     }

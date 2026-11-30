@@ -11,6 +11,8 @@ const { z } = require('zod');
 const { q } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { chatLimiter } = require('../middleware/rateLimit');
+const moderation = require('../services/moderation');
+const { badRequest, notFound } = require('../lib/errors');
 
 const router = express.Router();
 const KEEP_MESSAGES = 300;
@@ -67,6 +69,7 @@ router.get('/chat', requireAuth, async (req, res, next) => {
 
 router.post('/chat', requireAuth, chatLimiter, async (req, res, next) => {
   try {
+    await moderation.requireNotMuted(req.user.id);
     const { body } = sendSchema.parse(req.body || {});
     // 换行会破坏布局，压成空格
     const text = body.replace(/[\r\n\t]+/g, ' ').slice(0, 200);
@@ -140,6 +143,30 @@ router.post('/chat/read', requireAuth, async (req, res, next) => {
       [req.user.id, target]
     );
     res.json({ ok: true, data: { lastReadMessageId: target } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 举报一条频道消息：管理员只会看到这一条的快照，不读上下文 */
+router.post('/chat/messages/:id/report', requireAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw badRequest('消息不存在');
+    const rows = await q(`${BASE_SELECT} WHERE c.id = ? LIMIT 1`, [id]);
+    if (!rows.length) throw notFound('消息不存在');
+    const message = rows[0];
+    if (Number(message.user_id) === Number(req.user.id)) throw badRequest('不能举报自己');
+
+    const data = await moderation.report({
+      kind: 'chat',
+      targetUserId: message.user_id,
+      reporterId: req.user.id,
+      messageId: id,
+      reason: String((req.body && req.body.reason) || '').slice(0, 200),
+      body: message.body,
+    });
+    res.status(201).json({ ok: true, data });
   } catch (err) {
     next(err);
   }

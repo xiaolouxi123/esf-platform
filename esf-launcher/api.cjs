@@ -436,6 +436,21 @@ const adminAssets = (settings, token, status) =>
 const adminAudit = (settings, token, params) =>
   request(settings, { path: `/api/admin/audit${queryString(params)}`, token });
 
+const adminReports = (settings, token, params) =>
+  request(settings, { path: `/api/admin/reports${queryString(params)}`, token });
+
+const adminReport = (settings, token, id) =>
+  request(settings, { path: `/api/admin/reports/${id}`, token });
+
+const adminReportAction = (settings, token, id, body) =>
+  request(settings, { method: 'POST', path: `/api/admin/reports/${id}/action`, token, body });
+
+const adminUserSanctions = (settings, token, userId) =>
+  request(settings, { path: `/api/admin/users/${userId}/sanctions`, token });
+
+const adminRevokeSanction = (settings, token, id) =>
+  request(settings, { method: 'POST', path: `/api/admin/sanctions/${id}/revoke`, token });
+
 const adminTransferOwner = (settings, token, userId) =>
   request(settings, { method: 'POST', path: '/api/admin/owner/transfer', token, body: { userId } });
 
@@ -568,6 +583,14 @@ const chatState = (settings, token) => request(settings, { path: '/api/chat/stat
 
 const chatRead = (settings, token, messageId) =>
   request(settings, { method: 'POST', path: '/api/chat/read', token, body: { messageId } });
+
+const chatReport = (settings, token, messageId, reason) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/chat/messages/${messageId}/report`,
+    token,
+    body: { reason },
+  });
 
 // ---- 私聊 ----
 const dmSummary = (settings, token) => request(settings, { path: '/api/dm/summary', token });
@@ -709,6 +732,11 @@ module.exports = {
   adminDeleteUser,
   adminAssets,
   adminAudit,
+  adminReports,
+  adminReport,
+  adminReportAction,
+  adminUserSanctions,
+  adminRevokeSanction,
   adminTransferOwner,
   adminPlatform,
   adminUpdatePlatform,
@@ -757,6 +785,7 @@ module.exports = {
   chatSend,
   chatState,
   chatRead,
+  chatReport,
   dmSummary,
   dmConversations,
   dmStart,

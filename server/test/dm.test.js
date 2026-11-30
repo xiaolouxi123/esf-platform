@@ -235,9 +235,10 @@ test('举报写入快照，管理员读不到会话内容', async () => {
   });
   assert.equal(report.status, 200);
 
-  const rows = await q('SELECT reason, body_snapshot FROM dm_reports WHERE message_id = ?', [
-    messageId,
-  ]);
+  const rows = await q(
+    "SELECT reason, body_snapshot FROM moderation_reports WHERE message_id = ? AND kind = 'dm'",
+    [messageId]
+  );
   assert.equal(rows.length, 1);
   assert.equal(rows[0].reason, '骚扰');
   assert.equal(rows[0].body_snapshot, '这句话会被举报');

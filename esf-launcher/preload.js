@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     send: (body) => call('chat:send', { body }),
     state: () => call('chat:state'),
     read: (messageId) => call('chat:read', { messageId }),
+    report: (messageId, reason) => call('chat:report', { messageId, reason }),
   },
 
   dm: {
@@ -214,6 +215,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     overview: () => call('admin:overview'),
     occupancy: () => call('admin:occupancy'),
     users: (params) => call('admin:users', params),
+    reports: (params) => call('admin:reports', params),
+    report: (id) => call('admin:report', { id }),
+    reportAction: (id, action, days, note) => call('admin:report-action', { id, action, days, note }),
+    userSanctions: (userId) => call('admin:user-sanctions', { userId }),
+    revokeSanction: (id) => call('admin:revoke-sanction', { id }),
     updateUser: (id, patch) => call('admin:update-user', { id, ...patch }),
     kickUser: (id) => call('admin:kick-user', { id }),
     resetPassword: (id) => call('admin:reset-password', { id }),

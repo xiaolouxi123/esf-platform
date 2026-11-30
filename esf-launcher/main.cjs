@@ -1602,6 +1602,10 @@ handle('chat:read', async ({ messageId } = {}) =>
   apiCall(api.chatRead, getSettings(), requireToken(), messageId || 0)
 );
 
+handle('chat:report', async ({ messageId, reason } = {}) =>
+  apiCall(api.chatReport, getSettings(), requireToken(), messageId, reason || '举报不当言论')
+);
+
 // ---- 私聊 ----
 handle('dm:summary', async () => apiCall(api.dmSummary, getSettings(), requireToken()));
 
@@ -2492,6 +2496,31 @@ handle('admin:occupancy', async () => {
 handle('admin:users', async (params = {}) => {
   requireStaff();
   return apiCall(api.adminUsers, getSettings(), requireToken(), params);
+});
+
+handle('admin:reports', async (params = {}) => {
+  requireStaff();
+  return apiCall(api.adminReports, getSettings(), requireToken(), params);
+});
+
+handle('admin:report', async ({ id } = {}) => {
+  requireStaff();
+  return apiCall(api.adminReport, getSettings(), requireToken(), id);
+});
+
+handle('admin:report-action', async ({ id, action, days, note } = {}) => {
+  requireStaff();
+  return apiCall(api.adminReportAction, getSettings(), requireToken(), id, { action, days, note });
+});
+
+handle('admin:user-sanctions', async ({ userId } = {}) => {
+  requireStaff();
+  return apiCall(api.adminUserSanctions, getSettings(), requireToken(), userId);
+});
+
+handle('admin:revoke-sanction', async ({ id } = {}) => {
+  requireStaff();
+  return apiCall(api.adminRevokeSanction, getSettings(), requireToken(), id);
 });
 
 handle('admin:update-user', async ({ id, role, status } = {}) => {

@@ -88,8 +88,18 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
-  const send = async () => {
-    const text = draft.trim();
+  const reportMessage = async (message) => {
+    const ok = window.confirm(`举报 ${message.user.gameName} 的这条消息？\n管理员只会看到这一条内容。`);
+    if (!ok) return;
+    try {
+      await window.electronAPI.chat.report(message.id, '不当言论');
+      toast('已提交，管理员会在 24 小时内处理', 'ok');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const send = async () => {    const text = draft.trim();
     if (!text || sending) return;
 
     setSending(true);
@@ -174,6 +184,16 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
                     <span>{formatRelative(message.createdAt)}</span>
                   </div>
                   <p>{message.body}</p>
+                  {message.user.id !== user?.id ? (
+                    <button
+                      type="button"
+                      className="chat-report"
+                      title="举报这条消息"
+                      onClick={() => reportMessage(message)}
+                    >
+                      举报
+                    </button>
+                  ) : null}
                 </div>
               </div>
             ))

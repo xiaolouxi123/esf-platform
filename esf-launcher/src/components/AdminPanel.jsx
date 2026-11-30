@@ -4,6 +4,7 @@ import Avatar from './Avatar';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import AdminServers from './AdminServers';
 import AdminRanks from './AdminRanks';
+import AdminReports from './AdminReports';
 import {
   formatBytes,
   formatDuration,
@@ -648,6 +649,16 @@ export default function AdminPanel({
       <div ref={serversRef} className="admin-servers-block admin-collapse" data-key="servers" data-open={openSection === 'servers'}>
         <AdminServers toast={toast} />
       </div>
+
+      <section className="admin-section" data-key="reports" data-open={openSection === 'reports'}>
+        <div className="admin-section-head">
+          <h3>
+            <Icon name="shield" size={15} /> 举报处理
+            {overview?.reports?.open ? <span className="pill is-warn">{overview.reports.open}</span> : null}
+          </h3>
+        </div>
+        <AdminReports toast={toast} user={user} onChanged={refresh} />
+      </section>
 
 
       {canAssign && (
