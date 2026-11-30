@@ -75,6 +75,7 @@ export default function AdminPanel({
   const [pendingAssets, setPendingAssets] = useState([]);
   const [pendingVersions, setPendingVersions] = useState([]);
   const [assetReports, setAssetReports] = useState([]);
+  const [hiddenAssets, setHiddenAssets] = useState([]);
   const [adminCollections, setAdminCollections] = useState([]);
   const [assetTab, setAssetTab] = useState('assets');
   const [keyword, setKeyword] = useState('');
@@ -103,6 +104,15 @@ export default function AdminPanel({
   const [transferId, setTransferId] = useState('');
   const [transferring, setTransferring] = useState(false);
   const [openSection, setOpenSection] = useState('');
+  const [opsEvents, setOpsEvents] = useState([]);
+  const [opsLoading, setOpsLoading] = useState(false);
+  const [opsSeenId, setOpsSeenId] = useState(() => {
+    try {
+      return Number(localStorage.getItem('esf:ops:seen') || 0);
+    } catch {
+      return 0;
+    }
+  });
 
   const onStackClick = (event) => {
     const head = event.target.closest('.admin-section-head');
@@ -118,7 +128,7 @@ export default function AdminPanel({
     if (!staff) return;
     setLoading(true);
     try {
-      const [summary, list, pending, versions, reports, collections] = await Promise.all([
+      const [summary, list, pending, versions, reports, collections, hidden] = await Promise.all([
         window.electronAPI.admin.overview(),
         window.electronAPI.admin.users({
           q: keyword.trim() || undefined,
@@ -137,6 +147,7 @@ export default function AdminPanel({
       setPendingVersions(versions.versions || []);
       setAssetReports(reports.reports || []);
       setAdminCollections(collections.collections || []);
+      setHiddenAssets(hidden.assets || []);
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -148,6 +159,34 @@ export default function AdminPanel({
     const timer = setTimeout(() => refresh(), 200);
     return () => clearTimeout(timer);
   }, [refresh]);
+
+  const loadOpsEvents = useCallback(async () => {
+    if (!staff) return;
+    setOpsLoading(true);
+    try {
+      const data = await window.electronAPI.admin.pullEvents();
+      setOpsEvents(data.events || []);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setOpsLoading(false);
+    }
+  }, [staff, toast]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => loadOpsEvents(), 300);
+    return () => clearTimeout(timer);
+  }, [loadOpsEvents]);
+
+  const markOpsRead = () => {
+    const latest = opsEvents.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+    try {
+      localStorage.setItem('esf:ops:seen', String(latest));
+    } catch {
+      /* 忽略无法写入 localStorage 的环境 */
+    }
+    setOpsSeenId(latest);
+  };
 
   const loadAudit = useCallback(async () => {
     if (!canSeeAudit) return;
@@ -660,6 +699,64 @@ export default function AdminPanel({
         <AdminReports toast={toast} user={user} onChanged={refresh} />
       </section>
 
+      <section className="admin-section" data-key="ops" data-open={openSection === 'ops'}>
+        <div className="admin-section-head">
+          <h3>
+            <Icon name="bell" size={15} /> 协作者动态
+            {opsEvents.filter((item) => Number(item.id) > opsSeenId).length > 0 ? (
+              <span className="pill is-warn">
+                {opsEvents.filter((item) => Number(item.id) > opsSeenId).length}
+              </span>
+            ) : null}
+          </h3>
+          <div className="admin-filters">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={loadOpsEvents}
+              disabled={opsLoading}
+            >
+              {opsLoading ? <span className="spinner" /> : <Icon name="refresh" size={13} />} 刷新
+            </button>
+            <button type="button" className="btn btn-sm" onClick={markOpsRead} disabled={!opsEvents.length}>
+              全部标为已读
+            </button>
+          </div>
+        </div>
+
+        {opsEvents.length === 0 ? (
+          <p className="muted">还没有来自仓库的动态。</p>
+        ) : (
+          <ul className="ops-inbox">
+            {opsEvents.map((item) => (
+              <li
+                key={item.id}
+                className={Number(item.id) > opsSeenId ? 'ops-event is-unread' : 'ops-event'}
+              >
+                <span className={item.kind === 'pr' ? 'ops-tag is-pr' : 'ops-tag'}>
+                  {item.kind === 'pr' ? 'PR' : '推送'}
+                </span>
+                <div className="ops-event-body">
+                  <div className="ops-event-title">{item.title || item.ref}</div>
+                  <div className="ops-event-meta">
+                    {item.actor} · {item.action} · {formatRelative(item.createdAt)}
+                  </div>
+                </div>
+                {item.url ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => window.electronAPI.openExternal(item.url)}
+                  >
+                    打开
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
 
       {canAssign && (
         <div className="admin-collapse" data-key="ranks" data-open={openSection === 'ranks'}>
@@ -1071,6 +1168,7 @@ export default function AdminPanel({
             { value: 'versions', label: '待审版本', count: pendingVersions.length },
             { value: 'reports', label: '举报', count: assetReports.length },
             { value: 'collections', label: '合集与推荐', count: adminCollections.length },
+            { value: 'hidden', label: '已下架', count: hiddenAssets.length },
           ].map((item) => (
             <button
               key={item.value}
@@ -1184,6 +1282,37 @@ export default function AdminPanel({
                     </button>
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => resolveReport(report, 'dismissed')}>
                       忽略
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : null}
+
+        {assetTab === 'hidden' ? (
+          hiddenAssets.length === 0 ? (
+            <p className="admin-muted">没有已下架的资源。</p>
+          ) : (
+            <div className="review-list">
+              {hiddenAssets.map((asset) => (
+                <article key={asset.id} className="review-item">
+                  <div>
+                    <b>{asset.name}</b>
+                    <span className="tag">{asset.kind}</span>
+                    <span className="tag">v{asset.version}</span>
+                    <small>
+                      {asset.authorName || '未知作者'} · {formatRelative(asset.updatedAt || asset.createdAt)}
+                    </small>
+                  </div>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={busyId === asset.id}
+                      onClick={() => act(asset.id, () => window.electronAPI.assets.setHidden(asset.id, false), '已恢复上架')}
+                    >
+                      <Icon name="check" size={13} /> 恢复上架
                     </button>
                   </div>
                 </article>

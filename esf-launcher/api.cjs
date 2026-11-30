@@ -491,6 +491,8 @@ const deleteAsset = (settings, token, id) =>
   request(settings, { method: 'DELETE', path: `/api/assets/${id}`, token });
 const setAssetFeatured = (settings, token, id, featured) =>
   request(settings, { method: 'PATCH', path: `/api/assets/${id}/featured`, token, body: { featured } });
+const setAssetVisibility = (settings, token, id, hidden) =>
+  request(settings, { method: 'POST', path: `/api/assets/${id}/visibility`, token, body: { hidden } });
 const setAssetVersionStatus = (settings, token, id, version, status, note) =>
   request(settings, {
     method: 'PATCH',
@@ -556,6 +558,9 @@ const adminAudit = (settings, token, params) =>
 
 const adminReports = (settings, token, params) =>
   request(settings, { path: `/api/admin/reports${queryString(params)}`, token });
+
+const adminPullEvents = (settings, token) =>
+  request(settings, { path: '/api/admin/pull-events', token });
 
 const adminReport = (settings, token, id) =>
   request(settings, { path: `/api/admin/reports/${id}`, token });
@@ -827,6 +832,7 @@ module.exports = {
   updateAsset,
   deleteAsset,
   setAssetFeatured,
+  setAssetVisibility,
   setAssetVersionStatus,
   adminAssetVersions,
   adminAssetReports,
@@ -851,6 +857,7 @@ module.exports = {
   adminAssets,
   adminAudit,
   adminReports,
+  adminPullEvents,
   adminReport,
   adminReportAction,
   adminUserSanctions,

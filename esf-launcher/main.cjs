@@ -2190,53 +2190,65 @@ handle('assets:pick-cover', async () => {
   };
 });
 
+const ASSET_PICK_LIMIT = 8;
+const assetPicked = new Map();
+
+handle('assets:pick', async ({ kind } = {}) => {
+  if (!ASSET_KIND_EXT[kind]) throw new Error('资源类型不合法');
+  const filters = kind === 'other'
+    ? [{ name: '所有文件', extensions: ['*'] }]
+    : [{ name: '资源文件', extensions: ASSET_KIND_EXT[kind] }];
+  const picked = await dialog.showOpenDialog({
+    title: '选择资源文件（最多 ' + ASSET_PICK_LIMIT + ' 个）',
+    properties: ['openFile', 'multiSelections'],
+    filters,
+  });
+  if (picked.canceled || picked.filePaths.length === 0) {
+    throw new api.ApiError('已取消选择', 'CANCELED');
+  }
+  if (picked.filePaths.length > ASSET_PICK_LIMIT) {
+    throw new Error('一次最多选 ' + ASSET_PICK_LIMIT + ' 个文件');
+  }
+  return picked.filePaths.map((filePath) => {
+    const stat = fs.statSync(filePath);
+    if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('单个文件不能超过 64MB: ' + path.basename(filePath));
+    const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    assetPicked.set(id, { absolute: filePath, size: stat.size, name: path.basename(filePath) });
+    return { id, name: path.basename(filePath), size: stat.size, path: filePath };
+  });
+});
+
 handle('assets:upload', async (payload = {}) => {
   requireToken();
-  const mode = payload.mode === 'folder' || payload.mode === 'zip' ? payload.mode : 'single';
+  const mode = payload.mode === 'folder' || payload.mode === 'zip' ? payload.mode : 'files';
   const kind = payload.kind || 'other';
   if (!ASSET_KIND_EXT[kind]) throw new Error('资源类型不合法');
 
   let files = [];
   let tempDir = '';
-  if (mode === 'single') {
-    const picked = await dialog.showOpenDialog({
-      title: kind === 'map' ? '选择要上传的地图（可多选）' : '选择要上传的资源文件（可多选）',
-      properties: ['openFile', 'multiSelections'],
-      filters: [{ name: '资源文件', extensions: ASSET_KIND_EXT[kind] }],
-    });
-    if (picked.canceled || picked.filePaths.length === 0) {
-      throw new api.ApiError('已取消选择', 'CANCELED');
-    }
-    if (picked.filePaths.length > ASSET_PACKAGE_MAX_FILES) {
-      throw new Error('一次最多 ' + ASSET_PACKAGE_MAX_FILES + ' 个文件');
-    }
-    const only = picked.filePaths.length === 1;
+  if (mode === 'files') {
+    const ids = Array.isArray(payload.fileIds) ? payload.fileIds.slice(0, ASSET_PICK_LIMIT) : [];
+    if (!ids.length) throw new Error('请先选择文件');
+    if (payload.fileIds.length > ASSET_PICK_LIMIT) throw new Error('一次最多 ' + ASSET_PICK_LIMIT + ' 个文件');
+    const only = ids.length === 1;
     let total = 0;
-    for (const filePath of picked.filePaths) {
-      const stat = fs.statSync(filePath);
-      if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('文件超过 64MB 上限: ' + path.basename(filePath));
-      total += stat.size;
+    for (const id of ids) {
+      const picked = assetPicked.get(id);
+      if (!picked) throw new Error('文件选择已过期，请重新选择');
+      total += picked.size;
       if (total > ASSET_PACKAGE_MAX_BYTES) throw new Error('一次上传不能超过 256MB');
-      let relative = only && payload.targetPath
-        ? String(payload.targetPath)
-        : path.basename(filePath);
+      let relative = only && payload.targetPath ? String(payload.targetPath) : picked.name;
       relative = relative.replace(/\\/g, '/');
       if (kind === 'map' && !relative.includes('/')) relative = 'maps/' + relative;
-      files.push({
-        path: relative,
-        size: stat.size,
-        name: path.basename(filePath),
-        absolute: filePath,
-      });
+      files.push({ path: relative, size: picked.size, name: picked.name, absolute: picked.absolute });
     }
     const seen = new Set();
     for (const file of files) {
       const key = file.path.toLowerCase();
-      if (seen.has(key)) {
-        throw new Error('选中的文件里有同名文件，请改用「文件夹整包」或「ZIP 整包」');
-      }
+      if (seen.has(key)) throw new Error('选中的文件里有同名文件，请分批上传或改用文件夹整包');
       seen.add(key);
     }
+    for (const id of ids) assetPicked.delete(id);
   } else {
     const collected = await collectPackageFiles(mode, kind);
     files = collected.files;
@@ -2466,6 +2478,9 @@ handle('assets:set-version-status', async ({ id, version, status, note } = {}) =
   requireStaff();
   return apiCall(api.setAssetVersionStatus, getSettings(), requireToken(), id, version, status, note);
 });
+handle('assets:set-hidden', async ({ id, hidden } = {}) => {
+  return apiCall(api.setAssetVisibility, getSettings(), requireToken(), id, Boolean(hidden));
+});
 
 handle('admin:asset-versions', async ({ status } = {}) => {
   requireStaff();
@@ -2523,6 +2538,11 @@ handle('admin:users', async (params = {}) => {
 handle('admin:reports', async (params = {}) => {
   requireStaff();
   return apiCall(api.adminReports, getSettings(), requireToken(), params);
+});
+
+handle('admin:pull-events', async () => {
+  requireStaff();
+  return apiCall(api.adminPullEvents, getSettings(), requireToken());
 });
 
 handle('admin:report', async ({ id } = {}) => {

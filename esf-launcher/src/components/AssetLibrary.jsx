@@ -74,9 +74,9 @@ const COMPAT_OPTIONS = [
 ];
 
 const UPLOAD_MODE_OPTIONS = [
-  { value: 'single', label: '多文件' },
-  { value: 'folder', label: '文件夹整包' },
-  { value: 'zip', label: 'ZIP 整包' },
+  { value: 'files', label: '文件' },
+  { value: 'folder', label: '文件夹' },
+  { value: 'zip', label: 'ZIP' },
 ];
 
 const PAGE_SIZE = 100;
@@ -116,8 +116,10 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const [conflicts, setConflicts] = useState([]);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadMode, setUploadMode] = useState('single');
+  const [uploadMode, setUploadMode] = useState('files');
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [pickedFiles, setPickedFiles] = useState([]);
+  const [picking, setPicking] = useState(false);
   const [formError, setFormError] = useState(null);
   const [form, setForm] = useState({
     kind: 'model',
@@ -472,7 +474,8 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       trigger instanceof HTMLElement ? trigger : document.activeElement;
     setForm((prev) => ({ ...prev, assetId: null, changelog: '' }));
     setFormError(null);
-    setUploadMode('single');
+    setUploadMode('files');
+    setPickedFiles([]);
     setUploadProgress(null);
     setUploadOpen(true);
     window.setTimeout(() => {
@@ -527,6 +530,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       assetId: asset.id,
     });
     setUploadMode('folder');
+    setPickedFiles([]);
     setUploadProgress(null);
     setFormError(null);
     setUploadOpen(true);
@@ -582,6 +586,20 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     }
   };
 
+  const handleToggleHidden = async (asset) => {
+    const nextHidden = !asset.hidden;
+    if (nextHidden && !window.confirm('下架「' + asset.name + '」？下架后资源库不再展示它。')) return;
+    try {
+      await window.electronAPI.assets.setHidden(asset.id, nextHidden);
+      toast(nextHidden ? '已下架，只有你和管理员能看到' : '已重新上架', 'ok');
+      setActiveDetail(null);
+      if (view === 'mine') await switchView('mine');
+      else await refresh();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
   const handleRestore = async (asset) => {
     const receipt = getReceipt(asset);
     if (!receipt) return;
@@ -598,6 +616,31 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     }
   };
 
+  const pickedTotal = pickedFiles.reduce((sum, file) => sum + (Number(file.size) || 0), 0);
+
+  const pickFiles = async () => {
+    if (picking || uploading) return;
+    setPicking(true);
+    try {
+      const items = await window.electronAPI.assets.pick(form.kind);
+      setPickedFiles((prev) => {
+        const merged = prev.slice();
+        for (const item of items || []) {
+          if (merged.length >= 8) break;
+          if (!merged.some((file) => file.path === item.path)) merged.push(item);
+        }
+        return merged;
+      });
+      setFormError(null);
+    } catch (err) {
+      if (err.code !== 'CANCELED') toast(err.message, 'error');
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const removePicked = (id) => setPickedFiles((prev) => prev.filter((file) => file.id !== id));
+
   const submit = async () => {
     if (uploading) return;
     if (!form.name.trim()) {
@@ -605,8 +648,12 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       nameRef.current?.focus();
       return;
     }
-    if (uploadMode === 'single' && !form.targetPath.trim() && form.kind !== 'map') {
-      setFormError({ field: 'targetPath', message: '请填写落地路径后再提交' });
+    if (uploadMode === 'files' && !pickedFiles.length) {
+      toast('先选择要上传的文件', 'error');
+      return;
+    }
+    if (uploadMode === 'files' && pickedFiles.length === 1 && !form.targetPath.trim() && form.kind !== 'map') {
+      setFormError({ field: 'targetPath', message: '单个文件需要填写落地路径' });
       targetPathRef.current?.focus();
       return;
     }
@@ -622,6 +669,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     try {
       const result = await window.electronAPI.assets.upload({
         mode: uploadMode,
+        fileIds: uploadMode === 'files' ? pickedFiles.map((file) => file.id) : undefined,
         assetId: form.assetId || undefined,
         kind: form.kind,
         name: form.name.trim(),
@@ -661,7 +709,8 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         changelog: '',
         assetId: null,
       });
-      setUploadMode('single');
+      setUploadMode('files');
+      setPickedFiles([]);
       setCover(null);
       await refresh();
     } catch (err) {
@@ -1181,6 +1230,9 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       <button type="button" className="asset-text-btn" onClick={() => handleEditAsset(activeAsset)}>
                         编辑说明
                       </button>
+                      <button type="button" className="asset-text-btn" onClick={() => handleToggleHidden(activeAsset)}>
+                        {activeAsset.hidden ? '重新上架' : '下架'}
+                      </button>
                       <button
                         type="button"
                         className="asset-text-btn is-danger"
@@ -1376,13 +1428,6 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                           </button>
                         ))}
                       </div>
-                      <span className="field-hint">
-                        {uploadMode === 'single'
-                          ? '可一次多选多个文件（最多 200 个，单个 ≤64MB，合计 ≤256MB），适合地图+配套文件、模型+贴图。'
-                          : uploadMode === 'folder'
-                            ? '选整个文件夹，保留相对路径，适合带贴图/配置的模型包。'
-                            : '选 ZIP，客户端会先安全解压再逐文件上传；不接受加密或分卷。'}
-                      </span>
                     </div>
                   ) : null}
 
@@ -1436,9 +1481,9 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                     </div>
                   </label>
 
-                  {uploadMode === 'single' ? (
+                  {uploadMode === 'files' && pickedFiles.length <= 1 ? (
                     <label className="field asset-upload-span">
-                      <span className="field-label">落地路径（相对模组目录）</span>
+                      <span className="field-label">落地路径</span>
                       <div className={`field-input${formError?.field === 'targetPath' ? ' has-error' : ''}`}>
                         <Icon name="folder" size={15} />
                         <input
@@ -1454,11 +1499,67 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                           }}
                         />
                       </div>
-                      <span className="field-hint">
-                        {KIND_META[form.kind]?.accept}，{KIND_META[form.kind]?.hint}
-                        （只选一个文件时生效，多选时按各自文件名落地）
-                      </span>
+                      <span className="field-hint">{KIND_META[form.kind]?.hint}</span>
                     </label>
+                  ) : null}
+
+                  {uploadMode === 'files' ? (
+                    <div className="field asset-upload-span">
+                      <span className="field-label">
+                        已选文件
+                        <em className="asset-picked-count">
+                          {pickedFiles.length}/8
+                          {pickedFiles.length ? ` · ${formatBytes(pickedTotal)}` : ''}
+                        </em>
+                      </span>
+                      {pickedFiles.length ? (
+                        <ul className="asset-picked">
+                          {pickedFiles.map((file) => (
+                            <li
+                              key={file.id}
+                              className={Number(file.size) > 8 * 1024 * 1024 ? 'is-large' : ''}
+                            >
+                              <span className="asset-picked-name" title={file.path}>
+                                {file.name}
+                              </span>
+                              <span className="asset-picked-size">{formatBytes(file.size)}</span>
+                              <button
+                                type="button"
+                                className="asset-picked-remove"
+                                aria-label={`移除 ${file.name}`}
+                                onClick={() => removePicked(file.id)}
+                                disabled={uploading}
+                              >
+                                <Icon name="close" size={13} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="asset-picked-empty">还没有选文件</p>
+                      )}
+                      <div className="asset-picked-actions">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={pickFiles}
+                          disabled={picking || uploading}
+                        >
+                          <Icon name="folder" size={14} />
+                          {picking ? '选择中…' : pickedFiles.length ? '继续选择' : '选择文件'}
+                        </button>
+                        {pickedFiles.length ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            onClick={() => setPickedFiles([])}
+                            disabled={uploading}
+                          >
+                            清空
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
                   ) : null}
 
                   <label className="field asset-upload-span">
@@ -1568,13 +1669,13 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                         : uploadProgress.phase === 'upload'
                           ? `正在上传 ${uploadProgress.percent || 0}%${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
                           : '上传完成，正在校验…'
-                      : uploadMode === 'single'
-                        ? form.kind === 'map'
-                          ? '点右侧按钮可多选地图；路径留空会自动用文件名并放进 maps/。'
-                          : '点右侧按钮可多选文件；单个 ≤64MB，合计 ≤256MB。'
+                      : uploadMode === 'files'
+                        ? pickedFiles.length
+                          ? `${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
+                          : '选择文件后提交'
                         : uploadMode === 'folder'
-                          ? '选择整个文件夹，客户端会保留相对路径并逐个上传。'
-                          : '选择 ZIP，客户端会先安全解压再逐文件上传；不接受加密或分卷。'}
+                          ? '整包保留相对路径'
+                          : 'ZIP 会先解压再上传'}
                   </span>
                   <div className="asset-upload-actions">
                     {formError ? (
@@ -1586,9 +1687,22 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>
                         取消
                       </button>
-                      <button type="button" className="btn btn-primary" onClick={submit} disabled={uploading}>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={submit}
+                        disabled={uploading || (uploadMode === 'files' && !pickedFiles.length)}
+                      >
                         {uploading ? <span className="spinner" /> : <Icon name="folder" size={15} />}
-                        {uploading ? '上传中…' : uploadMode === 'single' ? '选择文件并提交' : uploadMode === 'folder' ? '选择文件夹并提交' : '选择 ZIP 并提交'}
+                        {uploading
+                          ? '上传中…'
+                          : uploadMode === 'files'
+                            ? pickedFiles.length
+                              ? `提交 ${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
+                              : '选择文件并提交'
+                            : uploadMode === 'folder'
+                              ? '选择文件夹并提交'
+                              : '选择 ZIP 并提交'}
                       </button>
                     </div>
                   </div>

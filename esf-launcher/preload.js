@@ -183,6 +183,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   assets: {
     list: (params) => call('assets:list', params),
     detail: (id) => call('assets:detail', { id }),
+    pick: (kind) => call('assets:pick', { kind }),
     upload: (fields) => call('assets:upload', fields),
     pickCover: () => call('assets:pick-cover'),
     install: (id) => call('assets:install', { id }),
@@ -204,6 +205,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setFeatured: (id, featured) => call('assets:set-featured', { id, featured }),
     setVersionStatus: (id, version, status, note) =>
       call('assets:set-version-status', { id, version, status, note }),
+    setHidden: (id, hidden) => call('assets:set-hidden', { id, hidden }),
     onUploadProgress: (callback) => {
       const listener = (_event, payload) => callback(payload);
       ipcRenderer.on('assets:upload-progress', listener);
@@ -216,6 +218,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     occupancy: () => call('admin:occupancy'),
     users: (params) => call('admin:users', params),
     reports: (params) => call('admin:reports', params),
+    pullEvents: () => call('admin:pull-events'),
     report: (id) => call('admin:report', { id }),
     reportAction: (id, action, days, note) => call('admin:report-action', { id, action, days, note }),
     userSanctions: (userId) => call('admin:user-sanctions', { userId }),

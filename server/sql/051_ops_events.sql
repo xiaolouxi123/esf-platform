@@ -1,0 +1,16 @@
+-- 051: 协作者动态（PR / 推送事件），用于仓库有新的 pull 内容时提醒所有者
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ops_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind VARCHAR(24) NOT NULL DEFAULT 'pr',
+  repo VARCHAR(120) NOT NULL DEFAULT '',
+  ref_name VARCHAR(200) NOT NULL DEFAULT '',
+  title VARCHAR(300) NOT NULL DEFAULT '',
+  url VARCHAR(400) NOT NULL DEFAULT '',
+  actor VARCHAR(120) NOT NULL DEFAULT '',
+  action VARCHAR(40) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_ops_events_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

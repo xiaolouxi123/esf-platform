@@ -1,0 +1,42 @@
+name: notify-platform
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  push:
+    branches: [main]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send event to platform
+        env:
+          SECRET: ${{ secrets.ESF_PULL_SECRET }}
+          ENDPOINT: https://119.29.82.217/api/ops/pull-events
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          KIND: ${{ github.event_name == 'pull_request' && 'pr' || 'push' }}
+          ACTION: ${{ github.event_name == 'pull_request' && github.event.action || 'push' }}
+          REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref_name }}
+          TITLE: ${{ github.event_name == 'pull_request' && github.event.pull_request.title || github.event.head_commit.message }}
+          URL: ${{ github.event_name == 'pull_request' && github.event.pull_request.html_url || github.event.head_commit.url }}
+        run: |
+          if [ -z "$SECRET" ]; then
+            echo "ESF_PULL_SECRET 未配置，跳过通知"
+            exit 0
+          fi
+          body=$(jq -n \
+            --arg kind "$KIND" \
+            --arg repo "$REPO" \
+            --arg ref "$REF" \
+            --arg title "$TITLE" \
+            --arg url "$URL" \
+            --arg actor "$ACTOR" \
+            --arg action "$ACTION" \
+            '{kind:$kind, repo:$repo, ref:$ref, title:$title, url:$url, actor:$actor, action:$action}')
+          curl -sS --max-time 20 -X POST "$ENDPOINT" \
+            -H "content-type: application/json" \
+            -H "x-esf-secret: $SECRET" \
+            --data-binary "$body"

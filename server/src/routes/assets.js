@@ -659,7 +659,7 @@ router.get('/assets', async (req, res, next) => {
     const author = Number(req.query.author) || 0;
     const collection = String(req.query.collection || '').trim();
 
-    const where = ["a.status = 'approved'"];
+    const where = ["a.status = 'approved'", 'a.hidden_at IS NULL'];
     const params = [];
     if (kind) {
       where.push('a.kind = ?');
@@ -736,7 +736,7 @@ router.get('/assets', async (req, res, next) => {
 
 router.get('/assets/tags', async (req, res, next) => {
   try {
-    const rows = await q("SELECT tags FROM assets WHERE status = 'approved' AND tags <> ''");
+    const rows = await q("SELECT tags FROM assets WHERE status = 'approved' AND hidden_at IS NULL AND tags <> ''");
     const counter = new Map();
     for (const row of rows) {
       for (const tag of tagsOf(row)) counter.set(tag, (counter.get(tag) || 0) + 1);
@@ -757,7 +757,7 @@ router.get('/assets/collections', async (req, res, next) => {
       'SELECT c.*, COUNT(a.id) AS asset_count ' +
         'FROM asset_collections c ' +
         'LEFT JOIN asset_collection_items ci ON ci.collection_id = c.id ' +
-        "LEFT JOIN assets a ON a.id = ci.asset_id AND a.status = 'approved' " +
+        "LEFT JOIN assets a ON a.id = ci.asset_id AND a.status = 'approved' AND a.hidden_at IS NULL " +
         'GROUP BY c.id ORDER BY c.sort ASC, c.id ASC'
     );
     res.json({
@@ -785,7 +785,7 @@ router.get('/assets/collections/:slug', async (req, res, next) => {
     const rows = await q(
       SELECT_WITH_AUTHOR +
         ' JOIN asset_collection_items ci ON ci.asset_id = a.id ' +
-        " WHERE ci.collection_id = ? AND a.status = 'approved' " +
+        " WHERE ci.collection_id = ? AND a.status = 'approved' AND a.hidden_at IS NULL " +
         ' ORDER BY ci.sort ASC, a.name ASC',
       [collection.id]
     );
@@ -827,11 +827,11 @@ router.get('/authors/:id', async (req, res, next) => {
     );
     if (!author) throw notFound('作者不存在');
     const rows = await q(
-      SELECT_WITH_AUTHOR + " WHERE a.author_id = ? AND a.status = 'approved' ORDER BY a.updated_at DESC LIMIT 100",
+      SELECT_WITH_AUTHOR + " WHERE a.author_id = ? AND a.status = 'approved' AND a.hidden_at IS NULL ORDER BY a.updated_at DESC LIMIT 100",
       [author.id]
     );
     const totals = await one(
-      "SELECT COUNT(*) AS c, COALESCE(SUM(downloads),0) AS downloads FROM assets WHERE author_id = ? AND status = 'approved'",
+      "SELECT COUNT(*) AS c, COALESCE(SUM(downloads),0) AS downloads FROM assets WHERE author_id = ? AND status = 'approved' AND hidden_at IS NULL",
       [author.id]
     );
     res.json({
@@ -861,6 +861,7 @@ router.get('/assets/:id', async (req, res, next) => {
     if (!row) throw notFound('资源不存在');
     const user = await resolveOptionalUser(req);
     const manager = canManage(user, row);
+    if (row.hidden_at && !manager) throw notFound('资源不存在');
     if (row.status !== 'approved' && !manager) throw notFound('资源不存在');
 
     const files = await fileRows(row.id, row.version);
@@ -1070,6 +1071,29 @@ router.patch('/assets/:id', requireAuth, async (req, res, next) => {
   }
 });
 
+router.post('/assets/:id/visibility', requireAuth, async (req, res, next) => {
+  try {
+    const hidden = Boolean(req.body && req.body.hidden);
+    const row = await one('SELECT * FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!row) throw notFound('资源不存在');
+    const author = Number(row.author_id) === Number(req.user.id);
+    const staff = isStaff(req.user);
+    if (!author && !staff) throw forbidden('只能下架自己的资源');
+    if (author && !staff && row.hidden_at && Number(row.hidden_by) !== Number(req.user.id)) {
+      throw forbidden('资源已被管理员下架，请联系管理员');
+    }
+    await q('UPDATE assets SET hidden_at = ?, hidden_by = ?, updated_at = NOW() WHERE id = ?', [
+      hidden ? new Date() : null,
+      hidden ? req.user.id : null,
+      row.id,
+    ]);
+    const updated = await one(SELECT_WITH_AUTHOR + ' WHERE a.id = ? LIMIT 1', [row.id]);
+    res.json({ ok: true, data: { asset: publicAsset(updated, { canManage: true }) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.delete('/assets/:id', requireAuth, async (req, res, next) => {
   try {
     const row = await one('SELECT * FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
@@ -1206,9 +1230,15 @@ router.patch(
 router.get('/admin/assets', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
   try {
     const status = String(req.query.status || 'pending');
-    if (!['pending', 'approved', 'rejected', 'all'].includes(status)) throw badRequest('status 不合法');
-    const where = status === 'all' ? '1 = 1' : 'a.status = ?';
-    const params = status === 'all' ? [] : [status];
+    if (!['pending', 'approved', 'rejected', 'hidden', 'all'].includes(status)) throw badRequest('status 不合法');
+    let where = '1 = 1';
+    const params = [];
+    if (status === 'hidden') {
+      where = 'a.hidden_at IS NOT NULL';
+    } else if (status !== 'all') {
+      where = 'a.status = ?';
+      params.push(status);
+    }
     const rows = await q(
       SELECT_WITH_AUTHOR + ' WHERE ' + where + ' ORDER BY a.created_at DESC LIMIT 100',
       params
