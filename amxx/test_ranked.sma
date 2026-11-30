@@ -1700,7 +1700,9 @@ public client_command(id)
 
     read_argv(0,sz_agv,sizeof(sz_agv));
 
-    if(g_PlayerStats[id][PS_IS_LOGGED] == false)
+    // 非平台玩家（没走平台登录）在非比赛状态下允许正常选人/选队；
+    // 旧版强制登录才能选人，平台服上会把人锁死在观战席。
+    if(g_PlayerStats[id][PS_IS_LOGGED] == false && g_iBattle)
     {
         if(equal(sz_agv,"change_class"))
         {
@@ -1739,6 +1741,17 @@ public client_command(id)
         szMsg = "[ Battle Start] You Cant Be Spectator"
         
         Message(id,{255,0,0},szMsg,3.0);
+
+        PlaySound(id,"battleplug/error.wav");
+
+        return PLUGIN_HANDLED_MAIN;
+    }
+    else if(equal(sz_agv,"change_team") && g_iBattle == true && g_iWarrior[id] == false)
+    {
+        // 比赛进行中，后来的人不能插进当前对局分队；等本场结束自动开下一场。
+        szMsg = "[ Battle Start ] 比赛进行中，不能中途加入"
+
+        Message(id,{255,130,71},szMsg,3.0);
 
         PlaySound(id,"battleplug/error.wav");
 
@@ -2506,8 +2519,9 @@ public PlayerPreThink(id)
     }
 
     // 平台比赛（约战/已识别的排位）只走上面的异步结算，禁止 legacy 胜负判定提前 resetAll。
-    // 排位若尚未识别成功（g_rankedKnown=0），仍回落到 legacy 兜底，避免卡局。
-    if(g_challengeActive || (g_rankedMatchId != 0 && g_rankedKnown > 0))
+    // 排位若人数不齐（混合局：平台玩家 + 非平台玩家），回落到 legacy 结算，只是不把结果写回平台。
+    new rankedNeed = (g_autoTeamSize > 0) ? g_autoTeamSize * 2 : 2;
+    if(g_challengeActive || (g_rankedMatchId != 0 && g_rankedKnown >= rankedNeed))
     {
         if(g_SpawnCount > 1 && g_iBattle == true) UpData();
         return FMRES_IGNORED;
@@ -3382,9 +3396,11 @@ resetAll()
     // 开赛前 quorum 弃权也可能需要 reset（此时 BattleFlag 仍为 0）。
     if(BattleFlag==0 && !g_challengeActive)return;
 
-    new bool:wasBattle = g_iBattle;
     new bool:wasChallenge = g_challengeActive;
     new bool:wasArena = g_arenaMatch;
+    // 平台参与（约战/擂台/排位/开赛前弃权）才需要回平台；纯非平台对局不踢人。
+    new bool:wasRanked = (g_rankedMatchId != 0);
+    new bool:wasPlatform = (wasChallenge || wasRanked || g_challengeRoomId != 0);
 
     GoodIndex=0;
     EvilIndex=0;
@@ -3474,10 +3490,15 @@ resetAll()
 
     client_print(0,print_chat,"比赛结束!");
 
-    // 约战结束必须回平台（含开赛前 quorum 弃权）；排位仍尊重 battle_quit_enable 开关。
-    if(!wasArena && (wasBattle || wasChallenge) && (get_pcvar_num(g_pcQuitEnable) || wasChallenge))
+    // 只有平台参与的对局才回平台（约战必回，其余看 battle_quit_enable）；
+    // 纯非平台对局留在服务器，玩家可以重新选人继续下一场。
+    if(!wasArena && wasPlatform && (get_pcvar_num(g_pcQuitEnable) || wasChallenge))
     {
         set_task(get_pcvar_float(g_pcQuitDelay), "taskQuitToPlatform", TASK_QUIT);
+    }
+    else if(!wasArena && !wasPlatform)
+    {
+        client_print(0, print_chat, "[比赛] 本场结束，可重新选择人物继续下一场。");
     }
     else if(wasArena)
     {
@@ -3490,6 +3511,9 @@ resetAll()
         }
         client_print(0, print_chat, "[擂台] 本场结束；胜者已自动排队，败者输入 /q 继续挑战，Esc 可回大厅。");
     }
+
+    // 约战/投票改过的人头数在这里还原：下一场回到默认 1v1、10 头。
+    set_cvar_num("BattleLimt", 10);
 }
 
 public taskQuitToPlatform()
@@ -3768,7 +3792,7 @@ markAfk(id)
 
 public plugin_init()
 {
-    register_plugin("FCX_BATTLE", "1.2.0-r15", "CLOUD / ESF Platform");
+    register_plugin("FCX_BATTLE", "1.2.0-r16", "CLOUD / ESF Platform");
 
 //--------------------START_PRE--------------------
     // 自动检测模式：沿用启动器/地图的 mp_gamemode（0=混战，2=组队），不再强制覆盖

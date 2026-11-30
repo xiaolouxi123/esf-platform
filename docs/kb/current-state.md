@@ -16,7 +16,7 @@ updated: 2026-11-30T07:45:00+08:00
 |---|---|
 | 启动器线上版本 | **0.6.62**（tag `v0.6.62` → `0fd8287`；安装包 129,201,013 B；2026-11-30 07:36 发布） |
 | 服务端线上 bundle | 私聊 + 频道已读（046/047 迁移、`/api/dm`、`/api/chat/state`、`/api/chat/read`）已于 2026-11-30 部署：178,612 B / 91 文件 / 29 SQL / 20 路由，sha256 `e955f7b7…`；业务代码仍为 0.6.61 版 |
-| AMXX 插件 | **0.67**（观战可切镜头；自动排队、观战保留、赛后不踢人；仅 114 `fcx-1v1-1` 为比赛服） |
+| AMXX 插件 | **0.68**（观战可切镜头；非平台对局结束不踢人可继续打；混合局回落 legacy 结算不上报；比赛中后来者不能分队；每场结束恢复到 1v1 10 头） |
 | 更新源 | https://119.29.82.217/updates/ |
 
 ## 服务端
@@ -50,7 +50,7 @@ updated: 2026-11-30T07:45:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 当前源码 BUILD | **0.67**（`test_ranked.sma` r15：解除 `spec_mode` 拦截、强制 spectate 只发一次；`esf_platform_auth.sma` / `esf_ranked_lock.sma` 仍为 0.65 内容） |
+| 当前源码 BUILD | **0.68**（`test_ranked.sma` r16：非平台局不踢人、混合局回落 legacy、中途不能分队、BattleLimt 每场复位 10） |
 | 受管插件 | esf_gamemode / esf_platform_auth / esf_ranked_lock / test_ranked |
 | 分发 | `scripts\publish-amxx.ps1` → 217 `C:\esf\updates\amxx` → 114 `ESFAmxxUpdate` 计划任务 |
 | 比赛服 | 仅 114 `fcx-1v1-1`；217 两台 EVM 为约战服/公开服，不参与排位 |
