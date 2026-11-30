@@ -37,6 +37,17 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
   const arenaBusy = Boolean(arena && arena.phase !== 'idle');
   if (arenaBusy && !arena.participant && arena.joinMode === 'spectate') purpose = 'spectate';
 
+  // 比赛服上已经有人在对打（平台没有比赛记录时也算）：后来的人只能排队或观战
+  const live = await one(
+    'SELECT COALESCE(players, 0) AS players FROM server_status WHERE server_id = ? LIMIT 1',
+    [server.id]
+  );
+  const playing = Number(server.is_match) && Number(live?.players || 0) >= 2;
+  const inPlayWithoutRecord = playing && !challenge.active && !arenaBusy;
+  if (inPlayWithoutRecord && purpose !== 'spectate') {
+    throw new ApiError(409, 'ARENA_IN_PROGRESS', '该房间比赛进行中，请排队等下一场，或选择观战');
+  }
+
   if (purpose === 'spectate') {
     if (challenge.active) {
       if (challenge.participant) throw badRequest('参赛玩家不能以观战身份进入');
@@ -49,6 +60,8 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
       if (arena.joinMode === 'locked') {
         throw new ApiError(409, 'ARENA_LOCKED', '观战席与排队都已满，等这一场结束再来');
       }
+    } else if (playing) {
+      // 比赛服已开局但没有平台比赛记录：允许以原生观战进入，不占参赛席位
     } else {
       throw badRequest('这台服务器当前没有进行中的比赛或约战');
     }

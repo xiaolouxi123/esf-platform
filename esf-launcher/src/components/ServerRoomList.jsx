@@ -152,9 +152,11 @@ export default function ServerRoomList({
           (player) => Number(player.id) === Number(currentUserId)
         );
         const challengeParticipant = Boolean(challenge?.participant);
-        const lockedForMe = Boolean(
-          (ranked && !rankedParticipant) || (challenge && !challengeParticipant) || arenaLocked
-        );
+        const participant = Boolean(rankedParticipant || challengeParticipant || arena?.participant);
+        // 比赛服有人在对打就算开局：后来的人只能排队或观战，不能直接加入被分边
+        const inPlay = Boolean(ranked || challenge || (server.isMatch && Number(server.players) >= 2));
+        const lockedForMe = Boolean((inPlay && !participant) || arenaLocked);
+        const waitingForMe = inPlay && !participant;
         const roomTone = tone === 'offline' ? 'offline' : challenge ? 'muted' : tone;
 
         return (
@@ -240,7 +242,9 @@ export default function ServerRoomList({
                       ? '排位赛进行中，只有本场参赛玩家可以进入；点此查看排位详情'
                       : challenge && !challengeParticipant
                         ? '约战进行中，只有参赛玩家可以进入；点此查看约战房间，或使用观战/排队'
-                        : undefined
+                        : waitingForMe
+                          ? '已开赛，后来的人排队等下一场或观战'
+                          : undefined
                   }
                   onClick={stop(() => {
                     if (ranked && !rankedParticipant) {
@@ -249,6 +253,10 @@ export default function ServerRoomList({
                     }
                     if (challenge && !challengeParticipant) {
                       onOpenChallenge?.();
+                      return;
+                    }
+                    if (waitingForMe) {
+                      onQueue?.(server);
                       return;
                     }
                     if (arenaLive && !arena.participant) {
@@ -268,6 +276,8 @@ export default function ServerRoomList({
                     '进入比赛'
                   ) : arenaLive ? (
                     arena.joinMode === 'spectate' ? '观战' : '已满'
+                  ) : waitingForMe ? (
+                    '排队'
                   ) : server.online ? (
                     '加入'
                   ) : (
@@ -275,22 +285,32 @@ export default function ServerRoomList({
                   )}
                 </button>
 
-                {challenge && !challengeParticipant && server.online && onSpectate && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost room-spectate-btn"
-                    disabled={busy || !challenge.spectatorAllowed}
-                    title={
-                      challenge.spectatorAllowed
-                        ? '以 Half-Life 原生观战模式进入，不占参赛席位'
-                        : '观战位已满（最多 4 人）'
-                    }
-                    onClick={stop(() => onSpectate(server))}
-                  >
-                    <Icon name="eye" size={13} /> 观战{' '}
-                    {Number(challenge.spectatorCount || 0)}/{Number(challenge.spectatorLimit || 4)}
-                  </button>
-                )}
+                {server.online &&
+                  onSpectate &&
+                  (challenge
+                    ? !challengeParticipant
+                    : waitingForMe && !ranked) && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost room-spectate-btn"
+                      disabled={busy || (challenge ? !challenge.spectatorAllowed : false)}
+                      title={
+                        challenge && !challenge.spectatorAllowed
+                          ? '观战位已满（最多 4 人）'
+                          : '以 Half-Life 原生观战模式进入，不占参赛席位'
+                      }
+                      onClick={stop(() => onSpectate(server))}
+                    >
+                      <Icon name="eye" size={13} /> 观战
+                      {challenge && (
+                        <>
+                          {' '}
+                          {Number(challenge.spectatorCount || 0)}/
+                          {Number(challenge.spectatorLimit || 4)}
+                        </>
+                      )}
+                    </button>
+                  )}
 
                 {lockedForMe && server.online && onQueue && (
                   <button

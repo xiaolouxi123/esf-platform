@@ -17711,6 +17711,25 @@ select:focus {
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow: none;
 }
+/* 已开赛：后来的人只能排队/观战 */
+.lobby-spectate,
+.lobby-queue {
+  padding-inline: 8px;
+  white-space: nowrap;
+  color: #cfd3e2;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+}
+.lobby-spectate .icon,
+.lobby-queue .icon {
+  margin-right: 3px;
+}
+.lobby-spectate:hover,
+.lobby-queue:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+}
 
 
 /* ---- 0.6.58 大厅降噪：房型只留一个色点，按钮回到中性 ---- */

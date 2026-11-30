@@ -496,6 +496,12 @@ test('连服 Token：未知服务器 404', async () => {
 });
 
 test('连服 Token：签发 32 位 hex，重复请求复用同一条', async () => {
+  // 监控可能刚把真实在线人数写进来；先清零，免得被「已开赛」规则拦下
+  await q(
+    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
+        SET st.players = 0
+      WHERE s.server_key = 'fcx-1v1-1'`
+  );
   const first = await api('POST', '/api/launch-token', {
     token: accessToken,
     body: { serverKey: 'fcx-1v1-1' },
@@ -519,6 +525,33 @@ test('连服 Token：签发 32 位 hex，重复请求复用同一条', async () 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].used_at, null);
   assert.equal(rows[0].server_key, 'fcx-1v1-1');
+});
+
+test('连服 Token：比赛服已经开打时，后来的人不能签加入，只能观战', async () => {
+  await q(
+    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
+        SET st.players = 3
+      WHERE s.server_key = 'fcx-1v1-1'`
+  );
+  const join = await api('POST', '/api/launch-token', {
+    token: accessToken,
+    body: { serverKey: 'fcx-1v1-1' },
+  });
+  assert.equal(join.status, 409);
+  assert.equal(join.body.code, 'ARENA_IN_PROGRESS');
+
+  const spectate = await api('POST', '/api/launch-token', {
+    token: accessToken,
+    body: { serverKey: 'fcx-1v1-1', purpose: 'spectate' },
+  });
+  assert.equal(spectate.status, 200, JSON.stringify(spectate.body));
+  assert.equal(spectate.body.data.purpose, 'spectate');
+
+  await q(
+    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
+        SET st.players = 0
+      WHERE s.server_key = 'fcx-1v1-1'`
+  );
 });
 
 test('GET /api/config 返回公告与数据库状态', async () => {

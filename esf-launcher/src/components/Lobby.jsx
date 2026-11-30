@@ -1905,6 +1905,7 @@ export default function Lobby({
                       .slice(0, 4)}
                     onJoin={joinServer}
                     onSpectate={spectateServer}
+                    onQueue={queueServer}
                     busyKey={joinBusyKey}
                     favorites={favServers}
                     onToggleFavorite={toggleServerFav}
