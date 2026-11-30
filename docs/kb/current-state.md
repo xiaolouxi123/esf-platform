@@ -16,7 +16,7 @@ updated: 2026-11-30T07:45:00+08:00
 |---|---|
 | 启动器线上版本 | **0.6.62**（tag `v0.6.62` → `0fd8287`；安装包 129,201,013 B；2026-11-30 07:36 发布） |
 | 服务端线上 bundle | 私聊 + 频道已读（046/047 迁移、`/api/dm`、`/api/chat/state`、`/api/chat/read`）已于 2026-11-30 部署：178,612 B / 91 文件 / 29 SQL / 20 路由，sha256 `e955f7b7…`；业务代码仍为 0.6.61 版 |
-| AMXX 插件 | **0.66**（观战可切镜头；自动排队、观战保留、赛后不踢人；仅 114 `fcx-1v1-1` 为比赛服） |
+| AMXX 插件 | **0.67**（观战可切镜头；自动排队、观战保留、赛后不踢人；仅 114 `fcx-1v1-1` 为比赛服） |
 | 更新源 | https://119.29.82.217/updates/ |
 
 ## 服务端
@@ -50,7 +50,7 @@ updated: 2026-11-30T07:45:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 当前源码 BUILD | **0.66**（`test_ranked.sma` r15：解除 `spec_mode` 拦截、强制 spectate 只发一次；`esf_platform_auth.sma` / `esf_ranked_lock.sma` 仍为 0.65 内容） |
+| 当前源码 BUILD | **0.67**（`test_ranked.sma` r15：解除 `spec_mode` 拦截、强制 spectate 只发一次；`esf_platform_auth.sma` / `esf_ranked_lock.sma` 仍为 0.65 内容） |
 | 受管插件 | esf_gamemode / esf_platform_auth / esf_ranked_lock / test_ranked |
 | 分发 | `scripts\publish-amxx.ps1` → 217 `C:\esf\updates\amxx` → 114 `ESFAmxxUpdate` 计划任务 |
 | 比赛服 | 仅 114 `fcx-1v1-1`；217 两台 EVM 为约战服/公开服，不参与排位 |
@@ -68,3 +68,4 @@ updated: 2026-11-30T07:45:00+08:00
 8. UI 收尾见 `docs/HANDOFF-2026-11-30.md` 第 6.5 节。已完成（0.6.63 未发布）：私聊、频道三栏（服务端已读）、设置分区折叠 + 吸底保存、地图库「本地开图」CTA、1366×768/1180×780 横向溢出回归、字号 token 收敛（新样式区 + `npm run check:fonts` 基线守门）、频道/私聊错误态与重试、频道与私聊轮询合并、版面基线 `npm run check:layout`（关键容器 ±2px）。剩余：整站字号 token（历史样式仍有 1165 处写死，靠基线只降不升）、视觉截图基线（动态内容噪声大，暂以版面基线代替）。
 9. **私聊与频道服务端已上线，客户端待用户验收**（2026-11-30 18:45）：`046/047` 已单独应用，生产 `/api/chat/state` 401 探针通过；含私聊/频道/设置的审核版已重出（桌面 `ESF 平台 - 审核版`）。用户明确：确认功能满足并验收后才发下一版。
 10. **迁移已加记录表**：`schema_migrations` 只跑没执行过的 SQL；已有库首次运行自动进入 baseline（只登记不执行），`--baseline` 显式登记、`--force` 才重放。`006` 的 `assets.kind` 截断已修为超集枚举。生产下次部署会先自动登记，再正常跑增量。
+
