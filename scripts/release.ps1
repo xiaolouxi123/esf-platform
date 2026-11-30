@@ -457,12 +457,14 @@ function Deploy-NewBox {
       }
       [System.IO.File]::WriteAllText($envPath, ($lines -join "`r`n"), $enc)
 
-      if (-not $serverDeployed) {
+      if ($serverDeployed) {
         Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
           ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
         Start-Sleep -Seconds 1
+        schtasks /run /tn ESFAPI | Out-Null
+      } else {
+        "server code untouched, API left running (version/notes come from DB)"
       }
-      schtasks /run /tn ESFAPI | Out-Null
       $h = $null
       for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Seconds 2
