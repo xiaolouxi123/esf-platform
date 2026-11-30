@@ -6,4 +6,4 @@
 USE esf_platform;
 
 ALTER TABLE assets
-  MODIFY COLUMN kind ENUM('model','sound','sprite','other') NOT NULL;
+  MODIFY COLUMN kind ENUM('map','model','sound','sprite','other') NOT NULL;
