@@ -125,6 +125,14 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
         </div>
 
         <div className="chat-list" ref={listRef}>
+          {error && messages.length > 0 && (
+            <div className="chat-offline">
+              <span>频道连接失败，消息可能不是最新</span>
+              <button type="button" onClick={() => load(lastIdRef.current)}>
+                重试
+              </button>
+            </div>
+          )}
           {showIntro && (
             <div className="channel-welcome">
               <div className="channel-welcome-title">

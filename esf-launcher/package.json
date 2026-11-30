@@ -15,6 +15,8 @@
     "dist": "npm run build && electron-builder --win nsis",
     "dist:dir": "npm run build && electron-builder --win --dir",
     "review:build": "node scripts/build-review.mjs",
+    "check:fonts": "node scripts/check-font-tokens.cjs",
+    "check:layout": "node scripts/layout-baseline.cjs",
     "dev:test": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron . --test-profile\""
   },
   "dependencies": {

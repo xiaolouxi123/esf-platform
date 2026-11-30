@@ -28,6 +28,8 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [chatError, setChatError] = useState('');
 
   const bottomRef = useRef(null);
   const listRef = useRef(null);
@@ -47,8 +49,10 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       const data = await window.electronAPI.dm.conversations();
       const list = Array.isArray(data) ? data : Array.isArray(data?.conversations) ? data.conversations : [];
       setConversations(list);
+      setLoadError('');
       return list;
     } catch (err) {
+      setLoadError(err?.message || '私聊加载失败');
       showError(err);
       return [];
     } finally {
@@ -84,6 +88,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       lastIdRef.current = 0;
       setMenuOpen(false);
       setPeer(seedPeer || null);
+      setChatError('');
       try {
         const data = await window.electronAPI.dm.messages(conversationId, 0);
         const list = Array.isArray(data?.messages) ? data.messages : [];
@@ -96,6 +101,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
           prev.map((item) => (item.id === conversationId ? { ...item, unread: 0 } : item))
         );
       } catch (err) {
+        setChatError(err?.message || '会话加载失败');
         showError(err);
       }
     },
@@ -290,10 +296,20 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
           {loading ? (
             <p className="dm-empty">加载中…</p>
           ) : conversations.length === 0 ? (
-            <div className="dm-empty">
-              <p>还没有私聊。</p>
-              <p className="dim">在右侧成员列表点开头像，点「发私聊」开始。</p>
-            </div>
+            loadError ? (
+              <div className="dm-empty">
+                <p>会话加载失败。</p>
+                <p className="dim">{loadError}</p>
+                <button type="button" className="btn btn-sm" onClick={() => refreshList()}>
+                  重试
+                </button>
+              </div>
+            ) : (
+              <div className="dm-empty">
+                <p>还没有私聊。</p>
+                <p className="dim">在右侧成员列表点开头像，点「发私聊」开始。</p>
+              </div>
+            )
           ) : (
             conversations.map((item) => (
               <button
@@ -363,7 +379,22 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
               </header>
 
               <div className="dm-messages">
-                {messages.length === 0 && <p className="dm-empty dim">发第一条消息打个招呼吧</p>}
+                {chatError && messages.length === 0 && (
+                  <div className="dm-empty">
+                    <p>会话加载失败。</p>
+                    <p className="dim">{chatError}</p>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => activeId && openConversation(activeId, peer)}
+                    >
+                      重试
+                    </button>
+                  </div>
+                )}
+                {!chatError && messages.length === 0 && (
+                  <p className="dm-empty dim">发第一条消息打个招呼吧</p>
+                )}
                 {messages.map((item) => {
                   const mine = Number(item.senderId) === Number(user?.id);
                   return (

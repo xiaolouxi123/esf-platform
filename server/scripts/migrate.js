@@ -12,10 +12,14 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 const env = require('../src/env');
 
 const SQL_DIR = path.join(__dirname, '..', 'sql');
+const ARGS = new Set(process.argv.slice(2));
+const FORCE = ARGS.has('--force');
+const BASELINE = ARGS.has('--baseline');
 
 function log(...args) {
   console.log('[migrate]', ...args);
@@ -76,6 +80,34 @@ async function main() {
   const conn = await mysql.createConnection(rootConnectionOptions());
 
   try {
+    // 0. 迁移记录表：已执行过的文件只登记不重放。
+    //    历史脚本里有 UPDATE/INSERT 数据修补，重跑会改写线上数据。
+    await conn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${env.db.name}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+    await conn.query(`USE \`${env.db.name}\``);
+    await conn.query(
+      `CREATE TABLE IF NOT EXISTS schema_migrations (
+         filename VARCHAR(64) NOT NULL PRIMARY KEY,
+         checksum CHAR(64) NOT NULL,
+         applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    );
+    const [appliedRows] = await conn.query('SELECT filename, checksum FROM schema_migrations');
+    const applied = new Map(appliedRows.map((row) => [row.filename, row.checksum]));
+    const [[{ legacyTables }]] = await conn.query(
+      `SELECT COUNT(*) AS legacyTables FROM information_schema.tables
+        WHERE table_schema = ? AND table_name = 'users' LIMIT 1`,
+      [env.db.name]
+    );
+
+    let mode = 'apply';
+    if (BASELINE) mode = 'baseline';
+    else if (!FORCE && applied.size === 0 && legacyTables > 0) {
+      mode = 'baseline';
+      log('检测到已有数据库但没有迁移记录：本次只登记现有脚本，不执行（确认要重放请加 --force）');
+    }
+
     // 1. 结构 + 初始数据
     const files = fs
       .readdirSync(SQL_DIR)
@@ -83,7 +115,25 @@ async function main() {
       .sort();
 
     for (const file of files) {
-      let sql = fs.readFileSync(path.join(SQL_DIR, file), 'utf8');
+      const raw = fs.readFileSync(path.join(SQL_DIR, file), 'utf8');
+      const checksum = crypto.createHash('sha256').update(raw).digest('hex');
+      const recorded = applied.get(file);
+
+      if (mode === 'baseline') {
+        await conn.query(
+          `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE checksum = VALUES(checksum)`,
+          [file, checksum]
+        );
+        log(`已登记 ${file}（baseline）`);
+        continue;
+      }
+      if (recorded && !FORCE) {
+        if (recorded !== checksum) log(`提醒：${file} 内容有变化，但已执行过，跳过`);
+        continue;
+      }
+
+      let sql = raw;
       // DELIMITER 是 mysql 客户端的指令，驱动不接受；存储过程本身可以用分号。
       if (/^\s*DELIMITER\b/im.test(sql)) {
         sql = sql
@@ -93,6 +143,11 @@ async function main() {
           .join('\n');
       }
       await conn.query(sql);
+      await conn.query(
+        `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE checksum = VALUES(checksum), applied_at = NOW()`,
+        [file, checksum]
+      );
       log(`已执行 ${file}`);
     }
 

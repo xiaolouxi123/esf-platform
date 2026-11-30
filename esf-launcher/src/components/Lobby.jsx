@@ -244,46 +244,38 @@ export default function Lobby({
     };
   }, []);
 
+  // 未读汇总：频道与私聊共用一个 10 秒轮询，避免两路定时器各自打接口
   useEffect(() => {
     let alive = true;
     const tick = async () => {
-      try {
-        const data = await window.electronAPI.chat.state();
-        if (!alive) return;
-        const lastMessageId = Number(data?.lastMessageId || 0);
-        channelReadRef.current = Number(data?.lastReadMessageId || 0);
-        if (activePage === 'channel') {
-          setChatUnread(0);
-          if (lastMessageId > channelReadRef.current) {
-            channelReadRef.current = lastMessageId;
-            window.electronAPI.chat.read(lastMessageId).catch(() => {});
-          }
-          return;
-        }
-        setChatUnread(Number(data?.unread || 0));
-      } catch {
-        /* 未读统计失败不影响主流程 */
-      }
-    };
-    tick();
-    const timer = setInterval(tick, 10000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [activePage]);
-
-  // 私聊未读：服务端 read 指针算出来的总数，频道与私聊各管各的徽标
-  useEffect(() => {
-    let alive = true;
-    const tick = async () => {
-      try {
-        const data = await window.electronAPI.dm.summary();
-        if (!alive) return;
-        setDmUnread(activePage === 'dm' ? 0 : Number(data?.totalUnread) || 0);
-      } catch {
-        /* 未读统计失败不影响主流程 */
-      }
+      const jobs = [
+        window.electronAPI.chat
+          .state()
+          .then((data) => {
+            if (!alive) return;
+            const lastMessageId = Number(data?.lastMessageId || 0);
+            channelReadRef.current = Number(data?.lastReadMessageId || 0);
+            if (activePage === 'channel') {
+              setChatUnread(0);
+              if (lastMessageId > channelReadRef.current) {
+                channelReadRef.current = lastMessageId;
+                window.electronAPI.chat.read(lastMessageId).catch(() => {});
+              }
+              return;
+            }
+            setChatUnread(Number(data?.unread || 0));
+          })
+          .catch(() => {}),
+        activePage === 'dm'
+          ? Promise.resolve()
+          : window.electronAPI.dm
+              .summary()
+              .then((data) => {
+                if (alive) setDmUnread(Number(data?.totalUnread) || 0);
+              })
+              .catch(() => {}),
+      ];
+      await Promise.all(jobs);
     };
     tick();
     const timer = setInterval(tick, 10000);

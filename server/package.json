@@ -19,6 +19,7 @@
     "asset:list": "node scripts/asset-review.cjs",
     "asset:review": "node scripts/asset-review.cjs --review",
     "migrate": "node scripts/migrate.js",
+    "migrate:baseline": "node scripts/migrate.js --baseline",
     "smoke": "node scripts/smoke.cjs",
     "smoke:updates": "node scripts/smoke-updates.cjs",
     "token": "node scripts/issue-token.cjs",
