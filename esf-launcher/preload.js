@@ -84,6 +84,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   chat: {
     list: (after) => call('chat:list', { after }),
     send: (body) => call('chat:send', { body }),
+    state: () => call('chat:state'),
+    read: (messageId) => call('chat:read', { messageId }),
   },
 
   dm: {

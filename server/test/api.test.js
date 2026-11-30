@@ -590,6 +590,50 @@ test('大厅频道：空消息被拒绝', async () => {
   assert.equal(res.status, 400);
 });
 
+test('大厅频道：服务端已读与未读总数', async () => {
+  const state = await api('GET', '/api/chat/state', { token: accessToken });
+  assert.equal(state.status, 200, JSON.stringify(state.body));
+  assert.equal(state.body.data.channel.key, 'lobby');
+  assert.equal(typeof state.body.data.lastMessageId, 'number');
+
+  const baseline = await api('POST', '/api/chat/read', { token: accessToken, body: {} });
+  assert.equal(baseline.status, 200, JSON.stringify(baseline.body));
+
+  const peerName = `chatPeer_${stamp}`;
+  const registered = await api('POST', '/api/auth/register', {
+    body: { username: peerName, password: 'Peer!2026abc' },
+  });
+  assert.equal(registered.status, 201, JSON.stringify(registered.body));
+  const peerLogin = await api('POST', '/api/auth/login', {
+    body: { username: peerName, password: 'Peer!2026abc' },
+  });
+  assert.equal(peerLogin.status, 200, JSON.stringify(peerLogin.body));
+  const peerToken = peerLogin.body.data.accessToken;
+
+  const peer = await api('POST', '/api/chat', {
+    token: peerToken,
+    body: { body: '别人的消息不该算进自己的未读' },
+  });
+  assert.equal(peer.status, 201, JSON.stringify(peer.body));
+
+  const mine = await api('POST', '/api/chat', {
+    token: accessToken,
+    body: { body: '自己发的消息也不算未读' },
+  });
+  assert.equal(mine.status, 201, JSON.stringify(mine.body));
+
+  const before = await api('GET', '/api/chat/state', { token: accessToken });
+  assert.equal(before.status, 200);
+  assert.equal(before.body.data.unread, 1, '只有对方那一条算未读');
+
+  const read = await api('POST', '/api/chat/read', { token: accessToken, body: {} });
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+
+  const afterRead = await api('GET', '/api/chat/state', { token: accessToken });
+  assert.equal(afterRead.body.data.unread, 0);
+  assert.ok(afterRead.body.data.lastReadMessageId >= mine.body.data.message.id);
+});
+
 test('版本信息：config 返回 latestVersion 与下载地址字段', async () => {
   const res = await api('GET', '/api/config');
   assert.equal(res.status, 200);

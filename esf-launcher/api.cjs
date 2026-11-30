@@ -564,6 +564,11 @@ const chatList = (settings, token, after) =>
 const chatSend = (settings, token, body) =>
   request(settings, { method: 'POST', path: '/api/chat', token, body: { body } });
 
+const chatState = (settings, token) => request(settings, { path: '/api/chat/state', token });
+
+const chatRead = (settings, token, messageId) =>
+  request(settings, { method: 'POST', path: '/api/chat/read', token, body: { messageId } });
+
 // ---- 私聊 ----
 const dmSummary = (settings, token) => request(settings, { path: '/api/dm/summary', token });
 const dmConversations = (settings, token) =>
@@ -750,6 +755,8 @@ module.exports = {
   challengeQueue,
   chatList,
   chatSend,
+  chatState,
+  chatRead,
   dmSummary,
   dmConversations,
   dmStart,

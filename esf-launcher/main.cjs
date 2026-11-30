@@ -1533,6 +1533,12 @@ handle('chat:send', async ({ body } = {}) => {
   return apiCall(api.chatSend, getSettings(), requireToken(), text);
 });
 
+handle('chat:state', async () => apiCall(api.chatState, getSettings(), requireToken()));
+
+handle('chat:read', async ({ messageId } = {}) =>
+  apiCall(api.chatRead, getSettings(), requireToken(), messageId || 0)
+);
+
 // ---- 私聊 ----
 handle('dm:summary', async () => apiCall(api.dmSummary, getSettings(), requireToken()));
 

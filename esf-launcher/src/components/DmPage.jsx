@@ -102,25 +102,12 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     [applyPeerState, markRead, showError, user?.id]
   );
 
-  // 首屏：拉列表；如果是从成员卡点进来的，先建会话再打开
+  // 首屏：拉列表；如果是从成员卡点进来的，交给下面的 initialPeer 效果处理
   useEffect(() => {
     let alive = true;
     (async () => {
       const list = await refreshList();
-      if (!alive) return;
-      if (initialPeer?.id) {
-        try {
-          const result = await window.electronAPI.dm.start(initialPeer.id);
-          if (!alive) return;
-          await refreshList();
-          if (result?.conversationId) openConversation(result.conversationId, initialPeer);
-        } catch (err) {
-          showError(err);
-        } finally {
-          if (onPeerConsumed) onPeerConsumed();
-        }
-        return;
-      }
+      if (!alive || initialPeer?.id) return;
       if (list.length > 0) openConversation(list[0].id, list[0].peer);
     })();
     return () => {
@@ -130,6 +117,30 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 从成员卡「发私聊」进来：即使已经停在私聊页，也要立即建会话并打开
+  useEffect(() => {
+    const peerId = initialPeer?.id;
+    if (!peerId) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const result = await window.electronAPI.dm.start(peerId);
+        if (!alive || !result?.conversationId) return;
+        await refreshList();
+        if (!alive) return;
+        await openConversation(result.conversationId, initialPeer);
+      } catch (err) {
+        showError(err);
+      } finally {
+        if (onPeerConsumed) onPeerConsumed();
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPeer?.id]);
+
   // 轮询：会话内 4s 增量，列表 12s
   useEffect(() => {
     let alive = true;
@@ -137,7 +148,10 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       async () => {
         const conversationId = activeRef.current;
         if (!conversationId) {
-          if (alive) refreshList();
+          const list = await refreshList();
+          if (alive && !activeRef.current && list.length > 0) {
+            openConversation(list[0].id, list[0].peer);
+          }
           return;
         }
         try {
@@ -166,7 +180,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       alive = false;
       clearInterval(timer);
     };
-  }, [activeId, applyPeerState, markRead, refreshList, user?.id]);
+  }, [activeId, applyPeerState, markRead, openConversation, refreshList, user?.id]);
 
   useEffect(() => {
     if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end' });

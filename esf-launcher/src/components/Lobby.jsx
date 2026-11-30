@@ -70,7 +70,7 @@ export default function Lobby({
   const [chatUnread, setChatUnread] = useState(0);
   const [dmUnread, setDmUnread] = useState(0);
   const [dmTarget, setDmTarget] = useState(null);
-  const lastReadRef = useRef(Number(localStorage.getItem('esf:chat:lastRead') || 0));
+  const channelReadRef = useRef(0);
   const [serversLoading, setServersLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [localBusy, setLocalBusy] = useState(false);
@@ -246,36 +246,25 @@ export default function Lobby({
 
   useEffect(() => {
     let alive = true;
-    let initialized = lastReadRef.current > 0;
-
     const tick = async () => {
       try {
-        const data = await window.electronAPI.chat.list(0);
+        const data = await window.electronAPI.chat.state();
         if (!alive) return;
-        const messages = Array.isArray(data?.messages) ? data.messages : [];
-        const maxId = messages.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
-
-        if (!initialized) {
-          lastReadRef.current = maxId;
-          localStorage.setItem('esf:chat:lastRead', String(maxId));
-          initialized = true;
-          setChatUnread(0);
-          return;
-        }
-
+        const lastMessageId = Number(data?.lastMessageId || 0);
+        channelReadRef.current = Number(data?.lastReadMessageId || 0);
         if (activePage === 'channel') {
-          lastReadRef.current = Math.max(lastReadRef.current, maxId);
-          localStorage.setItem('esf:chat:lastRead', String(lastReadRef.current));
           setChatUnread(0);
+          if (lastMessageId > channelReadRef.current) {
+            channelReadRef.current = lastMessageId;
+            window.electronAPI.chat.read(lastMessageId).catch(() => {});
+          }
           return;
         }
-
-        setChatUnread(messages.filter((item) => Number(item.id) > lastReadRef.current).length);
+        setChatUnread(Number(data?.unread || 0));
       } catch {
         /* 未读统计失败不影响主流程 */
       }
     };
-
     tick();
     const timer = setInterval(tick, 10000);
     return () => {
@@ -1229,6 +1218,24 @@ export default function Lobby({
                 );
               })
             )}
+          </div>
+
+          <div className="map-cta">
+            <div className="map-cta-info">
+              <small>已选地图</small>
+              <b>{selectedMeta?.name || '未选择'}</b>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!selectedMap || localBusy}
+              onClick={() => {
+                setMapOpen(false);
+                startLocal();
+              }}
+            >
+              <Icon name="play" size={13} /> 本地开图
+            </button>
           </div>
 
           <div className="side-foot">

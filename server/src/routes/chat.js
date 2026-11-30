@@ -89,4 +89,60 @@ router.post('/chat', requireAuth, chatLimiter, async (req, res, next) => {
   }
 });
 
+const readSchema = z.object({ messageId: z.coerce.number().int().positive().optional() }).optional();
+
+/** 频道元信息 + 服务端未读（换设备/清缓存不跳变） */
+router.get('/chat/state', requireAuth, async (req, res, next) => {
+  try {
+    const [last] = await q('SELECT COALESCE(MAX(id), 0) AS max_id FROM chat_messages');
+    const [read] = await q('SELECT last_read_message_id FROM chat_read_states WHERE user_id = ?', [
+      req.user.id,
+    ]);
+    const readId = Number(read?.last_read_message_id || 0);
+    const [row] = await q(
+      'SELECT COUNT(*) AS unread FROM chat_messages WHERE id > ? AND user_id <> ?',
+      [readId, req.user.id]
+    );
+
+    res.json({
+      ok: true,
+      data: {
+        unread: Number(row?.unread || 0),
+        lastReadMessageId: readId,
+        lastMessageId: Number(last?.max_id || 0),
+        channel: {
+          key: 'lobby',
+          name: '大厅频道',
+          visibility: '全服公开',
+          postRole: '全体玩家',
+          pollSeconds: 6,
+          retained: KEEP_MESSAGES,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 上报已读到哪条；不传 messageId 视为读完当前最后一条 */
+router.post('/chat/read', requireAuth, async (req, res, next) => {
+  try {
+    const { messageId } = readSchema.parse(req.body || {}) || {};
+    let target = Number(messageId || 0);
+    if (!target) {
+      const [last] = await q('SELECT COALESCE(MAX(id), 0) AS max_id FROM chat_messages');
+      target = Number(last?.max_id || 0);
+    }
+    await q(
+      `INSERT INTO chat_read_states (user_id, last_read_message_id) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE last_read_message_id = GREATEST(last_read_message_id, VALUES(last_read_message_id))`,
+      [req.user.id, target]
+    );
+    res.json({ ok: true, data: { lastReadMessageId: target } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
