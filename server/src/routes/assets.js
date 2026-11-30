@@ -31,15 +31,6 @@ const KIND_EXT = {
   other: ['.tga', '.bmp'],
 };
 
-/** 整包允许的扩展名：主文件 + 贴图 / 说明 / 配置 */
-const PACKAGE_EXT = {
-  map: ['.bsp', '.res', '.txt', '.wad', '.nav', '.bmp', '.tga', '.png', '.jpg', '.jpeg'],
-  model: ['.mdl', '.bmp', '.tga', '.png', '.jpg', '.jpeg', '.txt', '.cfg', '.vmt'],
-  sound: ['.wav', '.mp3', '.txt'],
-  sprite: ['.spr', '.bmp', '.tga', '.png', '.txt'],
-  other: ['.tga', '.bmp', '.png', '.jpg', '.jpeg', '.wav', '.mp3', '.spr', '.mdl', '.txt'],
-};
-
 const DANGEROUS_EXT = new Set([
   '.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse',
   '.wsf', '.wsh', '.scr', '.lnk', '.msi', '.msp', '.jar', '.sh', '.bash', '.php', '.asp',
@@ -133,13 +124,11 @@ function normalizeRelPath(kind, raw, options) {
 
   const ext = extOf(value);
   if (DANGEROUS_EXT.has(ext)) throw badRequest('不允许上传可执行文件 ' + ext);
-  const allowed = legacy ? KIND_EXT[kind] || [] : PACKAGE_EXT[kind] || [];
-  if (!allowed.includes(ext)) {
-    throw badRequest(
-      legacy
-        ? kind + ' 的落地文件只能是 ' + allowed.join(' / ')
-        : kind + ' 整包不接受 ' + (ext || '无扩展名') + '，允许 ' + allowed.join(' / ')
-    );
+  if (legacy) {
+    const allowed = KIND_EXT[kind] || [];
+    if (!allowed.includes(ext)) {
+      throw badRequest(kind + ' 的落地文件只能是 ' + allowed.join(' / '));
+    }
   }
   return value;
 }

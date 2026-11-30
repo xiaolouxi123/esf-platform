@@ -40,6 +40,9 @@ export default function MemberSidebar({
   onOpenSettings,
   onOpenAdmin,
   onMessage,
+  servers = [],
+  onJoinServer,
+  onSpectateServer,
   collapsed = false,
   onToggleCollapse,
 }) {
@@ -76,6 +79,20 @@ export default function MemberSidebar({
   const canManageRoles = user?.role === 'admin' || user?.role === 'owner';
   const selfMember = members.find((item) => Number(item.id) === Number(user?.id));
   const selfStatus = String(selfMember?.statusText || '');
+  const profileServer = profile?.serverKey
+    ? (Array.isArray(servers) ? servers.find((item) => item.serverKey === profile.serverKey) : null)
+    : null;
+  const profileLive = Boolean(
+    profile?.challenge?.status === 'live' ||
+      profile?.ranked?.status === 'live' ||
+      (profileServer?.isMatch && Number(profileServer?.players) >= 2)
+  );
+  const profileFull = profileServer
+    ? Number(profileServer.players || 0) >= Number(profileServer.maxPlayers || 0)
+    : true;
+  const isSelf = Number(profile?.id) === Number(user?.id);
+  const canJoinProfile = Boolean(profileServer && !profileLive && !profileFull && !isSelf);
+  const canWatchProfile = Boolean(profileServer && profileLive && !isSelf);
 
   const saveStatus = async () => {
     if (cancelStatusRef.current) {
@@ -980,8 +997,24 @@ export default function MemberSidebar({
                 </div>
               </dl>
 
+              {profileServer ? (
+                <p className={`member-card-live${profileLive ? ' is-live' : ''}`}>
+                  <Icon name="server" size={12} />
+                  <b>{profileServer.name || profileServer.serverKey}</b>
+                  <span>
+                    {profileLive
+                      ? '比赛中，可观战'
+                      : profileFull
+                        ? '房间已满'
+                        : canJoinProfile
+                          ? '可加入'
+                          : '所在房间'}
+                  </span>
+                </p>
+              ) : null}
+
               <div className="member-card-actions">
-                {onMessage && Number(profile.id) !== Number(user?.id) && (
+                {onMessage && !isSelf && (
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
@@ -993,6 +1026,38 @@ export default function MemberSidebar({
                     <Icon name="chat" size={12} /> 发私聊
                   </button>
                 )}
+                {canWatchProfile ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => {
+                      setProfile(null);
+                      onSpectateServer?.(profileServer);
+                    }}
+                  >
+                    <Icon name="eye" size={12} /> 观战
+                  </button>
+                ) : null}
+                {profileServer && !isSelf ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    disabled={!canJoinProfile}
+                    title={
+                      profileLive
+                        ? '房间正在比赛，进服后将进入观战'
+                        : profileFull
+                          ? '房间已满，可以稍后再试'
+                          : '加入这名玩家所在的服务器'
+                    }
+                    onClick={() => {
+                      setProfile(null);
+                      onJoinServer?.(profileServer);
+                    }}
+                  >
+                    <Icon name="play" size={12} /> 加入
+                  </button>
+                ) : null}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => copyName(profile.gameName)}>
                   <Icon name="copy" size={12} /> 复制昵称
                 </button>

@@ -224,3 +224,29 @@ test('评分、评论、举报与合集闭环', async () => {
   assert.equal(bySlug.status, 200);
   assert.ok(bySlug.body.data.assets.some((a) => a.id === assetId));
 });
+
+test('整包接受常见资源格式，仍拒绝可执行文件', async () => {
+  const good = packageForm({
+    kind: 'other',
+    name: '格式测试 ' + stamp,
+    version: '1.0.0',
+    targetPath: 'gfx/env/sky.dds',
+    files: [
+      { path: 'gfx/env/sky.dds', body: 'DDS-' + stamp },
+      { path: 'sound/env/wind.ogg', body: 'OGG-' + stamp },
+      { path: 'models/player/goku/goku.vmt', body: 'VMT-' + stamp },
+    ],
+  });
+  const ok = await api('POST', '/api/assets', { token: authorToken, form: good });
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+
+  const bad = packageForm({
+    kind: 'other',
+    name: '格式测试坏 ' + stamp,
+    version: '1.0.0',
+    targetPath: 'gfx/env/tool.exe',
+    files: [{ path: 'gfx/env/tool.exe', body: 'MZ-' + stamp }],
+  });
+  const rejected = await api('POST', '/api/assets', { token: authorToken, form: bad });
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.body));
+});

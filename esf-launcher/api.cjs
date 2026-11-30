@@ -10,6 +10,7 @@
 
 const DEFAULT_BASE = 'http://127.0.0.1:3000';
 const TIMEOUT_MS = 8000;
+const crypto = require('crypto');
 
 class ApiError extends Error {
   constructor(message, code = 'API_ERROR', status = 0) {
@@ -233,58 +234,175 @@ async function uploadAsset(settings, token, fields, fileBuffer, fileName, cover)
   }
 }
 
-/** 整包上传：files 为 [{ path, buffer, name }]，paths 与 files 顺序一致 */
+/** 整包上传：files 为 [{ path, absolute, size, name }]，边读盘边发，带字节级进度 */
 async function uploadAssetPackage(settings, token, fields, files, cover, onProgress) {
   const base = normalizeBase(settings && settings.apiBaseUrl);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 300000);
+  const target = new URL(`${base}/api/assets`);
+  const lib = target.protocol === 'https:' ? require('https') : require('http');
+  const boundary = `----esf${crypto.randomBytes(12).toString('hex')}`;
   const report = typeof onProgress === 'function' ? onProgress : () => {};
 
-  try {
-    report({ phase: 'prepare', current: 0, total: files.length });
-    const form = new FormData();
-    form.append('kind', fields.kind);
-    form.append('name', fields.name);
-    if (fields.version) form.append('version', fields.version);
-    if (fields.slug) form.append('slug', fields.slug);
-    if (fields.description) form.append('description', fields.description);
-    if (fields.tags) form.append('tags', fields.tags);
-    if (fields.compat) form.append('compat', fields.compat);
-    if (fields.changelog) form.append('changelog', fields.changelog);
-    if (fields.assetId) form.append('assetId', String(fields.assetId));
-    form.append('paths', JSON.stringify(files.map((file) => file.path)));
-    for (let i = 0; i < files.length; i += 1) {
-      const file = files[i];
-      form.append('files', new Blob([file.buffer]), file.name || file.path.split('/').pop());
-    }
-    if (cover && cover.buffer) {
-      form.append('cover', new Blob([cover.buffer], { type: cover.mime }), cover.fileName);
-    }
+  const quote = (value) => String(value).replace(/"/g, '%22').replace(/\r|\n/g, ' ');
+  const fieldHead = (name, value) =>
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${String(value)}\r\n`,
+      'utf8'
+    );
+  const fileHead = (name, fileName) =>
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="${quote(fileName)}"\r\n` +
+        'Content-Type: application/octet-stream\r\n\r\n',
+      'utf8'
+    );
 
-    report({ phase: 'upload', current: 0, total: files.length });
-    const res = await fetch(`${base}/api/assets`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
-      body: form,
-      signal: controller.signal,
-    });
-    const payload = await res.json().catch(() => null);
-    if (!res.ok || !payload || payload.ok !== true) {
-      throw new ApiError(
-        (payload && payload.message) || `上传失败（HTTP ${res.status}）`,
-        (payload && payload.code) || `HTTP_${res.status}`,
-        res.status
-      );
-    }
-    report({ phase: 'done', current: files.length, total: files.length });
-    return payload.data;
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    if (err.name === 'AbortError') throw new ApiError('上传超时，请检查网络或文件大小', 'TIMEOUT');
-    throw new ApiError(`上传失败：${err.message}`, 'UPLOAD_FAILED');
-  } finally {
-    clearTimeout(timer);
+  const fieldsInOrder = [
+    ['kind', fields.kind],
+    ['name', fields.name],
+    ['version', fields.version],
+    ['slug', fields.slug],
+    ['description', fields.description],
+    ['tags', fields.tags],
+    ['compat', fields.compat],
+    ['changelog', fields.changelog],
+    ['assetId', fields.assetId === undefined ? undefined : String(fields.assetId)],
+    ['paths', JSON.stringify(files.map((file) => file.path))],
+  ].filter(([, value]) => value !== undefined && value !== null && value !== '');
+
+  const parts = [];
+  for (const [name, value] of fieldsInOrder) parts.push({ kind: 'buffer', data: fieldHead(name, value) });
+  for (const file of files) {
+    parts.push({ kind: 'buffer', data: fileHead('files', file.name || String(file.path).split('/').pop()) });
+    parts.push({ kind: 'file', absolute: file.absolute, size: Number(file.size) || 0 });
+    parts.push({ kind: 'buffer', data: Buffer.from('\r\n') });
   }
+  if (cover && cover.buffer) {
+    parts.push({
+      kind: 'buffer',
+      data: Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="cover"; filename="${quote(cover.fileName || 'cover.png')}"\r\n` +
+          `Content-Type: ${cover.mime || 'image/png'}\r\n\r\n`,
+        'utf8'
+      ),
+    });
+    parts.push({ kind: 'buffer', data: cover.buffer });
+    parts.push({ kind: 'buffer', data: Buffer.from('\r\n') });
+  }
+  parts.push({ kind: 'buffer', data: Buffer.from(`--${boundary}--\r\n`) });
+
+  const totalBytes = parts.reduce((sum, part) => sum + (part.kind === 'file' ? part.size : part.data.length), 0);
+  let sent = 0;
+  let lastTick = 0;
+  let startedAt = Date.now();
+  const emit = (force) => {
+    const now = Date.now();
+    if (!force && now - lastTick < 250) return;
+    lastTick = now;
+    const elapsed = Math.max(0.25, (now - startedAt) / 1000);
+    report({
+      phase: 'upload',
+      sent,
+      total: totalBytes,
+      percent: totalBytes ? Math.min(100, Math.round((sent / totalBytes) * 100)) : 0,
+      speed: Math.round(sent / elapsed),
+    });
+  };
+
+  report({ phase: 'prepare', current: 0, total: files.length, totalBytes });
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error instanceof ApiError ? error : new ApiError(`上传失败：${error.message}`, 'UPLOAD_FAILED'));
+    };
+    const req = lib.request(
+      target,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': `multipart/form-data; boundary=${boundary}`,
+          'content-length': String(totalBytes),
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('error', fail);
+        res.on('end', () => {
+          if (settled) return;
+          settled = true;
+          let payload = null;
+          try {
+            payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          } catch {
+            payload = null;
+          }
+          if (res.statusCode < 200 || res.statusCode >= 300 || !payload || payload.ok !== true) {
+            return reject(
+              new ApiError(
+                (payload && payload.message) || `上传失败（HTTP ${res.statusCode}）`,
+                (payload && payload.code) || `HTTP_${res.statusCode}`,
+                res.statusCode
+              )
+            );
+          }
+          report({ phase: 'done', sent: totalBytes, total: totalBytes, percent: 100, speed: 0 });
+          resolve(payload.data);
+        });
+      }
+    );
+
+    const startedWall = Date.now();
+    req.setTimeout(90000, () => req.destroy(new ApiError('上传超时：连接 90 秒没有进展', 'TIMEOUT')));
+    req.on('error', fail);
+    req.on('response', () => {
+      startedAt = Date.now();
+    });
+
+    const writeBuffer = (buffer) =>
+      new Promise((res, rej) => {
+        if (settled) return rej(new Error('aborted'));
+        sent += buffer.length;
+        emit(false);
+        if (req.write(buffer)) res();
+        else req.once('drain', res);
+      });
+
+    const writeFile = (absolute) =>
+      new Promise((res, rej) => {
+        const fsStream = require('fs').createReadStream(absolute);
+        const onDrain = () => fsStream.resume();
+        req.on('drain', onDrain);
+        fsStream.on('data', (chunk) => {
+          if (settled) return;
+          sent += chunk.length;
+          emit(false);
+          if (!req.write(chunk)) fsStream.pause();
+        });
+        fsStream.on('end', () => {
+          req.removeListener('drain', onDrain);
+          res();
+        });
+        fsStream.on('error', rej);
+      });
+
+    (async () => {
+      try {
+        for (const part of parts) {
+          if (settled) return;
+          if (part.kind === 'file') await writeFile(part.absolute);
+          else await writeBuffer(part.data);
+          if (Date.now() - startedWall > 30 * 60 * 1000) throw new Error('上传超过 30 分钟');
+        }
+        req.end();
+      } catch (err) {
+        req.destroy();
+        fail(err);
+      }
+    })();
+  });
 }
 
 /** 下载资源为 Buffer，供主进程校验 sha256 后写入模组目录 */

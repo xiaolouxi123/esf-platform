@@ -2006,6 +2006,9 @@ export default function Lobby({
             onOpenSettings={openSettings}
             onOpenAdmin={() => setPage('admin')}
             onMessage={openDm}
+            servers={servers}
+            onJoinServer={joinServer}
+            onSpectateServer={spectateServer}
             collapsed={memberCollapsed}
             onToggleCollapse={toggleMemberPanel}
           />

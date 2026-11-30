@@ -7,6 +7,13 @@ import SelectMenu from './SelectMenu';
 import AssetDetailExtras from './AssetDetailExtras';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
 
+const formatSpeed = (bytesPerSecond) => {
+  const value = Number(bytesPerSecond) || 0;
+  if (value < 1024) return `${value} B/s`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB/s`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB/s`;
+};
+
 const KIND_FILTERS = [
   { value: '', label: '全部' },
   { value: 'map', label: '地图' },
@@ -20,31 +27,31 @@ const KIND_META = {
   map: {
     label: '地图',
     icon: 'map',
-    accept: '只收 .bsp（≤64MB）',
+    accept: '地图 .bsp 及配套文件',
     hint: '路径可留空，自动保存为 maps/<文件名>.bsp',
   },
   model: {
     label: '模型',
     icon: 'user',
-    accept: '只收 .mdl',
+    accept: '模型 .mdl 及贴图 .bmp/.tga/.png',
     hint: '落地路径例：models/player/goku/goku.mdl',
   },
   sound: {
     label: '声音',
     icon: 'signal',
-    accept: '只收 .wav / .mp3',
+    accept: '声音 .wav / .mp3 / .ogg',
     hint: '落地路径例：sound/weapons/beam.wav',
   },
   sprite: {
     label: '特效',
     icon: 'spark',
-    accept: '只收 .spr',
+    accept: '特效 .spr 及贴图',
     hint: '落地路径例：sprites/beam.spr',
   },
   other: {
     label: '其它',
     icon: 'folder',
-    accept: '只收 .tga / .bmp',
+    accept: '除可执行/脚本外的资源文件',
     hint: '落地路径例：gfx/env/sky.tga',
   },
 };
@@ -67,7 +74,7 @@ const COMPAT_OPTIONS = [
 ];
 
 const UPLOAD_MODE_OPTIONS = [
-  { value: 'single', label: '单文件' },
+  { value: 'single', label: '多文件' },
   { value: 'folder', label: '文件夹整包' },
   { value: 'zip', label: 'ZIP 整包' },
 ];
@@ -1371,7 +1378,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       </div>
                       <span className="field-hint">
                         {uploadMode === 'single'
-                          ? '只传一个主文件，适合单张地图或单个模型。'
+                          ? '可一次多选多个文件（最多 200 个，单个 ≤64MB，合计 ≤256MB），适合地图+配套文件、模型+贴图。'
                           : uploadMode === 'folder'
                             ? '选整个文件夹，保留相对路径，适合带贴图/配置的模型包。'
                             : '选 ZIP，客户端会先安全解压再逐文件上传；不接受加密或分卷。'}
@@ -1449,6 +1456,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       </div>
                       <span className="field-hint">
                         {KIND_META[form.kind]?.accept}，{KIND_META[form.kind]?.hint}
+                        （只选一个文件时生效，多选时按各自文件名落地）
                       </span>
                     </label>
                   ) : null}
@@ -1530,16 +1538,40 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                   </div>
                 </div>
 
+                {uploading && uploadProgress && uploadProgress.phase === 'upload' && uploadProgress.total ? (
+                  <div
+                    className="asset-upload-progress"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={uploadProgress.percent || 0}
+                    aria-label="上传进度"
+                  >
+                    <div className="asset-upload-progress-track">
+                      <div
+                        className="asset-upload-progress-bar"
+                        style={{ width: `${Math.max(2, uploadProgress.percent || 0)}%` }}
+                      />
+                    </div>
+                    <span className="asset-upload-progress-text">
+                      {uploadProgress.percent || 0}% · {formatSpeed(uploadProgress.speed)} ·{' '}
+                      {formatBytes(uploadProgress.sent || 0)} / {formatBytes(uploadProgress.total)}
+                    </span>
+                  </div>
+                ) : null}
+
                 <footer className="asset-upload-foot">
                   <span>
                     {uploading && uploadProgress
                       ? uploadProgress.phase === 'prepare'
                         ? '正在准备上传…'
-                        : `正在上传 ${Math.min(uploadProgress.current + 1, uploadProgress.total)}/${uploadProgress.total}${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
+                        : uploadProgress.phase === 'upload'
+                          ? `正在上传 ${uploadProgress.percent || 0}%${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
+                          : '上传完成，正在校验…'
                       : uploadMode === 'single'
                         ? form.kind === 'map'
-                          ? '点右侧按钮选 .bsp；路径留空会自动用文件名，安装后进游戏换图即可。'
-                          : '点右侧按钮选文件并提交，单文件上限 64MB。'
+                          ? '点右侧按钮可多选地图；路径留空会自动用文件名并放进 maps/。'
+                          : '点右侧按钮可多选文件；单个 ≤64MB，合计 ≤256MB。'
                         : uploadMode === 'folder'
                           ? '选择整个文件夹，客户端会保留相对路径并逐个上传。'
                           : '选择 ZIP，客户端会先安全解压再逐文件上传；不接受加密或分卷。'}

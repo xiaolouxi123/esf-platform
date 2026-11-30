@@ -2074,11 +2074,14 @@ handle('shell:open-game-dir', async () => {
 
 // ---- 资源库 ----
 const ASSET_KIND_EXT = {
-  map: ['bsp'],
-  model: ['mdl'],
-  sound: ['wav', 'mp3'],
-  sprite: ['spr'],
-  other: ['tga', 'bmp'],
+  map: ['bsp', 'res', 'wad', 'nav', 'txt', 'cfg'],
+  model: ['mdl', 'bmp', 'tga', 'png', 'jpg', 'jpeg', 'pcx', 'dds', 'vmt', 'qc', 'cfg', 'txt'],
+  sound: ['wav', 'mp3', 'ogg', 'txt'],
+  sprite: ['spr', 'bmp', 'tga', 'png', 'pcx', 'txt'],
+  other: [
+    'bsp', 'mdl', 'spr', 'wav', 'mp3', 'ogg', 'tga', 'bmp', 'png', 'jpg', 'jpeg', 'pcx', 'dds',
+    'wad', 'res', 'nav', 'vmt', 'qc', 'cfg', 'txt',
+  ],
 };
 
 const ASSET_PACKAGE_MAX_FILES = 200;
@@ -2142,7 +2145,7 @@ async function collectPackageFiles(mode, kind) {
         path: entry.path,
         size: entry.size,
         name: path.basename(entry.path),
-        buffer: await fsp.readFile(entry.absolute),
+        absolute: entry.absolute,
       });
     }
     return { files, total, source, tempDir };
@@ -2197,24 +2200,43 @@ handle('assets:upload', async (payload = {}) => {
   let tempDir = '';
   if (mode === 'single') {
     const picked = await dialog.showOpenDialog({
-      title: kind === 'map' ? '选择要上传的地图（.bsp）' : '选择要上传的资源文件',
-      properties: ['openFile'],
-      filters: [{ name: kind, extensions: ASSET_KIND_EXT[kind] }],
+      title: kind === 'map' ? '选择要上传的地图（可多选）' : '选择要上传的资源文件（可多选）',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '资源文件', extensions: ASSET_KIND_EXT[kind] }],
     });
     if (picked.canceled || picked.filePaths.length === 0) {
       throw new api.ApiError('已取消选择', 'CANCELED');
     }
-    const filePath = picked.filePaths[0];
-    const stat = fs.statSync(filePath);
-    if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('文件超过 64MB 上限');
-    let relative = String(payload.targetPath || path.basename(filePath)).replace(/\\/g, '/');
-    if (kind === 'map' && !relative.includes('/')) relative = 'maps/' + relative;
-    files = [{
-      path: relative,
-      size: stat.size,
-      name: path.basename(filePath),
-      buffer: fs.readFileSync(filePath),
-    }];
+    if (picked.filePaths.length > ASSET_PACKAGE_MAX_FILES) {
+      throw new Error('一次最多 ' + ASSET_PACKAGE_MAX_FILES + ' 个文件');
+    }
+    const only = picked.filePaths.length === 1;
+    let total = 0;
+    for (const filePath of picked.filePaths) {
+      const stat = fs.statSync(filePath);
+      if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('文件超过 64MB 上限: ' + path.basename(filePath));
+      total += stat.size;
+      if (total > ASSET_PACKAGE_MAX_BYTES) throw new Error('一次上传不能超过 256MB');
+      let relative = only && payload.targetPath
+        ? String(payload.targetPath)
+        : path.basename(filePath);
+      relative = relative.replace(/\\/g, '/');
+      if (kind === 'map' && !relative.includes('/')) relative = 'maps/' + relative;
+      files.push({
+        path: relative,
+        size: stat.size,
+        name: path.basename(filePath),
+        absolute: filePath,
+      });
+    }
+    const seen = new Set();
+    for (const file of files) {
+      const key = file.path.toLowerCase();
+      if (seen.has(key)) {
+        throw new Error('选中的文件里有同名文件，请改用「文件夹整包」或「ZIP 整包」');
+      }
+      seen.add(key);
+    }
   } else {
     const collected = await collectPackageFiles(mode, kind);
     files = collected.files;

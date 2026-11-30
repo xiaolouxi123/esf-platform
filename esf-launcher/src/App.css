@@ -18425,7 +18425,23 @@ select:focus {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.member-card-actions { display: flex; gap: 6px; }
+.member-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.member-card-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-soft);
+  font-size: var(--fs-micro);
+}
+.member-card-live b { color: var(--text); font-weight: 600; }
+.member-card-live span { margin-left: auto; color: var(--muted); }
+.member-card-live.is-live { border-color: rgba(255, 158, 69, 0.35); background: rgba(255, 158, 69, 0.07); }
+.member-card-live.is-live span { color: #ffb066; }
 .member-card-actions .btn { flex: 1 1 0; justify-content: center; min-height: 30px; font-size: 11px; }
 
 .member-menu-confirm { padding: 4px 4px 2px; }
@@ -19810,6 +19826,37 @@ select:focus {
 .asset-upload-modal .cover-actions .btn {
   height: 28px;
   font-size: 10.5px;
+}
+
+.asset-upload-progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px 0;
+}
+
+.asset-upload-progress-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.asset-upload-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9e45, #ffbd7a);
+  transition: width 0.25s linear;
+}
+
+.asset-upload-progress-text {
+  flex: none;
+  color: var(--text-soft);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
 }
 
 .asset-upload-foot {
