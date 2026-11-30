@@ -364,5 +364,27 @@ check('就地更新脚本：不传回滚参数时降级为「exe 还在就算成
   assert.ok(script.endsWith('\r\n'), '行尾必须是 CRLF');
 });
 
+check('三开：连服参数可指定独立 cfg，避免共用目录时互相覆盖 token', () => {
+  const args = core.buildJoinArgs('esf', '1.2.3.4:27015', 'launcher_b.cfg');
+  assert.deepStrictEqual(args, ['-game', 'esf', '+exec', 'launcher_b.cfg', '+connect', '1.2.3.4:27015']);
+  assert.ok(args.indexOf('+exec') < args.indexOf('+connect'));
+});
+
+check('三开：本地开图参数同样可指定独立 cfg', () => {
+  const args = core.buildLocalArgs('esf', 'esf_cell', 'team', 'launcher_c.cfg');
+  assert.ok(args.includes('launcher_c.cfg'), '必须用传入的 cfg 名');
+  assert.ok(!args.includes('launcher.cfg'), '不能仍写默认 cfg 名');
+});
+
+check('三开：writeLauncherCfg 按给定文件名落盘，内容仍是 setinfo', () => {
+  const dir = path.join(tmp, 'multi-cfg');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = core.writeLauncherCfg(dir, 'tok-123', 'Player_A', 'launcher_a.cfg');
+  assert.strictEqual(path.basename(file), 'launcher_a.cfg');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(text.includes('setinfo "_platform_token" "tok-123"') || text.includes('tok-123'), '要写入 token');
+  assert.ok(fs.existsSync(path.join(dir, 'launcher.cfg')) === false, '不能顺带写默认 cfg');
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n通过 ${passed} 项检查${process.exitCode ? '（存在失败）' : ''}`);

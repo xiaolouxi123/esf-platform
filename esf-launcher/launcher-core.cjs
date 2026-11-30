@@ -88,8 +88,8 @@ function buildLauncherCfg(token, username) {
   ].join('\r\n');
 }
 
-function writeLauncherCfg(modDir, token, username) {
-  const cfgPath = path.join(modDir, CFG_NAME);
+function writeLauncherCfg(modDir, token, username, cfgName = CFG_NAME) {
+  const cfgPath = path.join(modDir, cfgName);
   fs.writeFileSync(cfgPath, buildLauncherCfg(token, username), 'utf8');
   return cfgPath;
 }
@@ -137,13 +137,13 @@ function stripStalePlatformInfo(modDir) {
 // ================= 启动参数 =================
 
 /** 启动本地地图：先 exec 应用 Token，再开图；mp_gamemode 2=组队，0=混战 */
-function buildLocalArgs(modName, map, mode = 'team') {
+function buildLocalArgs(modName, map, mode = 'team', cfgName = CFG_NAME) {
   const gameMode = mode === 'deathmatch' ? '0' : '2';
   return [
     '-game',
     modName,
     '+exec',
-    CFG_NAME,
+    cfgName,
     '+map',
     map,
     '+maxplayers',
@@ -213,8 +213,8 @@ function applyLocalGameMode(modDir, mode = 'team') {
 }
 
 /** 一键连服：先 exec 应用 Token，再 connect，顺序不能反 */
-function buildJoinArgs(modName, address) {
-  return ['-game', modName, '+exec', CFG_NAME, '+connect', address];
+function buildJoinArgs(modName, address, cfgName = CFG_NAME) {
+  return ['-game', modName, '+exec', cfgName, '+connect', address];
 }
 
 /** 拼成方便看日志的一行命令 */

@@ -28,6 +28,23 @@ const LEGACY_DEFAULT_API_BASE_URLS = [
 const IS_REVIEW_BUILD = process.argv.includes('--review-build') || process.env.ESF_REVIEW_BUILD === '1';
 const TEST_PROFILE = process.argv.includes('--test-profile') || IS_REVIEW_BUILD;
 const TEST_PROFILE_DIR = IS_REVIEW_BUILD ? 'esf-launcher-review' : 'esf-launcher-test';
+// 三开：--instance=a|b|c 各用独立配置目录，否则三个实例会共用同一份 settings/session。
+const INSTANCE_SLOT = (() => {
+  const found = process.argv.find((a) => a.startsWith('--instance='));
+  if (!found) return '';
+  return found.slice('--instance='.length).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+})();
+const PROFILE_DIR = INSTANCE_SLOT ? `${TEST_PROFILE_DIR}-${INSTANCE_SLOT}` : TEST_PROFILE_DIR;
+
+function argValue(name) {
+  const prefix = `--${name}=`;
+  const hit = process.argv.find((item) => String(item).startsWith(prefix));
+  return hit ? String(hit).slice(prefix.length).trim() : '';
+}
+// 三开时由 dev-3client.ps1 传入，避免每个 slot 手动维护 settings.json：
+// A 用原版目录，B/C 用 dual_<slot>\hl.exe + esf_<slot>。
+const GAME_ROOT = argValue('game-root');
+const API_BASE_OVERRIDE = argValue('api-base');
 
 const DEFAULT_SETTINGS = {
   hlPath: '',
@@ -48,7 +65,7 @@ const DEFAULT_SETTINGS = {
 
 function baseDir() {
   const dir = TEST_PROFILE
-    ? path.join(app.getPath('appData'), TEST_PROFILE_DIR)
+    ? path.join(app.getPath('appData'), PROFILE_DIR)
     : app.getPath('userData');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
@@ -163,6 +180,12 @@ function loadSettings() {
   }
 
   const settings = migrateApiBaseUrl(migrateLegacyConfig(normalizeSettings(raw)));
+  if (INSTANCE_SLOT && GAME_ROOT) {
+    const original = INSTANCE_SLOT === 'a';
+    settings.esfModDir = path.join(GAME_ROOT, original ? 'esf' : `esf_${INSTANCE_SLOT}`);
+    settings.hlPath = original ? path.join(GAME_ROOT, 'hl.exe') : path.join(GAME_ROOT, `dual_${INSTANCE_SLOT}`, 'hl.exe');
+  }
+  if (API_BASE_OVERRIDE) settings.apiBaseUrl = API_BASE_OVERRIDE;
   try {
     saveSettings(settings);
   } catch {

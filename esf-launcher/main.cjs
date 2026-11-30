@@ -6,9 +6,19 @@ const path = require('path');
 // 审核版（桌面试用包）与开发测试共用隔离 profile，但审核版连正式后端并把更新关掉，
 // 避免绿色包被当成正式安装去自更新。
 const IS_REVIEW_BUILD = process.argv.includes('--review-build') || process.env.ESF_REVIEW_BUILD === '1';
+// 多开测试（本地三开验收）：--instance=a|b|c 各用独立 userData / 客户端端口，
+// 只与 --test-profile 或审核版同时生效，避免正式玩家误用。
+const MULTI_SLOT = (() => {
+  const found = process.argv.find((a) => a.startsWith('--instance='));
+  if (!found) return '';
+  return found.slice('--instance='.length).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+})();
 const IS_TEST_PROFILE = process.argv.includes('--test-profile') || IS_REVIEW_BUILD;
+const IS_MULTI = Boolean(MULTI_SLOT) && IS_TEST_PROFILE;
+const MULTI_INDEX = MULTI_SLOT ? Math.max(0, 'abc'.indexOf(MULTI_SLOT[0])) : 0;
 if (IS_TEST_PROFILE) {
-  const testUserData = path.join(app.getPath('appData'), IS_REVIEW_BUILD ? 'esf-launcher-review' : 'esf-launcher-test');
+  const base = IS_REVIEW_BUILD ? 'esf-launcher-review' : 'esf-launcher-test';
+  const testUserData = path.join(app.getPath('appData'), IS_MULTI ? `${base}-${MULTI_SLOT}` : base);
   app.setPath('userData', testUserData);
   app.commandLine.appendSwitch('user-data-dir', testUserData);
 }
@@ -804,12 +814,17 @@ function checkGameDir() {
   if (!modName()) throw new Error('模组目录不合法');
 }
 
+// 三开时每个实例用独立 cfg，避免共用 esf 目录时后启动的实例覆盖前一个的 token
+function launchCfgName() {
+  return IS_MULTI ? `launcher_${MULTI_SLOT}.cfg` : 'launcher.cfg';
+}
+
 /** 写 Token + 清掉会覆盖它的旧残留 */
 function prepareLaunch(token, username) {
   const current = getSettings();
   const safeUser = core.sanitizeInfoValue(username, `Player_${String(token).slice(0, 4)}`);
 
-  core.writeLauncherCfg(current.esfModDir, token, safeUser);
+  core.writeLauncherCfg(current.esfModDir, token, safeUser, launchCfgName());
   log(`📝 已写入 launcher.cfg token=${maskToken(token)} user=${safeUser}`);
 
   const { cleaned, failed } = core.stripStalePlatformInfo(current.esfModDir);
@@ -921,10 +936,17 @@ function stripDisplayFlags(args) {
   return out;
 }
 
+function clientPort() {
+  const override = Number(process.env.ESF_CLIENT_PORT);
+  return Number.isFinite(override) && override > 1024 ? override : 27021 + MULTI_INDEX;
+}
+
 function launchArgsWithCompat(args) {
   const current = getSettings();
   const explicit = renderArgs(current);
   const base = current.compatMode ? [...args, ...COMPAT_ARGS] : [...args];
+  // 三开时每个客户端用独立本地端口，避免端口占用导致后开的客户端连不上。
+  if (IS_MULTI) base.push('-port', String(clientPort()));
   if (explicit.length === 0) return base;
   return [...stripDisplayFlags(base), ...explicit];
 }
@@ -1066,6 +1088,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
     height: 900,
+    ...(IS_MULTI ? { x: 24 + MULTI_INDEX * 48, y: 24 + MULTI_INDEX * 32 } : {}),
     minWidth: 1180,
     minHeight: 780,
     backgroundColor: '#0a0b10',
@@ -1724,7 +1747,7 @@ handle('launch:join', async ({ serverKey, ip, port }) => {
 
   const address = `${ip}:${port}`;
   lastServerKey = serverKey;
-  await spawnGameWithRetry(core.buildJoinArgs(modName(), address));
+  await spawnGameWithRetry(core.buildJoinArgs(modName(), address, launchCfgName()));
   hideToTrayForGame();
   log(`🌐 正在连接 ${address}`);
   return { address, maskedToken: maskToken(issued.token), switched };
@@ -1746,7 +1769,7 @@ handle('launch:spectate', async ({ serverKey, ip, port }) => {
 
   const address = `${ip}:${port}`;
   lastServerKey = serverKey;
-  await spawnGameWithRetry(core.buildJoinArgs(modName(), address));
+  await spawnGameWithRetry(core.buildJoinArgs(modName(), address, launchCfgName()));
   hideToTrayForGame();
   log(`👁 观战 ${address}`);
   return { address, spectator: true, maskedToken: maskToken(issued.token), switched };
@@ -1783,7 +1806,7 @@ handle('launch:local', async ({ map, mode }) => {  const current = getSession();
   lastServerKey = getSettings().localServerKey;
   const modeInfo = core.applyLocalGameMode(getSettings().esfModDir, mode);
   log(`🎮 本地模式 mp_gamemode=${modeInfo.mode}（写入 ${modeInfo.changed.join(', ') || '无'}）`);
-  await spawnGameWithRetry(core.buildLocalArgs(modName(), safeMap, mode));
+  await spawnGameWithRetry(core.buildLocalArgs(modName(), safeMap, mode, launchCfgName()));
   hideToTrayForGame();
   return { map: safeMap, mode: mode === 'deathmatch' ? 'deathmatch' : 'team', gameMode: modeInfo.mode, changedFiles: modeInfo.changed, maskedToken: maskToken(issued.token), switched };
 });
@@ -2614,11 +2637,15 @@ handle('window:close', async () => {
 });
 
 // ================= 启动 =================
-const gotLock = app.requestSingleInstanceLock();
+try {
+  require('fs').appendFileSync(path.join(require('os').tmpdir(), 'esf-boot.log'), `${new Date().toISOString()} argv=${JSON.stringify(process.argv)} ud=${app.getPath('userData')}\n`);
+} catch { /* debug only */ }
+// 三开实例（--instance=a|b|c）各用独立 userData，不能抢同一个单实例锁。
+const gotLock = IS_MULTI ? true : app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  if (!IS_MULTI) app.on('second-instance', () => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
