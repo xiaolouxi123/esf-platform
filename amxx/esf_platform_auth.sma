@@ -23,7 +23,7 @@
 
 #define PLUGIN  "ESF Platform Auth"
 #define VERSION "1.2.0"
-#define BUILD "0.68"
+#define BUILD "0.69"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_VERIFY 1000

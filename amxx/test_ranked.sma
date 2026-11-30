@@ -3398,8 +3398,10 @@ resetAll()
 
     new bool:wasChallenge = g_challengeActive;
     new bool:wasArena = g_arenaMatch;
-    // 平台参与（约战/擂台/排位/开赛前弃权）才需要回平台；纯非平台对局不踢人。
-    new bool:wasRanked = (g_rankedMatchId != 0);
+    // 平台参与（约战/擂台/人数齐的排位/开赛前弃权）才需要回平台；
+    // 混合局（排位人数不齐）与纯非平台对局都留在服务器继续打。
+    new rankedNeed = (g_autoTeamSize > 0) ? g_autoTeamSize * 2 : 2;
+    new bool:wasRanked = (g_rankedMatchId != 0 && g_rankedKnown >= rankedNeed);
     new bool:wasPlatform = (wasChallenge || wasRanked || g_challengeRoomId != 0);
 
     GoodIndex=0;
