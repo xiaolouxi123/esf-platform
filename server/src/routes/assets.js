@@ -423,9 +423,17 @@ router.post(
         if (!primary) throw badRequest('targetPath 不在上传文件列表里');
       } else {
         primary = items.find((item) => primaryExt.includes(extOf(item.relative))) || null;
+        // 整包已放开扩展名：非地图包在列表里找不到固定主类型时，用体积最大的文件当主文件
+        if (!primary && body.kind !== 'map') {
+          primary = items.slice().sort((a, b) => b.size - a.size)[0] || null;
+        }
       }
       if (!primary) {
-        throw badRequest(body.kind + ' 整包里至少要有一个 ' + primaryExt.join(' / ') + ' 主文件');
+        throw badRequest(
+          body.kind === 'map'
+            ? '地图整包里至少要有一个 .bsp 主文件'
+            : body.kind + ' 整包里至少要有一个 ' + primaryExt.join(' / ') + ' 主文件'
+        );
       }
       if (body.kind === 'map' && !primary.relative.endsWith('.bsp')) {
         throw badRequest('地图的主文件必须是 .bsp');
