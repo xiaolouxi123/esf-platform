@@ -1411,6 +1411,26 @@ handle('servers:lookup', async ({ address }) => {
 handle('servers:detail', async (params = {}) =>
   apiCall(api.serverDetail, getSettings(), requireToken(), params)
 );
+
+// ---- 社区服（BYOS）认领：平台登记，走验证后进约战池 ----
+handle('servers:claim', async (fields = {}) =>
+  apiCall(api.serversClaim, getSettings(), requireToken(), fields)
+);
+
+handle('servers:claim-verify', async (fields = {}) =>
+  apiCall(api.serversClaimVerify, getSettings(), requireToken(), fields)
+);
+
+handle('servers:mine', async () => apiCall(api.serversMine, getSettings(), requireToken()));
+
+handle('servers:mine-settings', async ({ serverKey, ...body } = {}) =>
+  apiCall(api.serversMineSettings, getSettings(), requireToken(), serverKey, body)
+);
+
+handle('servers:claim-revoke', async ({ serverKey } = {}) =>
+  apiCall(api.serversClaimRevoke, getSettings(), requireToken(), serverKey)
+);
+
 // ---- 玩家自建服务器：只存在本机，不进平台登记 ----
 handle('servers:custom-list', async () => ({ servers: store.loadCustomServers() }));
 

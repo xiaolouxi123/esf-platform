@@ -3315,6 +3315,175 @@ select:focus {
   border-top: 1px solid var(--line);
 }
 /* ============================ 自建服务器 ============================ */
+/* ---- 社区服登记（BYOS）：平台登记的服，走验证后进约战池 ---- */
+.byos {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(20, 22, 32, 0.45);
+}
+
+.byos-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 88px minmax(0, 1fr) auto;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.byos-form input {
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+
+.byos-form input:focus {
+  border-color: rgba(255, 138, 31, 0.45);
+}
+
+.byos-issued {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 158, 69, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 158, 69, 0.07);
+}
+
+.byos-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ffbd7a;
+}
+
+.byos-issued-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+
+.byos-issued-copy b {
+  font-size: var(--fs-label);
+}
+
+.byos-issued-copy small {
+  color: var(--dim);
+  font-size: var(--fs-2xs);
+}
+
+.byos-empty,
+.byos-error {
+  margin: 6px 0 0;
+  font-size: var(--fs-caption);
+  color: var(--dim);
+}
+
+.byos-error {
+  color: #ff8a7a;
+}
+
+.byos-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.byos-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.byos-meta {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.byos-meta b {
+  font-size: var(--fs-label);
+}
+
+.byos-meta small {
+  color: var(--dim);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.byos-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-2xs);
+  border: 1px solid transparent;
+}
+
+.byos-status.is-ok {
+  color: #64d8a2;
+  background: rgba(100, 216, 162, 0.12);
+}
+
+.byos-status.is-warn {
+  color: #ffbd7a;
+  background: rgba(255, 158, 69, 0.12);
+}
+
+.byos-status.is-muted {
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.byos-online {
+  font-size: var(--fs-2xs);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.byos-settings {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-caption);
+}
+
+.byos-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+}
+
+.byos-settings input[type='number'] {
+  width: 64px;
+}
+
+.byos-settings input[type='text'] {
+  width: 112px;
+}
+
+.byos-settings-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
 .custom-servers {
   padding: 14px;
   border: 1px solid var(--line);

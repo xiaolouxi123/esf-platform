@@ -139,6 +139,30 @@ const lookupServer = (settings, token, address) =>
 const serverDetail = (settings, token, params) =>
   request(settings, { path: `/api/servers/detail${queryString(params)}`, token });
 
+/** 社区服认领：申请认领码 / 用码验证 / 我的认领 / 改设置 / 撤销 */
+const serversClaim = (settings, token, body) =>
+  request(settings, { method: 'POST', path: '/api/servers/claim', token, body });
+
+const serversClaimVerify = (settings, token, body) =>
+  request(settings, { method: 'POST', path: '/api/servers/claim/verify', token, body });
+
+const serversMine = (settings, token) => request(settings, { path: '/api/servers/mine', token });
+
+const serversMineSettings = (settings, token, serverKey, body) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/servers/mine/${encodeURIComponent(serverKey)}/settings`,
+    token,
+    body,
+  });
+
+const serversClaimRevoke = (settings, token, serverKey) =>
+  request(settings, {
+    method: 'POST',
+    path: `/api/servers/claim/${encodeURIComponent(serverKey)}/revoke`,
+    token,
+  });
+
 /** 插件可观测性：本地文件由主进程读，这里只取服务端心跳与服务器状态 */
 const pluginObservability = (settings, token, serverKey) =>
   request(settings, {
@@ -805,6 +829,11 @@ module.exports = {
   servers,
   lookupServer,
   serverDetail,
+  serversClaim,
+  serversClaimVerify,
+  serversMine,
+  serversMineSettings,
+  serversClaimRevoke,
   pluginObservability,
   launchToken,
   favoritesList,

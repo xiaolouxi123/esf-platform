@@ -301,12 +301,15 @@ router.post('/servers/claim', requireAuth, async (req, res, next) => {
     const ip = String(req.body.ip || '').trim();
     const port = Number(req.body.port);
     const name = String(req.body.name || '').trim();
-    const maxPlayers = Number(req.body.maxPlayers);
+    const rawMax = req.body.maxPlayers;
+    const maxPlayers = rawMax === undefined || rawMax === null || rawMax === '' ? null : Number(rawMax);
 
     if (!net.isIP(ip)) throw badRequest('IP 不合法');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw badRequest('端口不合法');
     if (!name || name.length > 64) throw badRequest('名称需 1–64 字符');
-    if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > 64) throw badRequest('最大人数需 1–64');
+    if (maxPlayers !== null && (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > 64)) {
+      throw badRequest('最大人数需 1–64');
+    }
 
     const existing = await one('SELECT * FROM servers WHERE ip = ? AND port = ? LIMIT 1', [ip, port]);
 
@@ -423,6 +426,29 @@ router.post('/servers/mine/:key/settings', requireAuth, async (req, res, next) =
     );
     const updated = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
     res.json({ ok: true, data: { server: publicByosServer(updated) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 运营代验：房主拿不到认领码时的兜底，A2S 在线才通过 */
+router.post('/servers/claim/:key/ops-verify', requireAuth, requireAtLeast('ops'), async (req, res, next) => {
+  try {
+    const serverKey = String(req.params.key || '');
+    const row = await one(
+      'SELECT id, server_key, ip, port, claim_status FROM servers WHERE server_key = ? LIMIT 1',
+      [serverKey]
+    );
+    if (!row) throw notFound('服务器不存在');
+    if (row.claim_status === 'verified') throw conflict('已经验证通过');
+    if (!(await a2sOnline(row.ip, row.port))) throw badRequest('服务器当前离线，无法核验');
+    await q(
+      `UPDATE servers SET claim_status = 'verified', claim_token_hash = NULL,
+              verified_at = NOW(), last_seen_at = NOW()
+        WHERE id = ?`,
+      [row.id]
+    );
+    res.json({ ok: true, data: { serverKey, verified: true } });
   } catch (err) {
     next(err);
   }

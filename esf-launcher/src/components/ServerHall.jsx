@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import ServerRoomList from './ServerRoomList';
+import ByosServers from './ByosServers';
 import { pingTone } from '../lib/format';
 
 /** 直连查询：输入 IP:端口 现场查一次，不依赖后台是否登记 */
@@ -380,6 +381,8 @@ export default function ServerHall({
                 收起
               </button>
             </div>
+        <ByosServers toast={toast} />
+
         <section className={`custom-servers${customServers.length === 0 ? ' is-empty' : ''}`} ref={customRef}>
           {customServers.length === 0 && !customOpen ? (
             <div className="custom-empty-row">

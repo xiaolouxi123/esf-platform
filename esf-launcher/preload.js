@@ -143,6 +143,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     customList: () => call('servers:custom-list'),
     customAdd: (fields) => call('servers:custom-add', fields),
     customRemove: (address) => call('servers:custom-remove', { address }),
+    claim: (fields) => call('servers:claim', fields),
+    claimVerify: (fields) => call('servers:claim-verify', fields),
+    mine: () => call('servers:mine'),
+    mineSettings: (fields) => call('servers:mine-settings', fields),
+    claimRevoke: (fields) => call('servers:claim-revoke', fields),
   },
 
   ranks: {
