@@ -21239,3 +21239,50 @@ select:focus {
 .filters .is-active:focus-visible {
   outline-color: var(--text);
 }
+
+/* ===== 统一空态（EmptyState.jsx） ===== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 20px;
+  text-align: center;
+  min-height: 132px;
+}
+.empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin-bottom: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+}
+.empty-state b {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--text);
+}
+.empty-state p {
+  max-width: 320px;
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.empty-state .btn {
+  margin-top: 6px;
+}
+.empty-state.is-compact {
+  padding: 14px 12px;
+  min-height: 0;
+  gap: 4px;
+}
+.empty-state.is-compact .empty-state-icon {
+  width: 30px;
+  height: 30px;
+}

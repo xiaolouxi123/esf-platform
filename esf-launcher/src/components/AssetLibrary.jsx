@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 import Avatar from './Avatar';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import SelectMenu from './SelectMenu';
@@ -1026,33 +1027,33 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                 </button>
               </div>
             ) : sorted.length === 0 ? (
-              <div className="asset-empty">
-                <span className="asset-empty-icon">
-                  <Icon name={hasFilter ? 'search' : 'spark'} size={22} />
-                </span>
-                <b>{hasFilter ? '没有找到符合条件的资源' : '资源库还是空的'}</b>
-                <p>
-                  {hasFilter
+              <EmptyState
+                icon={hasFilter ? 'search' : 'spark'}
+                title={hasFilter ? '没有找到符合条件的资源' : '资源库还是空的'}
+                hint={
+                  hasFilter
                     ? '换个关键词或类型试试，也可以清除筛选看全部资源。'
-                    : '上传第一份地图、模型、声音或特效，审核通过后其他玩家就能直接安装。'}
-                </p>
-                {hasFilter ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setKeyword('');
-                      setKind('');
-                    }}
-                  >
-                    <Icon name="close" size={13} /> 清除筛选
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={openUpload}>
-                    <Icon name="plus" size={13} /> 上传第一份资源
-                  </button>
-                )}
-              </div>
+                    : '上传第一份地图、模型、声音或特效，审核通过后其他玩家就能直接安装。'
+                }
+                action={
+                  hasFilter ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setKeyword('');
+                        setKind('');
+                      }}
+                    >
+                      <Icon name="close" size={13} /> 清除筛选
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={openUpload}>
+                      <Icon name="plus" size={13} /> 上传第一份资源
+                    </button>
+                  )
+                }
+              />
             ) : (
               sorted.map((asset) => {
                 const meta = KIND_META[asset.kind] || KIND_META.other;

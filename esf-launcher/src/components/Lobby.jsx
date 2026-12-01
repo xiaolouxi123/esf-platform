@@ -6,6 +6,7 @@ import SettingsDrawer from './SettingsDrawer';
 import AdminPanel from './AdminPanel';
 import AssetLibrary from './AssetLibrary';
 import MemberSidebar from './MemberSidebar';
+import EmptyState from './EmptyState';
 import ChatPanel from './ChatPanel';
 import DmPage from './DmPage';
 import RadarBadge from './RadarBadge';
@@ -1915,10 +1916,23 @@ export default function Lobby({
                 </div>
 
                 {onlineServers.length === 0 ? (
-                  <div className="empty empty--inline">
-                    <Icon name="server" size={20} />
-                    <p>{serversLoading ? '正在获取…' : '当前没有在线房间'}</p>
-                  </div>
+                  serversLoading ? (
+                    <div className="empty empty--inline">
+                      <Icon name="server" size={20} />
+                      <p>正在获取…</p>
+                    </div>
+                  ) : (
+                    <EmptyState
+                      icon="server"
+                      title="当前没有在线房间"
+                      hint="去服务器页挑一台，或者约朋友开一间。"
+                      action={
+                        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPage('servers')}>
+                          去服务器
+                        </button>
+                      }
+                    />
+                  )
                 ) : (
                   <LobbyRooms
                     servers={[...onlineServers]

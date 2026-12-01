@@ -18,7 +18,8 @@
     "check:fonts": "node scripts/check-font-tokens.cjs",
     "check:layout": "node scripts/layout-baseline.cjs",
     "dev:test": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron . --test-profile\"",
-    "dev:3": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\dev-3client.ps1"
+    "dev:3": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\dev-3client.ps1",
+    "check:overflow": "node scripts/check-overflow.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.3",

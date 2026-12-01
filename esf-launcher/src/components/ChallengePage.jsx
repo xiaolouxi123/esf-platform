@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 import Avatar from './Avatar';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import SelectMenu from './SelectMenu';
@@ -1373,13 +1374,16 @@ export default function ChallengePage({
                 <p>正在获取约战房间…</p>
               </div>
             ) : state.rooms.length === 0 ? (
-              <div className="empty empty--inline">
-                <Icon name="swords" size={22} />
-                <p>还没有约战房间，开第一间等朋友来。</p>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={focusCreate}>
-                  <Icon name="plus" size={13} /> 开第一间
-                </button>
-              </div>
+              <EmptyState
+                icon="swords"
+                title="还没有约战房间"
+                hint="开第一间，把房间号发给朋友就能进。"
+                action={
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={focusCreate}>
+                    <Icon name="plus" size={13} /> 开第一间
+                  </button>
+                }
+              />
             ) : roomsView.length === 0 ? (
               <div className="empty empty--inline">
                 <Icon name="swords" size={22} />
