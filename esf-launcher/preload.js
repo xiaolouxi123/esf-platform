@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /**
  * 渲染层唯一能碰到的主进程能力。
@@ -189,6 +189,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     list: (params) => call('assets:list', params),
     detail: (id) => call('assets:detail', { id }),
     pick: (kind) => call('assets:pick', { kind }),
+    pathForFile: (file) => {
+      try {
+        return webUtils.getPathForFile(file) || '';
+      } catch {
+        return (file && file.path) || '';
+      }
+    },
+    addDropped: (paths, kind) => call('assets:add-dropped', { paths, kind }),
     upload: (fields) => call('assets:upload', fields),
     pickCover: () => call('assets:pick-cover'),
     install: (id) => call('assets:install', { id }),

@@ -5,6 +5,8 @@ import Toast from './components/Toast';
 import LoginPage from './components/LoginPage';
 import RegisterPage from './components/RegisterPage';
 import Lobby from './components/Lobby';
+import ErrorBoundary from './components/ErrorBoundary';
+import DialogHost from './components/DialogHost';
 import { setSoundEnabled, playSfx } from './lib/sfx';
 import './App.css';
 
@@ -40,6 +42,27 @@ export default function App() {
     if (tone === 'error') playSfx('error');
     setToast({ message, tone, at: Date.now() });
   }, []);
+
+  useEffect(() => {
+    const report = (raw) => {
+      const text = String(raw || '').slice(0, 80);
+      showToast(`操作没有完成，请重试${text ? `（${text}）` : ''}`, 'error');
+    };
+    const onError = (event) => {
+      console.error('[app] uncaught', event?.error || event?.message);
+      report(event?.error?.message || event?.message);
+    };
+    const onReject = (event) => {
+      console.error('[app] unhandled rejection', event?.reason);
+      report(event?.reason?.message || event?.reason);
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onReject);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onReject);
+    };
+  }, [showToast]);
 
   const notifySanctions = useCallback(
     (sanctions) => {
@@ -236,6 +259,7 @@ export default function App() {
   return (
     <div className={`app-root${settings?.reduceMotion ? ' is-static-motion' : ''}`}>
       {user ? (
+        <ErrorBoundary key={user.id}>
         <Lobby
           user={user}
           settings={settings}
@@ -249,6 +273,7 @@ export default function App() {
           onAvatarData={handleAvatarData}
           onGameNameChange={handleGameNameChange}
         />
+        </ErrorBoundary>
       ) : (
         <div className="auth-shell">
           <TitleBar minimal />
@@ -309,6 +334,7 @@ export default function App() {
         </div>
       ) : null}
 
+      <DialogHost />
       <Toast toast={toast} onDone={() => setToast(null)} />
     </div>
   );

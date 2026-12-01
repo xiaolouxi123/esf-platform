@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { formatRelative, roleLabel } from '../lib/format';
+import { askConfirm } from '../lib/dialog';
 
 const POLL_OPEN_MS = 4000;
 const POLL_LIST_MS = 12000;
@@ -258,7 +259,13 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       if (toast) toast('还没有对方的消息可以举报', 'error');
       return;
     }
-    if (typeof window.confirm === 'function' && !window.confirm('举报最近一条消息给管理员？')) return;
+    const preview = String(target.body || '').slice(0, 60);
+    const ok = await askConfirm({
+      title: '举报最近一条消息？',
+      message: `管理员只会看到这一条内容：\n${preview}${String(target.body || '').length > 60 ? '…' : ''}`,
+      confirmText: '提交举报',
+    });
+    if (!ok) return;
     try {
       await window.electronAPI.dm.report(target.id, '用户在私聊中举报');
       if (toast) toast('已提交，管理员会在 24 小时内处理', 'success');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
+import { askConfirm, askText } from '../lib/dialog';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import AdminServers from './AdminServers';
 import AdminRanks from './AdminRanks';
@@ -139,6 +140,7 @@ export default function AdminPanel({
         window.electronAPI.admin.assetVersions('pending').catch(() => ({ versions: [] })),
         window.electronAPI.admin.assetReports('open').catch(() => ({ reports: [] })),
         window.electronAPI.admin.collections().catch(() => ({ collections: [] })),
+        window.electronAPI.admin.assets('hidden').catch(() => ({ assets: [] })),
       ]);
       setOverview(summary);
       setUsers(list.users || []);
@@ -416,7 +418,12 @@ export default function AdminPanel({
 
   // 注销账号：服务端软删除（匿名化 + 撤销会话），仅所有者可用
   const deleteUser = async (target) => {
-    if (!window.confirm(`确定注销「${target.gameName}」？\n会清空邮箱、状态、密码与会话，历史对局保留，无法撤销。`)) return;
+    const ok = await askConfirm({
+      title: `注销「${target.gameName}」？`,
+      message: '会清空邮箱、状态、密码与会话，历史对局保留，无法撤销。',
+      confirmText: '注销账号',
+    });
+    if (!ok) return;
     setBusyId(target.id);
     try {
       await window.electronAPI.admin.deleteUser(target.id);
@@ -432,7 +439,12 @@ export default function AdminPanel({
 
   // 重置密码：服务端生成一次性临时密码，复制到剪贴板给玩家
   const resetPassword = async (target) => {
-    if (!window.confirm(`确定重置 ${target.gameName} 的密码？重置后对方会被强制下线，需用临时密码登录并改密。`)) {
+    const ok = await askConfirm({
+      title: `重置 ${target.gameName} 的密码？`,
+      message: '重置后对方会被强制下线，需用临时密码登录并改密。',
+      confirmText: '重置密码',
+    });
+    if (!ok) {
       return;
     }
     setBusyId(target.id);
@@ -470,9 +482,21 @@ export default function AdminPanel({
     act(report.id, () => window.electronAPI.admin.resolveReport(report.id, status), '举报已处理');
 
   const createCollection = async () => {
-    const title = window.prompt('合集名称，例如：经典地图精选');
+    const title = await askText({
+      title: '新建合集',
+      label: '合集名称',
+      placeholder: '例如：经典地图精选',
+      confirmText: '下一步',
+    });
     if (!title) return;
-    const slug = window.prompt('合集标识（英文小写，用于链接）', title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+    const slug = await askText({
+      title: '新建合集',
+      message: `「${title}」的合集标识，用于链接与分享。`,
+      label: '合集标识',
+      placeholder: '英文小写，如 classic-maps',
+      defaultValue: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      confirmText: '创建',
+    });
     if (!slug) return;
     try {
       await window.electronAPI.admin.createCollection({ title, slug, description: '' });
@@ -484,7 +508,12 @@ export default function AdminPanel({
   };
 
   const addCollectionItem = async (collection) => {
-    const raw = window.prompt('输入要加入合集的作品 ID');
+    const raw = await askText({
+      title: `加入「${collection.title}」`,
+      label: '作品 ID',
+      placeholder: '纯数字，如 128',
+      confirmText: '加入',
+    });
     const assetId = Number(raw);
     if (!assetId) return;
     try {
@@ -497,7 +526,12 @@ export default function AdminPanel({
   };
 
   const removeCollection = async (collection) => {
-    if (!window.confirm('删除合集「' + collection.title + '」？作品本身不会被删除。')) return;
+    const ok = await askConfirm({
+      title: `删除合集「${collection.title}」？`,
+      message: '作品本身不会被删除。',
+      confirmText: '删除合集',
+    });
+    if (!ok) return;
     try {
       await window.electronAPI.admin.deleteCollection(collection.id);
       toast('合集已删除', 'ok');
@@ -508,7 +542,12 @@ export default function AdminPanel({
   };
 
   const featureAsset = async () => {
-    const raw = window.prompt('输入要推荐 / 取消推荐的作品 ID');
+    const raw = await askText({
+      title: '精选作品',
+      label: '作品 ID',
+      placeholder: '纯数字，如 128',
+      confirmText: '加入精选',
+    });
     const assetId = Number(raw);
     if (!assetId) return;
     try {
@@ -556,9 +595,15 @@ export default function AdminPanel({
     }
   };
 
-  const transferOwner = async () => {    const target = users.find((item) => String(item.id) === String(transferId));
+  const transferOwner = async () => {
+    const target = users.find((item) => String(item.id) === String(transferId));
     if (!target) return toast('请选择接手账号', 'error');
-    if (!window.confirm(`确认把所有权转让给「${target.gameName}」？\n你会降为管理员，双方都需要重新登录。`)) return;
+    const ok = await askConfirm({
+      title: `把所有权转让给「${target.gameName}」？`,
+      message: '你会降为管理员，双方都需要重新登录。',
+      confirmText: '确认转让',
+    });
+    if (!ok) return;
 
     setTransferring(true);
     try {

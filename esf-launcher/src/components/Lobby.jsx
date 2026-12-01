@@ -1679,15 +1679,30 @@ export default function Lobby({
               {queueBusy === 'cancel' ? <span className="spinner" /> : <Icon name="close" size={16} />}
               取消匹配
               </button>
-              ) : (
+              ) : onlinePlayers > 0 ? (
               <button
               type="button"
               className="btn btn-primary btn-lg hero-cta"
               onClick={quickMatch}
               disabled={Boolean(queueBusy)}
+              title={`${onlinePlayers} 人在线，按段位匹配对手`}
               >
               {queueBusy === 'queue' || queueBusy === 'prep' ? <span className="spinner" /> : <Icon name="swords" size={16} />}
               {queueBusy === 'prep' ? '正在准备…' : '快速匹配'}
+              </button>
+              ) : (
+              <button
+              type="button"
+              className="btn btn-primary btn-lg hero-cta"
+              onClick={() => {
+              playSfx('tab');
+              setPage('challenge');
+              }}
+              disabled={Boolean(queueBusy)}
+              title="现在没有在线玩家，去约战房间找人开一局"
+              >
+              <Icon name="swords" size={16} />
+              去约战
               </button>
               )}
               </div>
@@ -1737,11 +1752,7 @@ export default function Lobby({
                         {rankedMatch.status === 'live' ? '退出对局（判负）' : '取消对局'}
                       </button>
                     </>
-                  ) : (
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={cancelMatch} disabled={queueBusy === 'cancel'}>
-                      取消匹配
-                    </button>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     className="link lobby-match-more"

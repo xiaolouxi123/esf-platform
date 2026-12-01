@@ -2213,6 +2213,23 @@ handle('assets:pick-cover', async () => {
 const ASSET_PICK_LIMIT = 8;
 const assetPicked = new Map();
 
+const registerPickedFiles = (filePaths, kind) => {
+  if (!ASSET_KIND_EXT[kind]) throw new Error('资源类型不合法');
+  const allowed = kind === 'other' ? null : new Set(ASSET_KIND_EXT[kind].map((ext) => '.' + String(ext).toLowerCase()));
+  return filePaths.map((filePath) => {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) {
+      throw new Error('「' + path.basename(filePath) + '」是文件夹，请改用「文件夹」方式上传');
+    }
+    if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('单个文件不能超过 64MB: ' + path.basename(filePath));
+    const ext = path.extname(filePath).toLowerCase();
+    if (allowed && !allowed.has(ext)) throw new Error('这类资源不支持 ' + (ext || '无扩展名') + ' 文件');
+    const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    assetPicked.set(id, { absolute: filePath, size: stat.size, name: path.basename(filePath) });
+    return { id, name: path.basename(filePath), size: stat.size, path: filePath };
+  });
+};
+
 handle('assets:pick', async ({ kind } = {}) => {
   if (!ASSET_KIND_EXT[kind]) throw new Error('资源类型不合法');
   const filters = kind === 'other'
@@ -2229,13 +2246,14 @@ handle('assets:pick', async ({ kind } = {}) => {
   if (picked.filePaths.length > ASSET_PICK_LIMIT) {
     throw new Error('一次最多选 ' + ASSET_PICK_LIMIT + ' 个文件');
   }
-  return picked.filePaths.map((filePath) => {
-    const stat = fs.statSync(filePath);
-    if (stat.size > ASSET_FILE_MAX_BYTES) throw new Error('单个文件不能超过 64MB: ' + path.basename(filePath));
-    const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-    assetPicked.set(id, { absolute: filePath, size: stat.size, name: path.basename(filePath) });
-    return { id, name: path.basename(filePath), size: stat.size, path: filePath };
-  });
+  return registerPickedFiles(picked.filePaths, kind);
+});
+
+handle('assets:add-dropped', async ({ paths, kind } = {}) => {
+  const list = Array.isArray(paths) ? paths.filter(Boolean) : [];
+  if (!list.length) throw new Error('没有可用的文件');
+  if (list.length > ASSET_PICK_LIMIT) throw new Error('一次最多 ' + ASSET_PICK_LIMIT + ' 个文件');
+  return registerPickedFiles(list, kind || 'other');
 });
 
 handle('assets:upload', async (payload = {}) => {

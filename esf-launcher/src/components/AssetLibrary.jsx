@@ -6,6 +6,7 @@ import DragonHeroBackdrop from './DragonHeroBackdrop';
 import SelectMenu from './SelectMenu';
 import AssetDetailExtras from './AssetDetailExtras';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
+import { askConfirm, askText } from '../lib/dialog';
 
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
@@ -120,6 +121,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const [uploadProgress, setUploadProgress] = useState(null);
   const [pickedFiles, setPickedFiles] = useState([]);
   const [picking, setPicking] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [formError, setFormError] = useState(null);
   const [form, setForm] = useState({
     kind: 'model',
@@ -547,7 +549,16 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   };
 
   const handleEditAsset = async (asset) => {
-    const description = window.prompt('修改资源说明（留空表示清空）', asset.description || '');
+    const description = await askText({
+      title: '修改资源说明',
+      message: '留空表示清空说明。',
+      label: '说明',
+      defaultValue: asset.description || '',
+      placeholder: '一句话介绍这个资源',
+      maxLength: 500,
+      allowEmpty: true,
+      confirmText: '保存',
+    });
     if (description === null) return;
     try {
       await window.electronAPI.assets.update(asset.id, { description });
@@ -575,7 +586,12 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   };
 
   const handleDeleteAsset = async (asset) => {
-    if (!window.confirm('删除「' + asset.name + '」？已安装的副本不会被删除。')) return;
+    const ok = await askConfirm({
+      title: `删除「${asset.name}」？`,
+      message: '已安装的副本不会被删除。',
+      confirmText: '删除资源',
+    });
+    if (!ok) return;
     try {
       await window.electronAPI.assets.remove(asset.id);
       toast('资源已删除', 'ok');
@@ -588,7 +604,14 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
   const handleToggleHidden = async (asset) => {
     const nextHidden = !asset.hidden;
-    if (nextHidden && !window.confirm('下架「' + asset.name + '」？下架后资源库不再展示它。')) return;
+    if (nextHidden) {
+      const ok = await askConfirm({
+        title: `下架「${asset.name}」？`,
+        message: '下架后资源库不再展示它，已安装的副本不受影响。',
+        confirmText: '下架',
+      });
+      if (!ok) return;
+    }
     try {
       await window.electronAPI.assets.setHidden(asset.id, nextHidden);
       toast(nextHidden ? '已下架，只有你和管理员能看到' : '已重新上架', 'ok');
@@ -618,22 +641,50 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
   const pickedTotal = pickedFiles.reduce((sum, file) => sum + (Number(file.size) || 0), 0);
 
+  const mergePicked = (items) => {
+    setPickedFiles((prev) => {
+      const merged = prev.slice();
+      for (const item of items || []) {
+        if (merged.length >= 8) break;
+        if (!merged.some((file) => file.path === item.path)) merged.push(item);
+      }
+      return merged;
+    });
+    setFormError(null);
+  };
+
   const pickFiles = async () => {
     if (picking || uploading) return;
     setPicking(true);
     try {
       const items = await window.electronAPI.assets.pick(form.kind);
-      setPickedFiles((prev) => {
-        const merged = prev.slice();
-        for (const item of items || []) {
-          if (merged.length >= 8) break;
-          if (!merged.some((file) => file.path === item.path)) merged.push(item);
-        }
-        return merged;
-      });
-      setFormError(null);
+      mergePicked(items);
     } catch (err) {
       if (err.code !== 'CANCELED') toast(err.message, 'error');
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const dropFiles = async (event) => {
+    event.preventDefault();
+    setDragOver(false);
+    if (uploading || picking || uploadMode !== 'files') return;
+    const dropped = Array.from(event.dataTransfer?.files || []);
+    if (!dropped.length) return;
+    const paths = dropped
+      .map((file) => window.electronAPI.assets.pathForFile(file))
+      .filter(Boolean);
+    if (!paths.length) {
+      toast('没有读取到文件路径，请改用「选择文件」', 'error');
+      return;
+    }
+    setPicking(true);
+    try {
+      const items = await window.electronAPI.assets.addDropped(paths, form.kind);
+      mergePicked(items);
+    } catch (err) {
+      toast(err.message, 'error');
     } finally {
       setPicking(false);
     }
@@ -1499,12 +1550,21 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                           }}
                         />
                       </div>
-                      <span className="field-hint">{KIND_META[form.kind]?.hint}</span>
                     </label>
                   ) : null}
 
                   {uploadMode === 'files' ? (
-                    <div className="field asset-upload-span">
+                    <div
+                      className={'field asset-upload-span asset-drop' + (dragOver ? ' is-over' : '')}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        if (!uploading) setDragOver(true);
+                      }}
+                      onDragLeave={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false);
+                      }}
+                      onDrop={dropFiles}
+                    >
                       <span className="field-label">
                         已选文件
                         <em className="asset-picked-count">
@@ -1536,7 +1596,9 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                           ))}
                         </ul>
                       ) : (
-                        <p className="asset-picked-empty">还没有选文件</p>
+                        <p className="asset-picked-empty">
+                          {dragOver ? '松开即可加入列表' : '把文件拖到这里，或点下方「选择文件」'}
+                        </p>
                       )}
                       <div className="asset-picked-actions">
                         <button
@@ -1672,7 +1734,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       : uploadMode === 'files'
                         ? pickedFiles.length
                           ? `${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
-                          : '选择文件后提交'
+                          : ''
                         : uploadMode === 'folder'
                           ? '整包保留相对路径'
                           : 'ZIP 会先解压再上传'}

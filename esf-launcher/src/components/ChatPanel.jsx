@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { formatRelative } from '../lib/format';
+import { askConfirm } from '../lib/dialog';
 
 const POLL_MS = 6000;
 const TAGS = ['全部'];
@@ -19,6 +20,8 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
   const [meta, setMeta] = useState(null);
   const lastIdRef = useRef(0);
   const listRef = useRef(null);
+  const pinnedRef = useRef(true);
+  const bootedRef = useRef(false);
   const titleById = new Map(titles.map((item) => [Number(item.id), item]));
   const titleOf = (member) => titleById.get(Number(member?.titleId));
 
@@ -85,11 +88,21 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
 
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    if (!bootedRef.current || pinnedRef.current || nearBottom) {
+      el.scrollTop = el.scrollHeight;
+      pinnedRef.current = true;
+    }
+    if (!bootedRef.current && messages.length) bootedRef.current = true;
   }, [messages.length]);
 
   const reportMessage = async (message) => {
-    const ok = window.confirm(`举报 ${message.user.gameName} 的这条消息？\n管理员只会看到这一条内容。`);
+    const ok = await askConfirm({
+      title: `举报 ${message.user.gameName} 的消息？`,
+      message: '管理员只会看到被举报的这一条内容，不会看到完整聊天记录。',
+      confirmText: '提交举报',
+    });
     if (!ok) return;
     try {
       await window.electronAPI.chat.report(message.id, '不当言论');
@@ -134,7 +147,14 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
           <span className="channel-tag-note">公开频道只有一条，标签留给后续扩展</span>
         </div>
 
-        <div className="chat-list" ref={listRef}>
+        <div
+          className="chat-list"
+          ref={listRef}
+          onScroll={(event) => {
+            const el = event.currentTarget;
+            pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+          }}
+        >
           {error && messages.length > 0 && (
             <div className="chat-offline">
               <span>频道连接失败，消息可能不是最新</span>

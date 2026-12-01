@@ -17,10 +17,39 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
     confirm: '',
     inviteCode: '',
   });
+  const [touched, setTouched] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const update = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+  const blur = (key) => () => setTouched((prev) => ({ ...prev, [key]: true }));
+
+  /** 字段级校验：返回每个字段的第一条问题，供输入框即时提示。 */
+  const fieldErrors = (() => {
+    const username = form.username.trim();
+    const gameName = form.gameName.trim();
+    const issues = {};
+    if (username && !USERNAME_RE.test(username)) issues.username = '3~20 位字母、数字或下划线';
+    if (form.password && form.password.length < PASSWORD_MIN) issues.password = `至少 ${PASSWORD_MIN} 位`;
+    else if (form.password && passwordClasses(form.password) < 3) issues.password = '需含大小写、数字、符号中至少三类';
+    else if (form.password && username && form.password.toLowerCase().includes(username.toLowerCase()))
+      issues.password = '不能包含账号名';
+    if (form.confirm && form.confirm !== form.password) issues.confirm = '两次输入不一致';
+    if (gameName.length > 16) issues.gameName = '最多 16 个字';
+    return issues;
+  })();
+
+  const canSubmit =
+    !busy &&
+    Boolean(form.username.trim()) &&
+    Boolean(form.password) &&
+    Boolean(form.confirm) &&
+    Object.keys(fieldErrors).length === 0;
+
+  const fieldState = (key) => ({
+    invalid: Boolean(fieldErrors[key]) && touched[key],
+    hint: fieldErrors[key] && touched[key] ? fieldErrors[key] : '',
+  });
 
   const submit = async (event) => {
     event.preventDefault();
@@ -29,14 +58,11 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
     const username = form.username.trim();
     const gameName = form.gameName.trim();
 
+    setTouched({ username: true, gameName: true, password: true, confirm: true });
+
+    if (Object.keys(fieldErrors).length) return;
     if (!USERNAME_RE.test(username)) return setError('账号需 3~20 位字母 / 数字 / 下划线');
     if (form.password.length < PASSWORD_MIN) return setError(`密码至少 ${PASSWORD_MIN} 位`);
-    if (passwordClasses(form.password) < 3)
-      return setError('密码需包含小写字母、大写字母、数字、符号中的至少三类');
-    if (form.password.toLowerCase().includes(username.toLowerCase()))
-      return setError('密码不能包含账号名');
-    if (form.password !== form.confirm) return setError('两次输入的密码不一致');
-    if (gameName && gameName.length > 16) return setError('游戏昵称最多 16 个字');
 
     setBusy(true);
     setError('');
@@ -53,6 +79,11 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
       setBusy(false);
     }
   };
+
+  const uState = fieldState('username');
+  const nState = fieldState('gameName');
+  const pState = fieldState('password');
+  const cState = fieldState('confirm');
 
   return (
     <div className="auth auth--cinematic">
@@ -111,7 +142,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
           </header>
 
           <div className="field-row">
-            <label className="field">
+            <label className={'field' + (uState.invalid ? ' is-invalid' : '')}>
               <span className="field-label">账号</span>
               <div className="field-input">
                 <Icon name="user" size={16} />
@@ -122,12 +153,20 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
                   autoComplete="username"
                   maxLength={20}
                   placeholder="wo_shi_5"
+                  aria-invalid={uState.invalid || undefined}
+                  aria-describedby={uState.hint ? 'reg-username-hint' : undefined}
                   onChange={update('username')}
+                  onBlur={blur('username')}
                 />
               </div>
+              {uState.hint ? (
+                <span className="field-hint is-error" id="reg-username-hint">
+                  {uState.hint}
+                </span>
+              ) : null}
             </label>
 
-            <label className="field">
+            <label className={'field' + (nState.invalid ? ' is-invalid' : '')}>
               <span className="field-label">游戏昵称</span>
               <div className="field-input">
                 <input
@@ -135,15 +174,23 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
                   value={form.gameName}
                   maxLength={16}
                   placeholder="留空则用账号"
+                  aria-invalid={nState.invalid || undefined}
+                  aria-describedby={nState.hint ? 'reg-name-hint' : undefined}
                   onChange={update('gameName')}
+                  onBlur={blur('gameName')}
                 />
               </div>
+              {nState.hint ? (
+                <span className="field-hint is-error" id="reg-name-hint">
+                  {nState.hint}
+                </span>
+              ) : null}
             </label>
           </div>
           <p className="auth-note">账号注册后不可修改；游戏昵称不能与已有玩家重复，每天可修改 1 次。</p>
 
           <div className="field-row">
-            <label className="field">
+            <label className={'field' + (pState.invalid ? ' is-invalid' : '')}>
               <span className="field-label">密码</span>
               <div className="field-input">
                 <input
@@ -151,12 +198,20 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
                   value={form.password}
                   autoComplete="new-password"
                   placeholder="至少 10 位"
+                  aria-invalid={pState.invalid || undefined}
+                  aria-describedby={pState.hint ? 'reg-password-hint' : undefined}
                   onChange={update('password')}
+                  onBlur={blur('password')}
                 />
               </div>
+              {pState.hint ? (
+                <span className="field-hint is-error" id="reg-password-hint">
+                  {pState.hint}
+                </span>
+              ) : null}
             </label>
 
-            <label className="field">
+            <label className={'field' + (cState.invalid ? ' is-invalid' : '')}>
               <span className="field-label">确认密码</span>
               <div className="field-input">
                 <input
@@ -164,9 +219,17 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
                   value={form.confirm}
                   autoComplete="new-password"
                   placeholder="再输一次"
+                  aria-invalid={cState.invalid || undefined}
+                  aria-describedby={cState.hint ? 'reg-confirm-hint' : undefined}
                   onChange={update('confirm')}
+                  onBlur={blur('confirm')}
                 />
               </div>
+              {cState.hint ? (
+                <span className="field-hint is-error" id="reg-confirm-hint">
+                  {cState.hint}
+                </span>
+              ) : null}
             </label>
           </div>
           <p className="auth-note">
@@ -194,7 +257,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
             </p>
           ) : null}
 
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+          <button type="submit" className="btn btn-primary btn-block" disabled={!canSubmit}>
             {busy ? <span className="spinner" /> : <Icon name="plus" size={15} />}
             {busy ? '创建中…' : '创建账号'}
           </button>
