@@ -51,7 +51,7 @@
 
 ## 4. 核心能力强化清单（按优先级）
 
-1. **迁移可重放性**（中）：`migrate.js` 已加 `schema_migrations` 记录表，但 `036/037/039/042` 含数据修补 UPDATE/INSERT，`--force` 重放仍会改写线上数据 → 数据修补应拆成幂等迁移（`WHERE ... IS NULL` 守卫）。
+1. **迁移可重放性**（已修）：`migrate.js` 有 `schema_migrations` 记录表 + `--baseline/--force`；全仓仅 `002_seed.sql` 一处覆盖式 UPSERT，已改为「存在则不覆盖」；`005/007/010/045/048` 本就幂等；`036/037/039/042` 是 `ALTER` + `DROP/CREATE PROCEDURE`，重放只重置过程定义、不改数据。
 2. **约战结算防白给**（已修）：`settle_challenge_match` 已加 0:0 作废守卫；排位结算已幂等（`039`）。回归点：插件侧「开赛后才进服不参与结算」需重编译 `.amxx`。
 3. **单文件过大**（评估）：`amxx/test_ranked.sma` ~3900 行，平台/排位/约战/观战逻辑耦合；AMXX 是 PAWN 单文件编译，拆文件需评估成本。
 4. **运行时版本**（低）：生产 Node 18.20.8 与 `engines >=20` 不符，历史遗留，升级需回归。
