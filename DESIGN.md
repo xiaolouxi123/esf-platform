@@ -136,7 +136,7 @@ ESF 平台不是一个后台，而是「今晚开一场」的开赛控制台。�
 - 机台按键：1px 内高光 + 橙色外发光 + 按下下沉 1px
 - 系统字体（Segoe UI / Microsoft YaHei UI），无 webfont；眉标用 11px 大写 + 0.08–0.2em 字距
 - 四档圆角 6 / 10 / 16 / 999；1px 描边；图标 24 viewBox、1.7 描边、圆头
-- 动效两档：120ms 状态反馈、180–200ms 浮层；可被「减少动效」整体关闭
+- 动效三档：120ms 状态反馈、160ms 位移与显隐、240ms 抽屉与模态；曲线只用 —ease-out（进入/反馈）与 —ease-in-out（双向），可被「减少动效」整体关闭
 
 ## Colors
 
@@ -196,7 +196,9 @@ ESF 平台不是一个后台，而是「今晚开一场」的开赛控制台。�
 ### Named Rules
 **The Eyebrow Rule.** 大写 + 字距只用于分组眉标（DRAGON BALL · ESF、段位、表头），字距 0.08–0.2em；正文与按钮永不加宽字距。
 
-**The No-Half-Pixel Rule.** 新字号只能取上表 8 档；现存 12.5px / 11.5px 属历史遗留，改动时向下归并到 12 / 11。
+**The No-Half-Pixel Rule.** 新字号只能取上表 8 档；现存 9 / 9.5 / 10.5 / 12.5 / 11.5 属历史微调，改动时向下归并（12.5→12、11.5→11、10.5→10）；等于 8 档绝对值的写法已全部换成 `var(--fs-*)`，由 `npm run check:fonts` 守门。
+
+**The Three-Motion Rule.** 新增过渡只取三档时长 —— `--dur-fast` 120ms（颜色/悬停/按下）、`--dur-base` 160ms（位移/显隐/列表状态）、`--dur-slow` 240ms（抽屉/模态/大块位移）；曲线只用 `--ease-out` 与 `--ease-in-out`，`linear` 仅留给进度与旋转。
 
 ## Layout
 
@@ -235,7 +237,7 @@ ESF 平台不是一个后台，而是「今晚开一场」的开赛控制台。�
 - **Shape:** 10px 圆角、9px 15px 内边距、Label 13px/600、7px 图标间距（现存 12.5px 是遗留半像素，触碰时归并到 13）。
 - **Primary:** 135° 渐变 #ffd18f → #ff9c33 → #ff6a1f，文字 #1c0f03，内高光 + `0 10px 24px rgba(255,110,20,.28)`；hover 上浮 1px 并加深外发光；active 下沉 1px。
 - **Ghost:** 3.5% 白底 + 12% 白描边，文字 #dfe4ef；hover 白底升到 7.5%、描边 20%。
-- **Focus:** `0 0 0 3px rgba(255,142,40,.28)`，无 outline。
+- **Focus:** 两级环。普通按钮与列表项用 `2px solid var(--accent)` + `2px` offset（只对键盘焦点 `:focus-visible` 生效）；橙色实底按钮（主按钮、选中的导航/窄轨）改用**浅色内环 + 橙外晕**：`inset 0 0 0 2px rgba(255,255,255,.92), 0 0 0 3px rgba(255,138,31,.28)`，避免橙环贴橙底。全站不允许 `outline: none` 却不给替代环。
 - **Sizes:** sm 6px 11px、默认 9px 15px、lg 12px 22px；字号沿 Label 档（11.5 / 13.5 属遗留，逐步收口）。
 
 ### Chips & Pills

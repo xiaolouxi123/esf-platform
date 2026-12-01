@@ -23,7 +23,7 @@
   --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 
   font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.5;
   color: var(--text);
   background: var(--bg-0);

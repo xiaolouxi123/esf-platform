@@ -77,11 +77,15 @@
   --el-3: 0 24px 64px rgba(0, 0, 0, 0.5);
   --glow-accent: 0 0 0 1px rgba(255, 138, 31, 0.35), 0 8px 24px rgba(255, 138, 31, 0.18);
 
-  /* ---------- 动效 ---------- */
-  --dur-hover: 120ms;
+  /* ---------- 动效：三档时长 + 两条曲线 ---------- */
+  --dur-fast: 120ms;            /* 颜色、悬停、按下反馈 */
+  --dur-base: 160ms;            /* 透明度、位移、列表项状态 */
+  --dur-slow: 240ms;            /* 抽屉、模态、大块位移 */
+  --dur-hover: var(--dur-fast); /* 旧名保留 */
   --dur-press: 90ms;
-  --dur-panel: 180ms;
+  --dur-panel: var(--dur-slow);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-pop: cubic-bezier(0.2, 1.4, 0.4, 1);
 
   /* ---------- 层级 ---------- */

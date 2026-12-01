@@ -1,7 +1,6 @@
 {
-  "total": 1166,
+  "total": 704,
   "perFile": {
-    "src/App.css": 1165,
-    "src/index.css": 1
+    "src/App.css": 704
   }
 }
