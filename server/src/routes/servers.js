@@ -1,11 +1,14 @@
 'use strict';
 
+const crypto = require('crypto');
+const net = require('net');
 const express = require('express');
 const { Query } = require('goldsrc-query');
 
 const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { badRequest, notFound } = require('../lib/errors');
+const { requireAtLeast } = require('../middleware/roles');
+const { badRequest, notFound, forbidden, conflict } = require('../lib/errors');
 const { activeMatchesByServer } = require('../services/ranked');
 const { getArenaState } = require('../services/arena');
 const {
@@ -236,6 +239,206 @@ router.get('/servers/detail', requireAuth, async (req, res, next) => {
     }
 
     res.json({ ok: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------
+// 社区服接入（BYOS）：认领 → A2S 验证 → 开放配置 → 管理撤销
+// ---------------------------------------------------------------------
+
+function hashClaimCode(code) {
+  return crypto.createHash('sha256').update(code).digest('hex');
+}
+
+function a2sOnline(host, port) {
+  return new Promise((resolve) => {
+    const query = new Query(host, port);
+    try {
+      query.connect();
+      withTimeout(query.serverInfo(), QUERY_TIMEOUT_MS)
+        .then(() => resolve(true))
+        .catch(() => resolve(false))
+        .finally(() => {
+          try {
+            query.close();
+          } catch {
+            /* ignore */
+          }
+        });
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function publicByosServer(row) {
+  return {
+    serverKey: row.server_key,
+    name: row.name,
+    ip: row.ip,
+    port: Number(row.port),
+    hostType: row.host_type,
+    claimStatus: row.claim_status,
+    allowChallenge: Boolean(Number(row.allow_challenge)),
+    allowRanked: Boolean(Number(row.allow_ranked)),
+    maxConcurrentRooms: Number(row.max_concurrent_rooms),
+    openSchedule: row.open_schedule || null,
+    verifiedAt: row.verified_at,
+    lastSeenAt: row.last_seen_at,
+    online: Boolean(Number(row.online)),
+    players: Number(row.players),
+    maxPlayers: Number(row.max_players),
+    map: row.map || null,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** 服主认领一台社区服：登记（或复用同地址未认领行）+ 生成一次性 6 位认领码 */
+router.post('/servers/claim', requireAuth, async (req, res, next) => {
+  try {
+    const ip = String(req.body.ip || '').trim();
+    const port = Number(req.body.port);
+    const name = String(req.body.name || '').trim();
+    const maxPlayers = Number(req.body.maxPlayers);
+
+    if (!net.isIP(ip)) throw badRequest('IP 不合法');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw badRequest('端口不合法');
+    if (!name || name.length > 64) throw badRequest('名称需 1–64 字符');
+    if (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > 64) throw badRequest('最大人数需 1–64');
+
+    const existing = await one('SELECT * FROM servers WHERE ip = ? AND port = ? LIMIT 1', [ip, port]);
+
+    let serverKey;
+    if (existing) {
+      if (
+        existing.claim_status === 'verified' ||
+        (existing.owner_id && Number(existing.owner_id) !== Number(req.user.id))
+      ) {
+        throw conflict('该服务器已被其他玩家认领');
+      }
+      serverKey = existing.server_key;
+    } else {
+      for (let i = 0; i < 5 && !serverKey; i++) {
+        const candidate = `byo-${crypto.randomBytes(4).toString('hex')}`;
+        const clash = await one('SELECT id FROM servers WHERE server_key = ? LIMIT 1', [candidate]);
+        if (!clash) serverKey = candidate;
+      }
+      if (!serverKey) throw badRequest('服务器标识生成失败，请重试');
+      await q(
+        `INSERT INTO servers (server_key, name, ip, port, mode, sort, enabled)
+         VALUES (?, ?, ?, ?, '社区服', 1000, 1)`,
+        [serverKey, name, ip, port]
+      );
+    }
+
+    const code = crypto.randomInt(100000, 1000000).toString();
+    await q(
+      `UPDATE servers
+          SET owner_id = ?, host_type = 'community', claim_status = 'pending',
+              claim_token_hash = ?, allow_challenge = 0, allow_ranked = 0,
+              max_concurrent_rooms = 1, name = ?
+        WHERE server_key = ?`,
+      [req.user.id, hashClaimCode(code), name, serverKey]
+    );
+
+    res.status(201).json({ ok: true, data: { serverKey, code } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 服主验证认领：认领码正确 + A2S 在线 → 转 verified */
+router.post('/servers/claim/verify', requireAuth, async (req, res, next) => {
+  try {
+    const serverKey = String(req.body.serverKey || '').trim();
+    const code = String(req.body.code || '').trim();
+    const row = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
+    if (!row) throw notFound('服务器不存在');
+    if (!row.owner_id || Number(row.owner_id) !== Number(req.user.id)) throw forbidden('只有认领人可以验证');
+    if (row.claim_status === 'verified') throw conflict('已经验证通过');
+    if (row.claim_status === 'revoked') throw conflict('该认领已被撤销');
+    if (!/^\d{6}$/.test(code)) throw badRequest('认领码是 6 位数字');
+    if (hashClaimCode(code) !== row.claim_token_hash) throw badRequest('认领码不正确');
+
+    const online = await a2sOnline(row.ip, Number(row.port));
+    if (!online) {
+      return res.json({ ok: true, data: { verified: false, reason: 'offline' } });
+    }
+
+    await q(
+      `UPDATE servers
+          SET claim_status = 'verified', claim_token_hash = NULL, verified_at = NOW(), last_seen_at = NOW()
+        WHERE server_key = ?`,
+      [serverKey]
+    );
+    res.json({ ok: true, data: { verified: true } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 本人认领过的服务器列表（含在线状态） */
+router.get('/servers/mine', requireAuth, async (req, res, next) => {
+  try {
+    const rows = await q(
+      `SELECT s.server_key, s.name, s.ip, s.port, s.host_type, s.claim_status, s.allow_challenge,
+              s.allow_ranked, s.max_concurrent_rooms, s.open_schedule, s.verified_at, s.last_seen_at,
+              COALESCE(st.online, 0) AS online, COALESCE(st.players, 0) AS players,
+              COALESCE(st.max_players, 0) AS max_players, st.map, st.updated_at
+         FROM servers s
+         LEFT JOIN server_status st ON st.server_id = s.id
+        WHERE s.owner_id = ?
+        ORDER BY s.id DESC`,
+      [req.user.id]
+    );
+    res.json({ ok: true, data: { servers: rows.map(publicByosServer) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 服主更新开放配置：是否承办约战、并发房数、开放时段 */
+router.post('/servers/mine/:key/settings', requireAuth, async (req, res, next) => {
+  try {
+    const serverKey = String(req.params.key || '');
+    const row = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
+    if (!row) throw notFound('服务器不存在');
+    if (!row.owner_id || Number(row.owner_id) !== Number(req.user.id)) throw forbidden('只有认领人可以修改');
+
+    const allowChallenge = Boolean(req.body.allowChallenge);
+    const allowRanked = Boolean(req.body.allowRanked);
+    const maxConcurrentRooms = Number(req.body.maxConcurrentRooms);
+    const openSchedule = String(req.body.openSchedule || '').trim().slice(0, 128);
+    if (!Number.isInteger(maxConcurrentRooms) || maxConcurrentRooms < 1 || maxConcurrentRooms > 8) {
+      throw badRequest('并发房数需 1–8');
+    }
+
+    await q(
+      `UPDATE servers
+          SET allow_challenge = ?, allow_ranked = ?, max_concurrent_rooms = ?, open_schedule = ?
+        WHERE server_key = ?`,
+      [allowChallenge ? 1 : 0, allowRanked ? 1 : 0, maxConcurrentRooms, openSchedule, serverKey]
+    );
+    const updated = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
+    res.json({ ok: true, data: { server: publicByosServer(updated) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 运营/管理员撤销认领 */
+router.post('/servers/claim/:key/revoke', requireAuth, requireAtLeast('ops'), async (req, res, next) => {
+  try {
+    const serverKey = String(req.params.key || '');
+    const row = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
+    if (!row) throw notFound('服务器不存在');
+    await q(
+      `UPDATE servers SET claim_status = 'revoked', claim_token_hash = NULL, owner_id = NULL WHERE server_key = ?`,
+      [serverKey]
+    );
+    res.json({ ok: true, data: { revoked: true } });
   } catch (err) {
     next(err);
   }
