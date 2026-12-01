@@ -234,7 +234,7 @@ async function matchPoolStatus() {
             ) AS challenge_busy
        FROM servers s
        LEFT JOIN server_status st ON st.server_id = s.id
-      WHERE s.enabled = 1 AND s.is_match = 1`
+      WHERE s.enabled = 1 AND s.is_match = 1 AND s.host_type = 'platform'`
   );
   let online = 0;
   let free = 0;
@@ -345,6 +345,7 @@ async function tryMatch(mode) {
          FROM servers s
          JOIN server_status st ON st.server_id = s.id
         WHERE s.enabled = 1 AND s.is_match = 1 AND st.online = 1
+          AND s.host_type = 'platform'
           AND NOT EXISTS (
             SELECT 1 FROM ranked_matches rm
              WHERE rm.server_key = s.server_key

@@ -333,6 +333,7 @@ async function joinQueue(userId, serverKey, kind = 'challenge') {
   const key = String(serverKey || '').trim();
   if (!key) throw badRequest('缺少服务器标识');
   const type = QUEUE_KINDS.includes(kind) ? kind : 'challenge';
+  await assertChallengeServer(key);
   await q(
     `INSERT INTO challenge_queue (server_key, user_id, kind)
      VALUES (?, ?, ?)
@@ -677,6 +678,59 @@ async function withTransaction(fn) {
   }
 }
 
+/** `20:00-23:00` 这类开放时段；空值或格式不认识时不限制。 */
+function parseOpenSchedule(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(raw);
+  if (!m) return null;
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const from = Number(m[1]) * 60 + Number(m[2]);
+  const to = Number(m[3]) * 60 + Number(m[4]);
+  const open = from <= to ? cur >= from && cur < to : cur >= from || cur < to;
+  return { open };
+}
+
+/**
+ * 约战只允许「平台服」或「已验证且开放约战」的社区服。
+ * capacity=true 时再检查该服同时进行的房间数上限（开房用，排队不用）。
+ */
+async function assertChallengeServer(serverKey, { capacity = false } = {}) {
+  const key = String(serverKey || '').trim();
+  if (!key) throw badRequest('请选择一台服务器后再开房');
+
+  const server = await one(
+    `SELECT s.id, s.server_key, s.name, s.host_type, s.claim_status, s.is_challenge,
+            s.allow_challenge, s.max_concurrent_rooms, s.open_schedule,
+            COALESCE(st.online, 0) AS online
+       FROM servers s
+       LEFT JOIN server_status st ON st.server_id = s.id
+      WHERE s.server_key = ? AND s.enabled = 1
+      LIMIT 1`,
+    [key]
+  );
+  if (!server) throw badRequest('指定的服务器不存在或已停用');
+  if (!Number(server.is_challenge)) throw badRequest('这台服务器不是约战服，不能开约战');
+  if (!Number(server.online)) throw badRequest('这台约战服当前离线，等它上线后再开房');
+
+  if (server.host_type !== 'platform') {
+    if (server.claim_status !== 'verified') throw badRequest('这台社区服还没通过验证，暂时不能开约战');
+    if (!Number(server.allow_challenge)) throw badRequest('这台社区服没有开放约战');
+    const slot = parseOpenSchedule(server.open_schedule);
+    if (slot && !slot.open) throw badRequest(`这台社区服只在 ${server.open_schedule} 开放约战`);
+    if (capacity) {
+      const limit = Math.max(1, Number(server.max_concurrent_rooms) || 1);
+      const busy = await one(
+        `SELECT COUNT(*) AS n FROM challenge_rooms WHERE server_key = ? AND status IN ('waiting','live')`,
+        [key]
+      );
+      if (Number(busy.n) >= limit) throw conflict(`这台社区服同时进行的约战已达上限（${limit} 间）`);
+    }
+  }
+  return server;
+}
+
 async function createRoom(user, fields = {}) {
   const mode = normalizeMode(fields.mode);
   const maxPlayers = MODE_SLOTS[mode] * 2;
@@ -692,21 +746,7 @@ async function createRoom(user, fields = {}) {
     ? (fields.passwordHash || bcrypt.hashSync(normalizeRoomPassword(fields.password), 8))
     : null;
 
-  if (!serverKey) throw badRequest('请选择一台服务器后再开房');
-
-  if (serverKey) {
-    const server = await one(
-      `SELECT s.server_key, s.is_challenge, COALESCE(st.online, 0) AS online
-         FROM servers s
-         LEFT JOIN server_status st ON st.server_id = s.id
-        WHERE s.server_key = ? AND s.enabled = 1
-        LIMIT 1`,
-      [serverKey]
-    );
-    if (!server) throw badRequest('指定的服务器不存在或已停用');
-    if (!Number(server.is_challenge)) throw badRequest('这台服务器不是约战服，不能开约战');
-    if (!Number(server.online)) throw badRequest('这台约战服当前离线，等它上线后再开房');
-  }
+  await assertChallengeServer(serverKey, { capacity: true });
 
   await expireStaleRooms();
   const roomId = await withTransaction(async (conn) => {

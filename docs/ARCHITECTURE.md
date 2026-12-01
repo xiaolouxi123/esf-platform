@@ -57,6 +57,8 @@
 4. **运行时版本**（低）：生产 Node 18.20.8 与 `engines >=20` 不符，历史遗留，升级需回归。
 5. **A2S 轮询**（观察）：`serverPoller` 轮询三台 HLDS；玩家反馈「卡」时优先排查此处与首页轮询合并。
 
+6. **社区服约战闸门**（已修）：`createRoom`/`joinQueue` 统一走 `assertChallengeServer()`——社区服必须 `claim_status='verified'` 且 `allow_challenge=1`、在 `open_schedule` 时段内；开房还受 `max_concurrent_rooms` 限制。排位选服池只收 `host_type='platform'`（`ranked.js` 两处），社区服即使开了 `allow_ranked` 也不进排位。
+
 ## 5. 协作与发版红线
 
 - 协作者分支规范见 `docs/COLLABORATION.md`；PR/push 经 `notify-pull.yml` → `/api/ops/pull-events` → 管理台「协作者动态」。
