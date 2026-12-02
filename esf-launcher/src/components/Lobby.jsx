@@ -7,6 +7,7 @@ import AdminPanel from './AdminPanel';
 import AssetLibrary from './AssetLibrary';
 import MemberSidebar from './MemberSidebar';
 import EmptyState from './EmptyState';
+import ErrorBoundary from './ErrorBoundary';
 import ChatPanel from './ChatPanel';
 import DmPage from './DmPage';
 import RadarBadge from './RadarBadge';
@@ -1263,6 +1264,7 @@ export default function Lobby({
         </aside>
 
         <main className={`center${activePage === 'lobby' ? ' center--lobby' : ''}${activePage === 'assets' ? ' center--assets' : ''}`}>
+          <ErrorBoundary resetKey={activePage}>
           {activePage === 'ranked' ? (
             <RankedPage user={user} toast={toast} servers={servers} />
           ) : activePage === 'challenges' ? (
@@ -1297,6 +1299,11 @@ export default function Lobby({
               initialPeer={dmTarget}
               onPeerConsumed={() => setDmTarget(null)}
               onBack={() => setPage('lobby')}
+              onOpenMembers={() => {
+                window.electronAPI.settings
+                  .update({ memberPanelCollapsed: false })
+                  .then((next) => onSettingsChanged?.(next));
+              }}
             />
           ) : activePage === 'servers' ? (
             <ServerHall
@@ -2029,6 +2036,7 @@ export default function Lobby({
 
             </>
           )}
+          </ErrorBoundary>
         </main>
 
         <aside className="rail rail--members">

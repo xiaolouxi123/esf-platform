@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 import { formatRelative, roleLabel } from '../lib/format';
 import { askConfirm } from '../lib/dialog';
 
@@ -16,7 +17,7 @@ function mergeMessages(previous, incoming) {
 }
 
 /** 私聊页：左会话列表 + 右会话。未读/已读/正在输入都以服务端为准。 */
-export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBack }) {
+export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBack, onOpenMembers }) {
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState(null);
@@ -304,18 +305,31 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
             <p className="dm-empty">加载中…</p>
           ) : conversations.length === 0 ? (
             loadError ? (
-              <div className="dm-empty">
-                <p>会话加载失败。</p>
-                <p className="dim">{loadError}</p>
-                <button type="button" className="btn btn-sm" onClick={() => refreshList()}>
-                  重试
-                </button>
-              </div>
+              <EmptyState
+                compact
+                tone="error"
+                icon="alert"
+                title="会话加载失败"
+                hint="重试一次；如果一直失败，检查网络后再试。"
+                detail={loadError}
+                action={(
+                  <button type="button" className="btn btn-sm" onClick={() => refreshList()}>
+                    重试
+                  </button>
+                )}
+              />
             ) : (
-              <div className="dm-empty">
-                <p>还没有私聊。</p>
-                <p className="dim">在右侧成员列表点开头像，点「发私聊」开始。</p>
-              </div>
+              <EmptyState
+                compact
+                icon="chat"
+                title="还没有私聊"
+                hint="在右侧成员列表点开一个玩家，点「发私聊」就能开始。"
+                action={onOpenMembers ? (
+                  <button type="button" className="btn btn-sm" onClick={onOpenMembers}>
+                    看在线玩家
+                  </button>
+                ) : null}
+              />
             )
           ) : (
             conversations.map((item) => (
@@ -347,9 +361,11 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
 
         <section className="dm-chat">
           {!active ? (
-            <div className="dm-chat-empty">
-              <p>选择左侧会话开始聊天</p>
-            </div>
+            <EmptyState
+              icon="chat"
+              title="选择一个会话"
+              hint="左边的列表里点一个玩家，就能接着聊。"
+            />
           ) : (
             <>
               <header className="dm-chat-head">
@@ -387,17 +403,23 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
 
               <div className="dm-messages">
                 {chatError && messages.length === 0 && (
-                  <div className="dm-empty">
-                    <p>会话加载失败。</p>
-                    <p className="dim">{chatError}</p>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => activeId && openConversation(activeId, peer)}
-                    >
-                      重试
-                    </button>
-                  </div>
+                  <EmptyState
+                    compact
+                    tone="error"
+                    icon="alert"
+                    title="会话没有加载成功"
+                    hint="重试一次；对方可能已下线，或网络刚刚中断。"
+                    detail={chatError}
+                    action={(
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => activeId && openConversation(activeId, peer)}
+                      >
+                        重试
+                      </button>
+                    )}
+                  />
                 )}
                 {!chatError && messages.length === 0 && (
                   <p className="dm-empty dim">发第一条消息打个招呼吧</p>

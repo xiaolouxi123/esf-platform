@@ -1,18 +1,32 @@
 import Icon from './Icon';
 
-/**
- * 统一的空态：图标 + 一句标题 + 一句说明 + 可选行动。
- * 只用于「内容区整块为空」，行内小空态（如「还没有版本历史」）不要用它。
- */
-export default function EmptyState({ icon = 'spark', title, hint, action = null, compact = false }) {
+// 空 / 错 / 载 三种状态的同一副骨架：图标 + 一句结论 + 一句下一步 + 最多两个行动。
+// 措辞约定：结论说“什么没成 / 什么还没有”，说明只说“怎么继续”，不解释系统内部。
+export default function EmptyState({
+  icon = 'spark',
+  tone = 'neutral',
+  title,
+  hint,
+  detail,
+  action = null,
+  actions = null,
+  compact = false,
+}) {
+  const className = `empty-state${compact ? ' is-compact' : ''}${tone === 'error' ? ' is-error' : ''}${tone === 'loading' ? ' is-loading' : ''}`;
   return (
-    <div className={`empty-state${compact ? ' is-compact' : ''}`}>
-      <span className="empty-state-icon" aria-hidden="true">
-        <Icon name={icon} size={compact ? 18 : 22} />
+    <div className={className} role={tone === 'error' ? 'alert' : undefined}>
+      <span className="empty-state-icon">
+        <Icon name={icon} size={compact ? 16 : 20} />
       </span>
-      {title ? <b>{title}</b> : null}
+      <b>{title}</b>
       {hint ? <p>{hint}</p> : null}
-      {action}
+      {detail ? <code className="empty-state-detail">{detail}</code> : null}
+      {action || actions ? (
+        <div className="empty-state-actions">
+          {action}
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }

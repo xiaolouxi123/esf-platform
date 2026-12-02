@@ -157,7 +157,7 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
         >
           {error && messages.length > 0 && (
             <div className="chat-offline">
-              <span>频道连接失败，消息可能不是最新</span>
+              <span>频道消息没有同步上</span>
               <button type="button" onClick={() => load(lastIdRef.current)}>
                 重试
               </button>

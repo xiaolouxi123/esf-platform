@@ -21277,6 +21277,62 @@ select:focus {
 .empty-state .btn {
   margin-top: 6px;
 }
+/* 空态里的行动要“看起来能点”：给次级按钮一条可见的边，主色按钮保持橙色 */
+.empty-state .btn:not(.btn-primary) {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.empty-state .btn:not(.btn-primary):hover {
+  border-color: var(--line-accent);
+  background: rgba(255, 255, 255, 0.06);
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.empty-state-actions .btn {
+  margin-top: 0;
+}
+.empty-state-detail {
+  max-width: min(520px, 100%);
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: var(--fs-caption);
+  line-height: 1.45;
+  color: var(--dim);
+  background: rgba(0, 0, 0, 0.28);
+  overflow-wrap: anywhere;
+}
+.empty-state.is-error .empty-state-icon {
+  color: var(--red);
+  background: rgba(255, 107, 107, 0.12);
+}
+.empty-state.is-error b {
+  color: var(--text);
+}
+.empty-state.is-loading .empty-state-icon {
+  animation: spin 1s linear infinite;
+}
+.page-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 24px;
+}
+.page-state .empty-state {
+  width: min(560px, 100%);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.dm-chat .empty-state {
+  margin: auto;
+}
 .empty-state.is-compact {
   padding: 14px 12px;
   min-height: 0;
@@ -21285,4 +21341,14 @@ select:focus {
 .empty-state.is-compact .empty-state-icon {
   width: 30px;
   height: 30px;
+}
+
+/* 私聊会话区为空时，空态在网格里居中 */
+.dm-chat:has(> .empty-state) {
+  place-content: center;
+}
+.dm-chat > .empty-state {
+  align-self: center;
+  justify-self: center;
+  margin: 0 auto;
 }
