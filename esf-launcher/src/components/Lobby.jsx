@@ -74,8 +74,6 @@ export default function Lobby({
   const [dmTarget, setDmTarget] = useState(null);
   const channelReadRef = useRef(0);
   const [serversLoading, setServersLoading] = useState(true);
-  // 矮窗口（<=860px 高）首屏只放两间房，其余走「全部」，避免公告被挤到第二屏
-  const [compactRooms, setCompactRooms] = useState(() => window.innerHeight <= 920);
   const [stats, setStats] = useState(null);
   const [localBusy, setLocalBusy] = useState(false);
   const [joinBusyKey, setJoinBusyKey] = useState('');
@@ -162,13 +160,6 @@ export default function Lobby({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 异步读取后台等级配置后落地
     loadRanks();
   }, [loadRanks]);
-
-  useEffect(() => {
-    const onResize = () => setCompactRooms(window.innerHeight <= 920);
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -1696,30 +1687,16 @@ export default function Lobby({
               {queueBusy === 'cancel' ? <span className="spinner" /> : <Icon name="close" size={16} />}
               取消匹配
               </button>
-              ) : onlinePlayers > 0 ? (
+              ) : (
               <button
               type="button"
               className="btn btn-primary btn-lg hero-cta"
               onClick={quickMatch}
               disabled={Boolean(queueBusy)}
-              title={`${onlinePlayers} 人在线，按段位匹配对手`}
+              title={onlinePlayers > 0 ? `${onlinePlayers} 人在线，按段位匹配对手` : '当前没有在线玩家，排队后有人上线会自动配对；也可以去约战房间约一局'}
               >
               {queueBusy === 'queue' || queueBusy === 'prep' ? <span className="spinner" /> : <Icon name="swords" size={16} />}
               {queueBusy === 'prep' ? '正在准备…' : '快速匹配'}
-              </button>
-              ) : (
-              <button
-              type="button"
-              className="btn btn-primary btn-lg hero-cta"
-              onClick={() => {
-              playSfx('tab');
-              setPage('challenges');
-              }}
-              disabled={Boolean(queueBusy)}
-              title="现在没有在线玩家，去约战房间找人开一局"
-              >
-              <Icon name="swords" size={16} />
-              去约战
               </button>
               )}
               </div>
@@ -1902,11 +1879,7 @@ export default function Lobby({
                   </h2>
 
                   <div className="section-head-actions">
-                    {onlineServers.length > (compactRooms ? 2 : 4) && (
-                      <span className="rooms-more">
-                        还有 {onlineServers.length - (compactRooms ? 2 : 4)} 间
-                      </span>
-                    )}
+                    {onlineServers.length > 4 && <span className="rooms-more">还有 {onlineServers.length - 4} 间</span>}
                     <button
                       type="button"
                       className="icon-btn"
@@ -1947,7 +1920,7 @@ export default function Lobby({
                         const weight = (s) => (s.isMatch ? 3 : (!s.isChallenge ? 2 : 1));
                         return weight(b) - weight(a);
                       })
-                      .slice(0, compactRooms ? 2 : 4)}
+                      .slice(0, 4)}
                     onJoin={joinServer}
                     onSpectate={spectateServer}
                     onQueue={queueServer}

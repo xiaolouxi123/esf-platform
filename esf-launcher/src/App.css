@@ -16099,7 +16099,7 @@ select:focus {
   gap: 8px;
 }
 
-@media (max-height: 920px) {
+@media (max-height: 860px) {
   .center--lobby .hero {
     padding: 12px 22px 12px;
     gap: 10px;
@@ -16128,7 +16128,7 @@ select:focus {
   }
 }
 
-@media (max-height: 920px) {
+@media (max-height: 860px) {
   .center--lobby .lobby-room {
     padding: 8px 12px 7px;
   }
@@ -16140,7 +16140,7 @@ select:focus {
   }
 }
 
-@media (max-height: 920px) {
+@media (max-height: 860px) {
   .center--lobby .hero {
     padding-bottom: 10px;
     gap: 8px;
@@ -16150,55 +16150,6 @@ select:focus {
   }
   .center--lobby .lobby-room {
     padding: 7px 12px 6px;
-  }
-}
-
-/* ===== 矮窗口首屏：房间只留两间（其余走「全部」），纵向节奏再压一档 ===== */
-@media (max-height: 920px) {
-  .center--lobby.center--lobby {
-    /* 内容刚好一屏时不要用 space-between 把空隙摊到块与块之间 */
-    justify-content: flex-start;
-  }
-  .center--lobby {
-    gap: 8px;
-  }
-  .center--lobby .hero {
-    padding: 10px 20px 6px;
-    gap: 6px;
-  }
-  .center--lobby .hero .hero-title {
-    font-size: calc(var(--fs-display) - 4px);
-    line-height: 1;
-  }
-  .center--lobby .hero .hero-tags {
-    margin-top: 0;
-    min-height: 20px;
-  }
-  .center--lobby .hero-pulse > div {
-    padding: 5px 12px 5px;
-  }
-  .center--lobby .hero-pulse b {
-    font-size: calc(var(--fs-body) + 1px);
-  }
-  .center--lobby .section {
-    gap: 4px;
-  }
-  .center--lobby .section-head {
-    min-height: 20px;
-  }
-  .center--lobby .feed--compact {
-    padding: 8px 14px 6px;
-  }
-}
-
-/* 更矮（<=840）：先保房间与公告正文，「最近上架」只留入口，详情进资源库看 */
-@media (max-height: 840px) {
-  .center--lobby .feed--compact .asset-chips,
-  .center--lobby .feed--compact .feed-assets-empty {
-    display: none;
-  }
-  .center--lobby .feed--compact .feed-assets-head {
-    margin-top: 2px;
   }
 }
 
@@ -21365,11 +21316,29 @@ select:focus {
   outline: none;
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 3px rgba(255, 138, 31, 0.45), 0 0 18px rgba(255, 138, 31, 0.18);
 }
-/* 表单控件与分段按钮（先前被 outline:none 关掉，这里补回同一套样式） */
-input:focus-visible,
+/* 输入框不画焦点框：只把底色提一点，避免把界面框成一块 */
+input:focus-visible {
+  outline: none;
+  background-color: rgba(255, 180, 110, 0.06);
+}
+/* 下拉与多行输入保留细环（它们没有光标作为提示） */
 select:focus-visible,
 textarea:focus-visible,
 .rank-mode-btn:focus-visible {
   outline: 1px solid rgba(255, 180, 110, 0.85);
   outline-offset: 1px;
+}
+
+/* 窗口不够高时让页面滚动，不要把 hero 压扁导致内容被裁 */
+.hero {
+  flex-shrink: 0;
+}
+
+/* 页内滚动定位（scrollIntoView）时给顶部导航留出间距，避免被裁 */
+.center {
+  scroll-padding-top: 12px;
+}
+.challenge-create,
+.challenge-list-section {
+  scroll-margin-top: 12px;
 }
