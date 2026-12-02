@@ -1713,7 +1713,7 @@ export default function Lobby({
               className="btn btn-primary btn-lg hero-cta"
               onClick={() => {
               playSfx('tab');
-              setPage('challenge');
+              setPage('challenges');
               }}
               disabled={Boolean(queueBusy)}
               title="现在没有在线玩家，去约战房间找人开一局"

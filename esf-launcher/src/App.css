@@ -4490,8 +4490,8 @@ select:focus {
     box-shadow var(--dur-base) var(--ease-out), filter var(--dur-base) var(--ease-out);
 }
 .btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 1px solid rgba(255, 180, 110, 0.85);
+  outline-offset: -1px;
 }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 
@@ -21228,16 +21228,17 @@ select:focus {
 
 /* ===== 键盘焦点可见性：统一两层环，橙底上换浅色避免同色叠同色 ===== */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 1px solid rgba(255, 180, 110, 0.85);
+  outline-offset: -1px;
 }
+/* 橙底控件用白色高光描边：同色环贴在橙底上看不清 */
 .btn-primary:focus-visible,
 .nav-item.is-active:focus-visible,
 .game-tile.is-active:focus-visible,
 .rail-island.is-active:focus-visible,
 .channel-tag.is-active:focus-visible,
 .filters .is-active:focus-visible {
-  outline-color: var(--text);
+  outline-color: rgba(255, 255, 255, 0.92);
 }
 
 /* ===== 统一空态（EmptyState.jsx） ===== */
@@ -21352,19 +21353,23 @@ select:focus {
   justify-self: center;
   margin: 0 auto;
 }
-/* 滚动容器里的行与标签：焦点环内缩 2px */
+/* 行与卡片：焦点不是"套框"，而是整行浮起来一点（更淡的线 + 轻微提亮） */
 :where(.chat-row, .dm-row, .member-row, .asset-row, .server-row, .chip, .channel-tag, .admin-collapse-head):focus-visible {
+  outline: 1px solid rgba(255, 190, 130, 0.55);
   outline-offset: -2px;
+  background-color: rgba(255, 180, 110, 0.055);
 }
-/* 表单控件与分段按钮的焦点环（部分规则在上面被 outline:none 关掉了） */
+
+/* 主行动按钮保留聚光效果：白内环 + 橙色外晕（其余元素统一 1px 暖色内描边） */
+.hero-cta:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 3px rgba(255, 138, 31, 0.45), 0 0 18px rgba(255, 138, 31, 0.18);
+}
+/* 表单控件与分段按钮（先前被 outline:none 关掉，这里补回同一套样式） */
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--accent);
+textarea:focus-visible,
+.rank-mode-btn:focus-visible {
+  outline: 1px solid rgba(255, 180, 110, 0.85);
   outline-offset: 1px;
-}
-.rank-mode-btn:focus-visible,
-.rank-mode-btn.is-active:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
