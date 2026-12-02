@@ -21352,3 +21352,19 @@ select:focus {
   justify-self: center;
   margin: 0 auto;
 }
+/* 滚动容器里的行与标签：焦点环内缩 2px */
+:where(.chat-row, .dm-row, .member-row, .asset-row, .server-row, .chip, .channel-tag, .admin-collapse-head):focus-visible {
+  outline-offset: -2px;
+}
+/* 表单控件与分段按钮的焦点环（部分规则在上面被 outline:none 关掉了） */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rank-mode-btn:focus-visible,
+.rank-mode-btn.is-active:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
