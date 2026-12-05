@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import Icon from './Icon';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
 import RankedResultModal from './RankedResultModal';
 import RankMedal from './RankMedal';
 import RankTip from './RankTip';
+import Pager from './Pager';
+import Sheet from './Sheet';
 import { RANK_TIERS, rankOf } from '../lib/rankLadder';
 import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
-import { playSfx } from '../lib/sfx';
 
 const MODE_META = {
   '1v1': { label: '1v1', sub: '单排', desc: '单人匹配，纯个人实力', slots: 1 },
@@ -220,6 +220,11 @@ function historyOpponents(row, userId) {
 
 function HistoryPanel({ history, user, rank, onOpen, onQueue, onShowHistory }) {
   const recent = history.slice(0, 5);
+  // 一屏只放得下 3 行，剩下的翻页看，不做半截滚动
+  const perPage = 3;
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(recent.length / perPage));
+  const pageRows = recent.slice((page - 1) * perPage, page * perPage);
   const wins = recent.filter((row) => row.result === 'win').length;
   const losses = recent.length - wins;
   const net = recent.reduce((sum, row) => sum + (Number.isFinite(row.ratingDelta) ? row.ratingDelta : 0), 0);
@@ -277,7 +282,7 @@ function HistoryPanel({ history, user, rank, onOpen, onQueue, onShowHistory }) {
           </div>
 
           <div className="rank-history-list">
-            {recent.map((row) => {
+            {pageRows.map((row) => {
               const opponents = historyOpponents(row, user?.id);
               const duration = historyDuration(row);
               const before = Number.isFinite(row.ratingBefore) ? row.ratingBefore : '—';
@@ -329,6 +334,8 @@ function HistoryPanel({ history, user, rank, onOpen, onQueue, onShowHistory }) {
               );
             })}
           </div>
+
+          <Pager page={page} pages={pageCount} total={recent.length} unit="场" onChange={setPage} />
 
           <footer className="rank-history-foot">
             <span>
@@ -526,6 +533,32 @@ function BetPanel({ match, betTeam, betAmount, setBetTeam, setBetAmount, onBet, 
 
 function RankSide({ leaderboard, user, rank, myPosition }) {
   const top = leaderboard.slice(0, 8);
+  // 一屏只摆得下 5 名，完整 TOP 8 进 Sheet，不做半截滚动
+  const visible = top.slice(0, 5);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const renderRow = (row) => {
+    const rowRank = rankOf(row.rating);
+    const podium = row.position <= 3 ? ' is-p' + row.position : '';
+    return (
+      <div
+        className={'rank-board-row' + podium + (row.id === user?.id ? ' is-self' : '')}
+        key={row.id}
+      >
+        <span className="rank-board-pos">
+          {row.position <= 3 ? <Icon name="trophy" size={12} /> : row.position}
+        </span>
+        <Avatar user={row} size="xs" />
+        <span className="rank-board-name">
+          <b>{row.gameName}</b>
+          <small style={{ color: rowRank.color }}>{rowRank.name}</small>
+        </span>
+        <span className="rank-board-rate">
+          <b>{row.rating}</b>
+          <small>{row.matches ? row.winRate + '% 胜率' : '未定级'}</small>
+        </span>
+      </div>
+    );
+  };
   return (
     <div className="rank-side-stack">
       <section className="rank-board rank-board--v2">
@@ -536,7 +569,14 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
             </h3>
             <p>按段位分排序 · 每 12 秒刷新</p>
           </div>
-          <span>TOP 8</span>
+          <button
+            type="button"
+            className="rank-board-more"
+            onClick={() => setBoardOpen(true)}
+            disabled={top.length === 0}
+          >
+            TOP {top.length || 8} <Icon name="chevronRight" size={11} />
+          </button>
         </header>
 
         {top.length === 0 ? (
@@ -548,45 +588,7 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
             <small>第一场排位后，你的名字会出现在这里。</small>
           </div>
         ) : (
-          <div className="rank-board-list">
-            {top.map((row) => {
-              const rowRank = rankOf(row.rating);
-              const podium = row.position <= 3 ? ' is-p' + row.position : '';
-              return (
-                <div
-                  className={'rank-board-row' + podium + (row.id === user?.id ? ' is-self' : '')}
-                  key={row.id}
-                >
-                  <span className="rank-board-pos">
-                    {row.position <= 3 ? <Icon name="trophy" size={12} /> : row.position}
-                  </span>
-                  <Avatar user={row} size="xs" />
-                  <span className="rank-board-name">
-                    <b>{row.gameName}</b>
-                    <small style={{ color: rowRank.color }}>{rowRank.name}</small>
-                  </span>
-                  <span className="rank-board-rate">
-                    <b>{row.rating}</b>
-                    <small>{row.matches ? row.winRate + '% 胜率' : '未定级'}</small>
-                  </span>
-                </div>
-              );
-            })}
-            {Array.from({ length: Math.max(0, 8 - top.length) }).map((_, index) => (
-              <div className="rank-board-row is-empty" key={'slot-' + index}>
-                <span className="rank-board-pos">{top.length + index + 1}</span>
-                <span className="rank-board-avatar-empty" />
-                <span className="rank-board-name">
-                  <b>待上榜</b>
-                  <small>完成 1 场排位</small>
-                </span>
-                <span className="rank-board-rate">
-                  <b>—</b>
-                  <small>未定级</small>
-                </span>
-              </div>
-            ))}
-          </div>
+          <div className="rank-board-list">{visible.map(renderRow)}</div>
         )}
 
         <footer className="rank-board-foot">
@@ -597,6 +599,23 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
             {myPosition ? '第 ' + myPosition + ' 名' : '未上榜'} <em>· {rank?.value ?? 0} 分</em>
           </b>
         </footer>
+
+        <Sheet
+          open={boardOpen}
+          size="md"
+          eyebrow="天梯排行榜"
+          title="全平台 TOP 8"
+          subtitle="按段位分排序 · 每 12 秒刷新"
+          note="只统计已完成的排位对局"
+          actions={
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setBoardOpen(false)}>
+              知道了
+            </button>
+          }
+          onClose={() => setBoardOpen(false)}
+        >
+          <div className="rank-board-list rank-board-list--sheet">{top.map(renderRow)}</div>
+        </Sheet>
       </section>
 
       <section className="rank-tips rank-tips--v2">
@@ -788,14 +807,11 @@ export default function RankedPage({ user, toast, servers = [] }) {
 
   const pickMode = (key) => {
     if (key === mode) return;
-    playSfx('tab');
     setMode(key);
   };
 
-  const queue = () => {
-    playSfx('click');
-    return run('queue', () => window.electronAPI.ranked.queue(mode), '已加入排位匹配');
-  };
+  const queue = () =>
+    run('queue', () => window.electronAPI.ranked.queue(mode), '已加入排位匹配');
   const cancel = () => run('cancel', () => window.electronAPI.ranked.cancel(), '已取消匹配');
   const leaveMatch = () =>
     run(
@@ -917,7 +933,6 @@ export default function RankedPage({ user, toast, servers = [] }) {
       ) : (
         <>
       <header className="ranked-hero hero--dragon">
-        <DragonHeroBackdrop />
         <div className="ranked-hero-content">
           <div className="ranked-hero-main">
           <div className="eyebrow">
@@ -992,6 +1007,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
                       key={key}
                       type="button"
                       className={`rank-mode-btn${mode === key ? ' is-active' : ''}`}
+                      data-sfx="tab"
                       onClick={() => pickMode(key)}
                       aria-pressed={mode === key}
                     >

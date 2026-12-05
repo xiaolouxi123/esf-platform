@@ -7,7 +7,9 @@ import RegisterPage from './components/RegisterPage';
 import Lobby from './components/Lobby';
 import ErrorBoundary from './components/ErrorBoundary';
 import DialogHost from './components/DialogHost';
-import { setSoundEnabled, playSfx } from './lib/sfx';
+import { askConfirm } from './lib/dialog';
+import { bindUiSfx, playSfx, setSoundEnabled } from './lib/sfx';
+import { applyUiPrefs, readUiPrefs } from './lib/uiPrefs';
 import './App.css';
 
 function Splash({ message }) {
@@ -42,6 +44,11 @@ export default function App() {
     if (tone === 'error') playSfx('error');
     setToast({ message, tone, at: Date.now() });
   }, []);
+
+  // 悬停与点击的界面音效统一由这一处挂载，组件里不再各点各响
+  useEffect(() => bindUiSfx(), []);
+  // 界面字号 / 减少动效：启动时套一次，改设置时由设置抽屉直接写到 <html>
+  useEffect(() => applyUiPrefs(readUiPrefs()), []);
 
   useEffect(() => {
     const report = (raw) => {
@@ -212,6 +219,13 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    const ok = await askConfirm({
+      title: '退出登录？',
+      message: '退出后需要重新输入账号和密码；正在进行的对局不受影响。',
+      confirmText: '退出登录',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await window.electronAPI.auth.logout();
     } catch {

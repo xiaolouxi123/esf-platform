@@ -122,9 +122,10 @@ export default function ChallengeResultModal({ result, onClose, onOpenChallenges
 
         {Array.isArray(result.rounds) && result.rounds.length > 0 && (
           <div className="crm-rounds">
-            {result.rounds.map((round) => (
-              <span key={round.roundNo} className={'crm-round is-' + round.winner}>
-                <em>第 {round.roundNo} 局</em>
+            {result.rounds.map((round, index) => (
+              // 主进程/平台的局数可能没带 roundNo（早期房间没有该字段），按顺序补 1..n，别显示成「第 局」
+              <span key={round.roundNo || index} className={'crm-round is-' + round.winner}>
+                <em>第 {round.roundNo || index + 1} 局</em>
                 <b>
                   {round.scoreA}:{round.scoreB}
                 </b>

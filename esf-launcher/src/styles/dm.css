@@ -229,10 +229,11 @@
   word-break: break-word;
 }
 
+/* 自己的气泡用行动色（v2 里蓝色不再代表「我」，橙色只给主动作/我的进度） */
 .dm-msg.is-mine .dm-bubble {
   border-left: 0;
-  border-right: 2px solid rgba(122, 162, 255, 0.6);
-  background: rgba(122, 162, 255, 0.16);
+  border-right: 2px solid rgba(255, 138, 31, 0.62);
+  background: rgba(255, 138, 31, 0.14);
 }
 
 .dm-bubble.is-failed {

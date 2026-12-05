@@ -51,6 +51,24 @@ const TOKEN_BY_VALUE = {
   28: '--fs-xl',
 };
 
+/**
+ * 六档之外的值（11.5 / 12.5 / 13.5 / 14.5 / 15 / 17 / 21 / 26 …）默认不动。
+ * 加 --round 时按「就近吸附」折算到六档，但只吸附距离 ≤ 2px 的值，
+ * 且正好居中时取小档（视觉上更保守）；更大的展示字号（24/34/38/44…）留给人工判断。
+ */
+const ROUND = process.argv.includes('--round');
+const SNAP_MAX = 2;
+function snapToken(value) {
+  const tiers = Object.keys(TOKEN_BY_VALUE).map(Number).sort((a, b) => a - b);
+  let best = null;
+  for (const tier of tiers) {
+    const delta = Math.abs(tier - value);
+    if (delta > SNAP_MAX) continue;
+    if (!best || delta < best.delta) best = { tier, delta };
+  }
+  return best ? TOKEN_BY_VALUE[best.tier] : null;
+}
+
 const inRange = (lineNo) => RANGES.some(([a, b]) => lineNo >= a && lineNo <= b);
 const lines = fs.readFileSync(FILE, 'utf8').split(/\r?\n/);
 
@@ -68,6 +86,7 @@ for (let i = 0; i < lines.length; i += 1) {
   let token = null;
   if (value < 11) token = '--fs-micro';
   else if (TOKEN_BY_VALUE[value]) token = TOKEN_BY_VALUE[value];
+  else if (ROUND) token = snapToken(value);
   if (!token) {
     unmapped.push(lineNo + ' | ' + lines[i].trim());
     continue;

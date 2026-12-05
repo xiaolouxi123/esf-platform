@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { isStaff } from '../lib/format';
+import { FONT_SCALES, readUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 
 /**
  * 右侧滑出的设置抽屉：平台地址、本地服务器标识、游戏目录、账号。
@@ -91,6 +92,7 @@ export default function SettingsDrawer({
   toast,
 }) {
   const [draft, setDraft] = useState(settings || {});
+  const [ui, setUi] = useState(readUiPrefs);
   const draftRef = useRef(draft);
   const screenRes = `${window.screen?.width || 0}x${window.screen?.height || 0}`;
   const resolutionValue = `${Number(draft.renderWidth) || 0}x${Number(draft.renderHeight) || 0}`;
@@ -473,6 +475,7 @@ export default function SettingsDrawer({
               ['conn', 'wifi', '平台连接'],
               ['sound', 'bell', '音效'],
               ['render', 'settings', '画面与渲染'],
+              ['look', 'spark', '外观'],
               ['compat', 'power', '启动兼容'],
               ['security', 'shield', '账号安全'],
               ['account', 'user', '账号'],
@@ -566,6 +569,42 @@ export default function SettingsDrawer({
                 <i />
               </button>
             </label>
+          </section>
+
+          <section {...sectionProps('look')}>
+            <h3 {...sectionHead('look')}>外观</h3>
+            <p className="drawer-hint">只影响启动器界面，不改游戏画面；保存在本机，换机器要重新设置。</p>
+            <div className="look-block">
+              <span className="field-label">界面字号</span>
+              <div className="look-choices" role="radiogroup" aria-label="界面字号">
+                {FONT_SCALES.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={ui.fontScale === item.key}
+                    className={`look-choice${ui.fontScale === item.key ? ' is-active' : ''}`}
+                    onClick={() => setUi(saveUiPrefs({ ...ui, fontScale: item.key }))}
+                  >
+                    <b>{item.label}</b>
+                    <small>{item.desc}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="field field--row">
+              <span className="field-label">减少动效</span>
+              <button
+                type="button"
+                className={`switch${ui.reduceMotion ? ' is-on' : ''}`}
+                role="switch"
+                aria-checked={ui.reduceMotion}
+                onClick={() => setUi(saveUiPrefs({ ...ui, reduceMotion: !ui.reduceMotion }))}
+              >
+                <i />
+              </button>
+            </label>
+            <p className="drawer-hint">打开后关掉背景流动、hover 位移与弹层进出动画，低配机器更顺。</p>
           </section>
 
           <section {...sectionProps('render')}>

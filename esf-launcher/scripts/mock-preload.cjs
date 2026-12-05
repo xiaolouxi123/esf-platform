@@ -451,6 +451,7 @@ const api = {
       ],
     }),
     history: async () => {
+      if (scenario === 'lobby-newbie') return { matches: [] };
       const ago = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
       return {
         matches: [
@@ -563,7 +564,21 @@ const api = {
             releaseNotes: '新增大厅频道与在线状态',
             downloadUrl: 'https://example.com/esf-platform/releases',
           }
-        : { current: '0.4.13', latest: '', hasUpdate: false, releaseNotes: '', downloadUrl: '' },
+        : scenario === 'update-failed'
+          ? {
+              current: '0.4.13',
+              latest: '0.4.14',
+              hasUpdate: true,
+              releaseNotes: '修正大厅房间卡片与成员栏排版',
+              downloadUrl: 'https://example.com/esf-platform/releases',
+            }
+          : { current: '0.4.13', latest: '', hasUpdate: false, releaseNotes: '', downloadUrl: '' },
+    // 更新失败弹窗的复现：主进程报 error，code 决定是不是「只能手动装」
+    status: async () =>
+      scenario === 'update-failed'
+        ? { status: 'error', code: 'UPDATE_NO_WRITE', version: '0.4.14', message: '没有写入权限' }
+        : { status: 'idle', version: '' },
+    onStatus: () => () => {},
   },
   stats: {
     get: async () => ({
@@ -573,7 +588,26 @@ const api = {
     }),
   },
   servers: {
-    list: async () => ({ servers }),
+    list: async () =>
+      scenario === 'lobby-many'
+        ? {
+            servers: [
+              ...servers,
+              {
+                serverKey: 'fcx-1v1-4',
+                mode: '新手',
+                name: '[ESF-FCX]新手房[2]',
+                ip: '114.132.84.154',
+                port: 27020,
+                online: true,
+                players: 1,
+                maxPlayers: 12,
+                ping: 22,
+                map: 'esf_westcity',
+              },
+            ],
+          }
+        : { servers },
     lookup: async (address) => ({
       address,
       ip: '114.132.84.150',

@@ -202,18 +202,18 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
                       </span>
                     )}
                     <span>{formatRelative(message.createdAt)}</span>
+                    {message.user.id !== user?.id ? (
+                      <button
+                        type="button"
+                        className="chat-report"
+                        title="举报这条消息"
+                        onClick={() => reportMessage(message)}
+                      >
+                        举报
+                      </button>
+                    ) : null}
                   </div>
                   <p>{message.body}</p>
-                  {message.user.id !== user?.id ? (
-                    <button
-                      type="button"
-                      className="chat-report"
-                      title="举报这条消息"
-                      onClick={() => reportMessage(message)}
-                    >
-                      举报
-                    </button>
-                  ) : null}
                 </div>
               </div>
             ))

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { askConfirm, askText } from '../lib/dialog';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
 import AdminServers from './AdminServers';
 import AdminRanks from './AdminRanks';
 import AdminReports from './AdminReports';
@@ -39,10 +38,26 @@ const ACTION_LABELS = {
   'owner.transfer': '转让所有权',
   'server.add': '登记服务器',
   'server.disable': '下架服务器',
+  /* 治理动作：以前没有 label，审计表里直接露出 moderation.mute 这样的原键 */
+  'moderation.warn': '警告玩家',
+  'moderation.mute': '禁言玩家',
+  'moderation.ban': '封禁玩家',
+  'moderation.dismiss': '驳回举报',
+  'moderation.revoke.warn': '撤销警告',
+  'moderation.revoke.mute': '解除禁言',
+  'moderation.revoke.ban': '解除封禁',
+  'rank.update': '调整格斗等级',
+  'user.reset_password': '重置密码',
+  'user.delete': '删除账号',
+  'invite.create': '生成邀请码',
+  'invite.toggle': '启停邀请码',
+  'invite.disable': '作废邀请码',
+  'platform.update': '更新平台设置',
 };
 
 function actionTone(action) {
   if (action.endsWith('.ban') || action.endsWith('.reject') || action.endsWith('.delete')) return 'bad';
+  if (action.startsWith('moderation.revoke')) return 'good';
   if (action.endsWith('.approve') || action.endsWith('.unban')) return 'good';
   if (action === 'owner.transfer') return 'warn';
   return 'neutral';
@@ -676,7 +691,6 @@ export default function AdminPanel({
   return (
     <div className="admin">
       <header className="hero admin-hero hero--dragon">
-        <DragonHeroBackdrop />
 
         <div className="hero-content">
           <div className="eyebrow">

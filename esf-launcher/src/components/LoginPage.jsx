@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
-import loginBg from '../assets/login-bg.jpg';
+import dragonArt from '../assets/hero-dragon.webp';
 import dragonBall from '../assets/dragon-ball.webp';
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
@@ -113,8 +113,13 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
   };
 
   return (
-    <div className="auth auth--cinematic">
-      <div className="auth-bg" style={{ backgroundImage: `url(${loginBg})` }} aria-hidden="true" />
+    <div className="auth auth--cinematic auth--login">
+      {/* 02 §4：登录用龙图 72% 42%，与注册页的 login-bg 区分开 */}
+      <div
+        className="auth-bg"
+        style={{ backgroundImage: `url(${dragonArt})`, backgroundPosition: '72% 42%' }}
+        aria-hidden="true"
+      />
       <div className="auth-veil" aria-hidden="true" />
 
       <div className="auth-visual">

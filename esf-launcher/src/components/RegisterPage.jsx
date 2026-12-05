@@ -86,8 +86,17 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
   const cState = fieldState('confirm');
 
   return (
-    <div className="auth auth--cinematic">
-      <div className="auth-bg" style={{ backgroundImage: `url(${loginBg})` }} aria-hidden="true" />
+    <div className="auth auth--cinematic auth--register">
+      {/* 02 §4：注册用 login-bg 64% 62%，比登录页更亮一档 */}
+      <div
+        className="auth-bg"
+        style={{
+          backgroundImage: `url(${loginBg})`,
+          backgroundPosition: '64% 62%',
+          filter: 'brightness(1.55) saturate(1.08)',
+        }}
+        aria-hidden="true"
+      />
       <div className="auth-veil" aria-hidden="true" />
 
       <div className="auth-visual">

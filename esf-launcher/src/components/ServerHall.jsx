@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
 import ServerRoomList from './ServerRoomList';
 import ByosServers from './ByosServers';
 import { pingTone } from '../lib/format';
@@ -237,7 +236,6 @@ export default function ServerHall({
   return (
     <div className="hall servers-page">
       <header className="hero servers-hero hero--dragon">
-        <DragonHeroBackdrop />
 
         <div className="hero-content">
           <div className="eyebrow">

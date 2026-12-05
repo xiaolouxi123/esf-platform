@@ -17,11 +17,12 @@ export default function LobbyRooms({
   currentUserId = null,
   onOpenRanked,
   onOpenChallenge,
+  dense = false,
 }) {
   if (servers.length === 0) return null;
 
   return (
-    <div className="lobby-rooms">
+    <div className={`lobby-rooms${dense ? ' is-dense' : ''}`}>
       {servers.map((server) => {
         const ranked = server.ranked || null;
         const challenge = server.challenge || null;
@@ -151,49 +152,51 @@ export default function LobbyRooms({
                 <em>/{server.maxPlayers}</em>
               </span>
               <span className="lobby-room-spacer" />
-              {canSpectate && (
+              <span className="lobby-room-actions">
+                {canSpectate && (
+                  <button
+                    type="button"
+                    className="btn btn-sm lobby-spectate"
+                    disabled={busy || spectateSeatsFull(server)}
+                    title={
+                      spectateSeatsFull(server)
+                        ? '观战位已满（最多 4 人）'
+                        : '以原生观战模式进入，不占参赛席位'
+                    }
+                    onClick={() => onSpectate(server)}
+                  >
+                    <Icon name="eye" size={13} /> 观战
+                  </button>
+                )}
+                {canQueue && (
+                  <button
+                    type="button"
+                    className="btn btn-sm lobby-queue"
+                    disabled={busy}
+                    title="进入排队，等下一场开始"
+                    onClick={() => onQueue(server)}
+                  >
+                    <Icon name="clock" size={13} /> 排队
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn btn-sm lobby-spectate"
-                  disabled={busy || spectateSeatsFull(server)}
+                  className={`btn btn-sm lobby-join lobby-join--${kind}${locked ? ' is-locked' : ''}`}
+                  disabled={!server.online || busy || !onAction}
                   title={
-                    spectateSeatsFull(server)
-                      ? '观战位已满（最多 4 人）'
-                      : '以原生观战模式进入，不占参赛席位'
+                    !server.online
+                      ? '服务器当前离线'
+                      : busy
+                        ? '正在进入…'
+                        : !onAction
+                          ? '当前不可加入，稍后再试'
+                          : action
                   }
-                  onClick={() => onSpectate(server)}
+                  onClick={onAction || undefined}
                 >
-                  <Icon name="eye" size={13} /> 观战
+                  {busy ? <span className="spinner" /> : action}
                 </button>
-              )}
-              {canQueue && (
-                <button
-                  type="button"
-                  className="btn btn-sm lobby-queue"
-                  disabled={busy}
-                  title="进入排队，等下一场开始"
-                  onClick={() => onQueue(server)}
-                >
-                  <Icon name="clock" size={13} /> 排队
-                </button>
-              )}
-              <button
-                type="button"
-                className={`btn btn-sm lobby-join lobby-join--${kind}${locked ? ' is-locked' : ''}`}
-                disabled={!server.online || busy || !onAction}
-                title={
-                  !server.online
-                    ? '服务器当前离线'
-                    : busy
-                      ? '正在进入…'
-                      : !onAction
-                        ? '当前不可加入，稍后再试'
-                        : action
-                }
-                onClick={onAction || undefined}
-              >
-                {busy ? <span className="spinner" /> : action}
-              </button>
+              </span>
             </footer>
           </article>
         );

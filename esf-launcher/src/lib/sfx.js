@@ -67,8 +67,8 @@ function audioFor(name) {
 export function playSfx(name) {
   if (!enabled || !SOURCES[name]) return;
   const now = Date.now();
-  // 悬停是高频动作：同一个音效 60ms 内只响一次
-  if (name === 'hover' && lastPlayedName === 'hover' && now - lastPlayedAt < 60) return;
+  // 悬停与点击都是高频动作：同一个音效 60ms 内只响一次
+  if ((name === 'hover' || name === 'click') && lastPlayedName === name && now - lastPlayedAt < 60) return;
   lastPlayedAt = now;
   lastPlayedName = name;
 
@@ -82,9 +82,75 @@ export function playSfx(name) {
   }
 }
 
+const INTERACTIVE_SELECTOR = [
+  'button',
+  'a[href]',
+  'summary',
+  '[role="button"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  'label.switch',
+  'input[type="checkbox"]',
+  'input[type="radio"]',
+  '.nav-item',
+  '.seg-btn',
+  '.game-tile',
+  '.room-card',
+].join(',');
+
+let releaseUiSfx = null;
+
+/**
+ * 界面音效只挂一次：悬停可点元素响 hover，点击按 data-sfx 决定。
+ * 默认 click；导航/切页的元素标 data-sfx="tab"，需要别的音效就标对应名字，静音标 none。
+ */
+export function bindUiSfx() {
+  if (releaseUiSfx) return releaseUiSfx;
+
+  const interactiveOf = (target) =>
+    target instanceof Element ? target.closest(INTERACTIVE_SELECTOR) : null;
+  const isDisabled = (el) => el.matches(':disabled, [aria-disabled="true"]');
+  let hovered = null;
+
+  const onPointerOver = (event) => {
+    const el = interactiveOf(event.target);
+    if (!el || el === hovered || isDisabled(el)) return;
+    hovered = el;
+    playSfx('hover');
+  };
+
+  const onPointerOut = (event) => {
+    if (!hovered) return;
+    const next = event.relatedTarget;
+    if (next instanceof Node && hovered.contains(next)) return;
+    hovered = null;
+  };
+
+  const onClick = (event) => {
+    const el = interactiveOf(event.target);
+    if (!el || isDisabled(el)) return;
+    const declared = el.closest('[data-sfx]')?.getAttribute('data-sfx');
+    if (declared === 'none') return;
+    playSfx(declared || 'click');
+  };
+
+  document.addEventListener('pointerover', onPointerOver, true);
+  document.addEventListener('pointerout', onPointerOut, true);
+  document.addEventListener('click', onClick, true);
+
+  releaseUiSfx = () => {
+    document.removeEventListener('pointerover', onPointerOver, true);
+    document.removeEventListener('pointerout', onPointerOut, true);
+    document.removeEventListener('click', onClick, true);
+    hovered = null;
+    releaseUiSfx = null;
+  };
+  return releaseUiSfx;
+}
+
 /** 结算用：赢了放 win，输了放 lose */
 export function playResultSfx(won) {
   playSfx(won ? 'win' : 'lose');
 }
 
-export default { playSfx, playResultSfx, setSoundEnabled, isSoundEnabled };
+export default { playSfx, playResultSfx, setSoundEnabled, isSoundEnabled, bindUiSfx };

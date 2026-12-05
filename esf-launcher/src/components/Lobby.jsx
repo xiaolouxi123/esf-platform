@@ -24,10 +24,12 @@ import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
 import { rankOf } from '../lib/rankLadder';
 import RankMedal from './RankMedal';
 import RankTip from './RankTip';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
+import PageStage from './PageStage';
+import Sheet from './Sheet';
 import { playSfx } from '../lib/sfx';
 import dragonBall from '../assets/dragon-ball.webp';
 import {
+  formatRelative,
   isStaff,
   loadFavoriteSet,
   saveFavoriteSet,
@@ -94,7 +96,7 @@ export default function Lobby({
   const [updateInfo, setUpdateInfo] = useState(null);
   const [releaseNotice, setReleaseNotice] = useState(null);
   const [hideUpdateStrip, setHideUpdateStrip] = useState(false);
-  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [noticeSheet, setNoticeSheet] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(null);
   const [adminSummary, setAdminSummary] = useState(null);
   const [recentAssets, setRecentAssets] = useState([]);
@@ -618,29 +620,6 @@ export default function Lobby({
     if (!hit) return { lead: '', body: text };
     return { lead: hit[1], body: text.slice(hit[0].length) };
   }, [platformNotice]);
-  // 公告折叠按"实际有没有被两行裁掉"判断，而不是数字符：
-  // 1180 宽下卡片更窄，同样长度的公告会多出一行，数字符会漏掉这种情况。
-  const [noticeExpandable, setNoticeExpandable] = useState(false);
-  const noticeTextRef = useRef(null);
-
-  useEffect(() => {
-    const element = noticeTextRef.current;
-    if (!element || noticeOpen) return undefined;
-    // -webkit-line-clamp 下 scrollHeight 也只剩两行，量不出来；
-    // 先记下裁切后的高度，再临时取消裁切读完整高度，最后还原。
-    const measure = () => {
-      const clampedHeight = element.clientHeight;
-      element.classList.add('is-measuring');
-      const fullHeight = element.scrollHeight;
-      element.classList.remove('is-measuring');
-      setNoticeExpandable(fullHeight - clampedHeight > 2);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [platformNotice, noticeOpen]);
-
   // 排序后选中的那张可能在视口外，切图时把它滚进可视区
   useEffect(() => {
     const scroller = document.querySelector('.map-scroll');
@@ -712,7 +691,6 @@ export default function Lobby({
   };
 
   const startLocal = async () => {
-    playSfx('click');
     if (platformState.maintenance) {
       toast(platformState.maintenanceText || '平台维护中，请稍后再试', 'error');
       return;
@@ -742,7 +720,6 @@ export default function Lobby({
   };
 
   const joinServer = async (server) => {
-    playSfx('click');
     if (platformState.maintenance) {
       toast(platformState.maintenanceText || '平台维护中，请稍后再试', 'error');
       return;
@@ -834,7 +811,6 @@ export default function Lobby({
 
   const pickRandomMap = () => {
     if (maps.length === 0) return;
-    playSfx('click');
     const pool = maps.filter((map) => map !== selectedMap);
     const next = pool.length ? pool[Math.floor(Math.random() * pool.length)] : maps[0];
     selectMap(next);
@@ -842,7 +818,6 @@ export default function Lobby({
 
   const switchLocalMode = (mode) => {
     if (mode === localMode) return;
-    playSfx('tab');
     setLocalMode(mode);
     try {
       localStorage.setItem(LOCAL_MODE_KEY, mode);
@@ -879,6 +854,13 @@ export default function Lobby({
     ? [...(rankedMatch.teams.a || []), ...(rankedMatch.teams.b || [])].find((seat) => seat.id === user?.id)
     : null;
 
+  // 匹配成功只响一次：从排队/空闲跳到 matched 的那一刻，轮询重复给同一状态不再响
+  const wasMatched = useRef(false);
+  useEffect(() => {
+    if (rankedMatched && !wasMatched.current) playSfx('match');
+    wasMatched.current = rankedMatched;
+  }, [rankedMatched]);
+
   const applyRanked = (data) => {
     if (!data) return;
     setRanked(data);
@@ -887,7 +869,6 @@ export default function Lobby({
 
   const quickMatch = async () => {
     if (queueBusy) return;
-    playSfx('click');
     if (platformState.maintenance) {
       toast(platformState.maintenanceText || '平台维护中，请稍后再试', 'error');
       return;
@@ -920,7 +901,6 @@ export default function Lobby({
 
   const cancelMatch = async () => {
     if (queueBusy) return;
-    playSfx('click');
     setQueueBusy('cancel');
     const live = rankedMatch?.status === 'live';
     try {
@@ -935,7 +915,6 @@ export default function Lobby({
 
   const readyMatch = async () => {
     if (queueBusy) return;
-    playSfx('click');
     setQueueBusy('ready');
     try {
       applyRanked(await window.electronAPI.ranked.ready());
@@ -950,7 +929,6 @@ export default function Lobby({
   const enterRankedMatch = async () => {
     if (!rankedMatch?.server) return;
     if (!(await ensureGameDir())) return;
-    playSfx('click');
     setQueueBusy('join');
     try {
       await window.electronAPI.launch.join({
@@ -1062,6 +1040,7 @@ export default function Lobby({
             title="ESF · 龙珠"
           >
             <img src={dragonBall} alt="ESF" />
+            <small>大厅</small>
           </button>
           <button
             type="button"
@@ -1114,8 +1093,9 @@ export default function Lobby({
             updateInfo={updateInfo}
             onOpenGameDir={openSettings}
           />
-          <button type="button" className="game-tile game-tile--tool" onClick={openSettings} title="设置">
+          <button type="button" className="game-tile game-tile--tool" onClick={openSettings} title="设置：游戏目录、平台连接、音效、外观">
             <Icon name="settings" size={17} />
+            <small>设置</small>
           </button>
           <button
             type="button"
@@ -1124,6 +1104,7 @@ export default function Lobby({
             title="退出登录"
           >
             <Icon name="logout" size={17} />
+            <small>退出</small>
           </button>
         </aside>
 
@@ -1259,6 +1240,7 @@ export default function Lobby({
         </aside>
 
         <main className={`center${activePage === 'lobby' ? ' center--lobby' : ''}${activePage === 'assets' ? ' center--assets' : ''}`}>
+          <PageStage page={activePage} />
           <ErrorBoundary resetKey={activePage}>
           {activePage === 'ranked' ? (
             <RankedPage user={user} toast={toast} servers={servers} />
@@ -1540,15 +1522,15 @@ export default function Lobby({
                         <span>当前版本 <b>v{releaseNotice.current || appInfo?.version || '—'}</b></span>
                         <span>最新版本 <b>v{releaseNotice.version}</b></span>
                       </div>
+                      {releaseNotice.failed && releaseNotice.manualOnly ? (
+                        <p className="update-modal-hint">
+                          当前安装在 Program Files，自动覆盖需要管理员权限。下载安装包后双击安装并允许管理员权限即可，
+                          装到用户目录（如 D:\Games\ESF）以后就会恢复后台自动更新。
+                        </p>
+                      ) : null}
                       <div className="update-modal-actions">
                         {releaseNotice.failed ? (
                           <>
-                            {releaseNotice.manualOnly ? (
-                              <p className="update-modal-hint">
-                                当前安装在 Program Files，自动覆盖需要管理员权限。下载安装包后双击安装并允许管理员权限即可，
-                                装到用户目录（如 D:\Games\ESF）以后就会恢复后台自动更新。
-                              </p>
-                            ) : null}
                             <button type="button" className="btn btn-primary" onClick={downloadRelease}>
                               <Icon name="download" size={15} /> 手动下载完整包
                             </button>
@@ -1587,107 +1569,105 @@ export default function Lobby({
 
 
               <section className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
-              <DragonHeroBackdrop />
-              
-              <div className="hero-content">
-              <span className="eyebrow">
-              <b>DRAGON BALL · ESF</b>
-              <button
+                <span className="hero-stage-art" aria-hidden="true" />
+                <span className="hero-stage-shade" aria-hidden="true" />
+
+                <div className="hero-content">
+                <span className="eyebrow">
+                <b>DRAGON BALL · ESF</b>
+                <button
+                  type="button"
+                  className={`eyebrow-status${hasGameDir ? '' : ' is-off'}`}
+                  onClick={openSettings}
+                  title={hasGameDir ? '游戏目录已就绪，点击可更换' : '还没设置游戏目录，点击去设置'}
+                >
+                  {hasGameDir ? '已就绪' : '未就绪 · 点此设置'}
+                </button>
+                <span className="eyebrow-note">进服自动认身份</span>
+                </span>
+
+                <h1 className="hero-title">
+                把对局
+                <br />
+                变成一段<em>旅程</em>
+                </h1>
+                <p className="hero-sub">账号、房间、连服凭证一次打通，进服自动认身份。</p>
+
+                <div className="hero-tags">
+                <span className="tag tag--code">{selectedMap || '未选择'}</span>
+                <span className="tag">
+                {selectedMeta.name}
+                {selectedMeta.categoryLabel && selectedMeta.categoryLabel !== '其他' ? ` · ${selectedMeta.categoryLabel}` : ''}
+                </span>
+                <span className={`tag tag--mode ${localMode === 'team' ? 'tag--team' : 'tag--dm'}`}>
+                <i />
+                {localMode === 'deathmatch' ? '混战模式' : '组队模式'}
+                </span>
+                {offlineServers.length > 0 && (
+                <span
+                className="tag tag--bad"
+                title={offlineServers.map((server) => server.name).join('、')}
+                >
+                离线 {offlineServers.length} 台
+                </span>
+                )}
+                </div>
+                </div>
+
+                <div className="hero-foot">
+                <div className="hero-actions">
+                <button
                 type="button"
-                className={`eyebrow-status${hasGameDir ? '' : ' is-off'}`}
-                onClick={openSettings}
-                title={hasGameDir ? '游戏目录已就绪，点击可更换' : '还没设置游戏目录，点击去设置'}
-              >
-                {hasGameDir ? '已就绪' : '未就绪 · 点此设置'}
-              </button>
-              <span className="eyebrow-note">进服自动认身份</span>
-              </span>
-              
-              <h1 className="hero-title">
-              把对局
-              <br />
-              变成一段<em>旅程</em>
-              </h1>
-              <p className="hero-sub">账号、房间、连服凭证一次打通；从平台进服，游戏里自动认身份。</p>
-              
-              <div className="hero-tags">
-              <span className="tag tag--code">{selectedMap || '未选择'}</span>
-              <span className="tag">
-              {selectedMeta.name}
-              {selectedMeta.categoryLabel && selectedMeta.categoryLabel !== '其他' ? ` · ${selectedMeta.categoryLabel}` : ''}
-              </span>
-              <span className={`tag tag--mode ${localMode === 'team' ? 'tag--team' : 'tag--dm'}`}>
-              <i />
-              {localMode === 'deathmatch' ? '混战模式' : '组队模式'}
-              </span>
-              {offlineServers.length > 0 && (
-              <span
-              className="tag tag--bad"
-              title={offlineServers.map((server) => server.name).join('、')}
-              >
-              离线 {offlineServers.length} 台
-              </span>
-              )}
-              </div>
-              </div>
-              
-              <div className="hero-foot">
-              <div className="hero-actions">
-              <button
-              type="button"
-              className="btn btn-ghost btn-lg"
-              onClick={() => {
-              playSfx('tab');
-              setMapOpen(true);
-              }}
-              >
-              <Icon name="map" size={15} /> 换地图
-              </button>
-              <button
-              type="button"
-              className="btn btn-ghost btn-lg"
-              onClick={() => {
-              playSfx('tab');
-              setLocalOpen(true);
-              }}
-              >
-              <Icon name="play" size={15} /> 本地对局
-              </button>
-              {rankedMatched ? (
-              <button
-              type="button"
-              className="btn btn-primary btn-lg hero-cta"
-              onClick={enterRankedMatch}
-              disabled={queueBusy === 'join'}
-              title={(rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0) ? '进入排位服务器' : '全员准备后才能进入，可先在场内热身'}
-              >
-              {queueBusy === 'join' ? <span className="spinner" /> : <Icon name="play" size={16} />}
-              进入比赛
-              </button>
-              ) : rankedQueued ? (
-              <button
-              type="button"
-              className="btn btn-primary btn-lg hero-cta"
-              onClick={cancelMatch}
-              disabled={queueBusy === 'cancel'}
-              >
-              {queueBusy === 'cancel' ? <span className="spinner" /> : <Icon name="close" size={16} />}
-              取消匹配
-              </button>
-              ) : (
-              <button
-              type="button"
-              className="btn btn-primary btn-lg hero-cta"
-              onClick={quickMatch}
-              disabled={Boolean(queueBusy)}
-              title={onlinePlayers > 0 ? `${onlinePlayers} 人在线，按段位匹配对手` : '当前没有在线玩家，排队后有人上线会自动配对；也可以去约战房间约一局'}
-              >
-              {queueBusy === 'queue' || queueBusy === 'prep' ? <span className="spinner" /> : <Icon name="swords" size={16} />}
-              {queueBusy === 'prep' ? '正在准备…' : '快速匹配'}
-              </button>
-              )}
-              </div>
-              </div>
+                className="btn btn-ghost btn-lg"
+                data-sfx="tab"
+                onClick={() => setMapOpen(true)}
+                >
+                <Icon name="map" size={15} /> 换地图
+                </button>
+                <button
+                type="button"
+                className="btn btn-ghost btn-lg"
+                data-sfx="tab"
+                onClick={() => setLocalOpen(true)}
+                >
+                <Icon name="play" size={15} /> 本地对局
+                </button>
+                {rankedMatched ? (
+                <button
+                type="button"
+                className="btn btn-primary btn-lg hero-cta"
+                data-sfx="match"
+                onClick={enterRankedMatch}
+                disabled={queueBusy === 'join'}
+                title={(rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0) ? '进入排位服务器' : '全员准备后才能进入，可先在场内热身'}
+                >
+                {queueBusy === 'join' ? <span className="spinner" /> : <Icon name="play" size={16} />}
+                进入比赛
+                </button>
+                ) : rankedQueued ? (
+                <button
+                type="button"
+                className="btn btn-primary btn-lg hero-cta"
+                onClick={cancelMatch}
+                disabled={queueBusy === 'cancel'}
+                >
+                {queueBusy === 'cancel' ? <span className="spinner" /> : <Icon name="close" size={16} />}
+                取消匹配
+                </button>
+                ) : (
+                <button
+                type="button"
+                className="btn btn-primary btn-lg hero-cta"
+                onClick={quickMatch}
+                disabled={Boolean(queueBusy)}
+                title={onlinePlayers > 0 ? `${onlinePlayers} 人在线，按段位匹配对手` : '当前没有在线玩家，排队后有人上线会自动配对；也可以去约战房间约一局'}
+                >
+                {queueBusy === 'queue' || queueBusy === 'prep' ? <span className="spinner" /> : <Icon name="swords" size={16} />}
+                {queueBusy === 'prep' ? '正在准备…' : '快速匹配'}
+                </button>
+                )}
+                </div>
+                </div>
               </section>
 
 
@@ -1737,10 +1717,8 @@ export default function Lobby({
                   <button
                     type="button"
                     className="link lobby-match-more"
-                    onClick={() => {
-                      playSfx('tab');
-                      setPage('ranked');
-                    }}
+                    data-sfx="tab"
+                    onClick={() => setPage('ranked')}
                   >
                     排位详情 <Icon name="chevronRight" size={12} />
                   </button>
@@ -1765,8 +1743,8 @@ export default function Lobby({
                           <li>结算只认服务器上报，客户端不能改分</li>
                         </ul>
                       </InfoPopover>
-                      <button type="button" className="link" onClick={() => { playSfx("tab"); setPage("ranked"); }}>
-                        详情 <Icon name="chevronRight" size={12} />
+                      <button type="button" className="link" data-sfx="tab" onClick={() => setPage("ranked")}>
+                        战绩与排行 <Icon name="chevronRight" size={12} />
                       </button>
                     </span>
                   </div>
@@ -1804,27 +1782,54 @@ export default function Lobby({
                             ? `距 ${myRank.next.name} 还差 ${myRank.toNext} 分`
                             : '已达最高段位'}
                         </small>
-                        <div className="deck-form">
-                          <span>近 5 场</span>
-                          <div className="deck-form-pills">
-                            {recentRanked.slice(0, 5).map((row) => (
-                              <i
-                                key={`${row.matchId}:${row.finishedAt || ''}`}
-                                className={row.result === 'win' ? 'is-win' : 'is-loss'}
-                                title={`${row.result === 'win' ? '胜' : '负'} ${row.mode || ''}`}
-                              >
-                                {row.result === 'win' ? '胜' : '负'}
-                              </i>
-                            ))}
-                            {recentRanked.length === 0 && <em>还没打过</em>}
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>
-                  <div className="deck-actions">
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => { playSfx("tab"); setPage("ranked"); }}>战绩与排行</button>
-                  </div>
+
+                  {recentRanked.length > 0 ? (
+                    <div className="deck-history">
+                      <div className="deck-history-head">
+                        <span>最近战绩</span>
+                        <button type="button" className="link" data-sfx="tab" onClick={() => setPage('ranked')}>
+                          全部 <Icon name="chevronRight" size={11} />
+                        </button>
+                      </div>
+                      <ul>
+                        {recentRanked.slice(0, 5).map((row) => {
+                          const delta = Number.isFinite(row.ratingDelta) ? row.ratingDelta : null;
+                          return (
+                            <li
+                              key={`${row.matchId}:${row.finishedAt || ''}`}
+                              className={row.result === 'win' ? 'is-win' : 'is-loss'}
+                            >
+                              <i className="dh-tag">{row.result === 'win' ? '胜' : '负'}</i>
+                              <span className="dh-mode">{row.mode ? `${row.mode} 排位` : '排位'}</span>
+                              <span className="dh-map">{row.map || row.server?.map || '随机地图'}</span>
+                              <span className="dh-time">{formatRelative(row.finishedAt) || '刚刚'}</span>
+                              <b className={delta !== null && delta >= 0 ? 'dh-up' : 'dh-down'}>
+                                {delta === null ? '—' : (delta > 0 ? '+' : '') + delta}
+                              </b>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="deck-history deck-history--empty">
+                      <div className="deck-history-head">
+                        <span>最近战绩</span>
+                      </div>
+                      <p className="deck-empty">还没有排位记录，打完第一场会在这里显示胜负和加减分。</p>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost deck-empty-btn"
+                        data-sfx="tab"
+                        onClick={() => setPage('ranked')}
+                      >
+                        去排一场
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="quick-card quick-card--challenge quick-card--deck">
@@ -1837,7 +1842,6 @@ export default function Lobby({
                       <i>不计分</i>
                     </span>
                   </div>
-                  <p className="deck-copy">约熟人开一场，地图、人数、赛制都由你定。</p>
                   <div className="deck-challenge-row">
                     <InfoPopover text="怎么约战" title="约战三步" label="怎么约战">
                       <ol className="info-steps">
@@ -1846,12 +1850,11 @@ export default function Lobby({
                         <li><b>03</b><span>全员准备 3 秒进服，不计分</span></li>
                       </ol>
                     </InfoPopover>
-                    <span>发群就能进，不用报房号。</span>
+                    <p className="deck-copy">约熟人开一场，地图、人数、赛制都由你定</p>
+                    <button type="button" className="btn btn-sm btn-ghost deck-room-btn" data-sfx="tab" onClick={() => setPage("challenges")}>
+                      去开房 <Icon name="chevronRight" size={12} />
+                    </button>
                   </div>
-                  <button type="button" className="btn deck-room-btn" onClick={() => { playSfx("tab"); setPage("challenges"); }}>
-                    去开房
-                    <Icon name="chevronRight" size={13} />
-                  </button>
                 </div>
                 </section>
               )}
@@ -1871,7 +1874,6 @@ export default function Lobby({
                   </h2>
 
                   <div className="section-head-actions">
-                    {onlineServers.length > 4 && <span className="rooms-more">还有 {onlineServers.length - 4} 间</span>}
                     <button
                       type="button"
                       className="icon-btn"
@@ -1907,12 +1909,10 @@ export default function Lobby({
                   )
                 ) : (
                   <LobbyRooms
-                    servers={[...onlineServers]
-                      .sort((a, b) => {
-                        const weight = (s) => (s.isMatch ? 3 : (!s.isChallenge ? 2 : 1));
-                        return weight(b) - weight(a);
-                      })
-                      .slice(0, 4)}
+                    servers={[...onlineServers].sort((a, b) => {
+                      const weight = (s) => (s.isMatch ? 3 : (!s.isChallenge ? 2 : 1));
+                      return weight(b) - weight(a);
+                    })}
                     onJoin={joinServer}
                     onSpectate={spectateServer}
                     onQueue={queueServer}
@@ -1922,7 +1922,16 @@ export default function Lobby({
                     currentUserId={user?.id}
                     onOpenRanked={() => setPage('ranked')}
                     onOpenChallenge={() => setPage('challenges')}
+                    dense={onlineServers.length > 3}
                   />
+                )}
+                {onlineServers.length > 0 && (
+                  <div className="rooms-foot">
+                    <span>共 {onlineServers.length} 间在线 · 每 15 秒自动刷新</span>
+                    <button type="button" className="link" data-sfx="tab" onClick={() => setPage('servers')}>
+                      服务器大厅 <Icon name="chevronRight" size={12} />
+                    </button>
+                  </div>
                 )}
               </section>
 
@@ -1944,69 +1953,111 @@ export default function Lobby({
                     <button
                       type="button"
                       className="feed-history"
-                      onClick={() => {
-                        playSfx('tab');
-                        setReleasesOpen(true);
-                      }}
+                      data-sfx="tab"
+                      onClick={() => setReleasesOpen(true)}
                     >
                       版本记录 <Icon name="chevronRight" size={11} />
                     </button>
-                    {noticeExpandable && (
-                      <button
-                        type="button"
-                        className="feed-more"
-                        onClick={() => setNoticeOpen((value) => !value)}
-                      >
-                        {noticeOpen ? '收起' : '展开全文'}
-                      </button>
-                    )}
                   </div>
 
-                  <div className={`feed-notice${noticeOpen ? ' is-open' : ''}`}>
+                  <div className="feed-notice">
                     <span className="feed-tag feed-tag--notice">
                       {platformNotice ? '公告' : '提示'}
                     </span>
-                    <p className="feed-text" ref={noticeTextRef}>
+                    <p className="feed-text">
                       {noticeParts.lead && <b className="feed-text-lead">{noticeParts.lead}：</b>}
                       {noticeParts.body}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    className="feed-more feed-more--inline"
+                    data-sfx="tab"
+                    onClick={() => setNoticeSheet(true)}
+                  >
+                    全文 <Icon name="chevronRight" size={11} />
+                  </button>
 
-
-                  <div className="feed-assets">
-                    <div className="feed-assets-head">
-                      <span className="feed-assets-title">最近上架</span>
-                      <button type="button" className="link" onClick={() => setPage('assets')}>
-                        资源库 <Icon name="chevronRight" size={12} />
-                      </button>
-                    </div>
-
-                    {recentAssets.length === 0 ? (
-                      <p className="feed-assets-empty">还没有上架资源，作者上传并通过审核后会出现在这里。</p>
-                    ) : (
-                      <div className="asset-chips">
-                        {recentAssets.slice(0, 4).map((asset) => (
-                          <button
-                            type="button"
-                            key={asset.id}
-                            className="asset-chip"
-                            onClick={() => setPage('assets')}
-                            title={`v${asset.version} · ${asset.name}`}
-                          >
-                            <span className="asset-chip-kind">
-                              {asset.kind === 'model' ? '模型' : asset.kind === 'sound' ? '声音' : '资源'}
-                            </span>
-                            <b>{asset.name}</b>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 </div>
               </section>
 
-
-
+              <Sheet
+                open={noticeSheet}
+                size="md"
+                eyebrow="平台公告"
+                title="平台公告"
+                subtitle={
+                  platformState.noticeSource === 'admin'
+                    ? '管理员发布 · 全体玩家可见'
+                    : '平台默认公告 · 每位玩家进厅都会看到'
+                }
+                note="公告随版本更新，旧版本记录可单独查看"
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setNoticeSheet(false);
+                        setReleasesOpen(true);
+                      }}
+                    >
+                      版本记录
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setNoticeSheet(false)}
+                    >
+                      知道了
+                    </button>
+                  </>
+                }
+                onClose={() => setNoticeSheet(false)}
+              >
+                <p className="sheet-notice-text">
+                  {noticeParts.lead && <b className="feed-text-lead">{noticeParts.lead}：</b>}
+                  {noticeParts.body}
+                </p>
+                <div className="sheet-assets">
+                  <div className="sheet-assets-head">
+                    <span>最近上架</span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setNoticeSheet(false);
+                        setPage('assets');
+                      }}
+                    >
+                      资源库 <Icon name="chevronRight" size={12} />
+                    </button>
+                  </div>
+                  {recentAssets.length === 0 ? (
+                    <p className="sheet-assets-empty">还没有上架资源，作者上传并通过审核后会出现在这里。</p>
+                  ) : (
+                    <div className="asset-chips">
+                      {recentAssets.slice(0, 4).map((asset) => (
+                        <button
+                          type="button"
+                          key={asset.id}
+                          className="asset-chip"
+                          onClick={() => {
+                            setNoticeSheet(false);
+                            setPage('assets');
+                          }}
+                          title={`v${asset.version} · ${asset.name}`}
+                        >
+                          <span className="asset-chip-kind">
+                            {asset.kind === 'model' ? '模型' : asset.kind === 'sound' ? '声音' : '资源'}
+                          </span>
+                          <b>{asset.name}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Sheet>
 
             </>
           )}
@@ -2070,10 +2121,8 @@ export default function Lobby({
           type="button"
           className="status-version"
           title="查看版本记录"
-          onClick={() => {
-            playSfx('tab');
-            setReleasesOpen(true);
-          }}
+          data-sfx="tab"
+          onClick={() => setReleasesOpen(true)}
         >
           v{appInfo?.version || '0.0.0'}{appInfo?.review ? ' · 审核版' : ''}
         </button>
@@ -2136,6 +2185,7 @@ export default function Lobby({
                     type="button"
                     className={localMode === 'team' ? 'is-active' : ''}
                     aria-pressed={localMode === 'team'}
+                    data-sfx="tab"
                     onClick={() => switchLocalMode('team')}
                   >
                     <i />
@@ -2145,6 +2195,7 @@ export default function Lobby({
                     type="button"
                     className={localMode === 'deathmatch' ? 'is-active' : ''}
                     aria-pressed={localMode === 'deathmatch'}
+                    data-sfx="tab"
                     onClick={() => switchLocalMode('deathmatch')}
                   >
                     <i />

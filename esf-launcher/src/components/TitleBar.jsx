@@ -1,7 +1,6 @@
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { isStaff, roleLabel } from '../lib/format';
-import { playSfx } from '../lib/sfx';
 import dragonBall from '../assets/dragon-ball.webp';
 
 /**
@@ -31,7 +30,6 @@ export default function TitleBar({
   ];
 
   const handleNav = (key) => {
-    playSfx(key === 'settings' ? 'click' : 'tab');
     if (key === 'settings') {
       onOpenSettings?.();
       return;
@@ -58,6 +56,7 @@ export default function TitleBar({
               key={item.key}
               type="button"
               className={`nav-item${page === item.key ? ' is-active' : ''}`}
+              data-sfx={item.key === 'settings' ? 'click' : 'tab'}
               onClick={() => handleNav(item.key)}
             >
               <Icon name={item.icon} size={16} />

@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
 import Avatar from './Avatar';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
 import SelectMenu from './SelectMenu';
 import AssetDetailExtras from './AssetDetailExtras';
+import Pager from './Pager';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
 import { askConfirm, askText } from '../lib/dialog';
 
@@ -385,6 +385,16 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     }
     return list;
   }, [visible, sort]);
+
+  // 列表一屏 5 条，其余翻页；筛选/排序变化时用 key 派生回到第一页（不写 effect）
+  const perPage = 5;
+  const filterKey = `${keyword}|\u0000|${kind}|\u0000|${view}|\u0000|${sort}`;
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (next) => setPageState({ key: filterKey, page: next });
+  const pageCount = Math.max(1, Math.ceil(sorted.length / perPage));
+  const pageSafe = Math.min(page, pageCount);
+  const pageRows = sorted.slice((pageSafe - 1) * perPage, pageSafe * perPage);
 
   const counts = useMemo(() => {
     if (stats?.counts) return stats.counts;
@@ -793,7 +803,6 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   return (
     <div className="assets-page assets-v2">
       <header className="hero assets-hero assets-hero--v2 hero--dragon">
-        <DragonHeroBackdrop />
 
         <div className="hero-content">
           <div className="eyebrow">
@@ -1060,7 +1069,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                 }
               />
             ) : (
-              sorted.map((asset) => {
+              pageRows.map((asset) => {
                 const meta = KIND_META[asset.kind] || KIND_META.other;
                 const selected = Number(activeAsset?.id) === Number(asset.id);
                 const installing = installingId === asset.id;
@@ -1161,6 +1170,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
               {pageTotal > assets.length ? ` · 已加载 ${assets.length}` : ''}
             </span>
             <div className="asset-list-foot-right">
+              <Pager page={pageSafe} pages={pageCount} total={sorted.length} onChange={setPage} />
               {assets.length < pageTotal ? (
                 <button
                   type="button"

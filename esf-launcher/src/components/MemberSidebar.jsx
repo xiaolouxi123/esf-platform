@@ -106,7 +106,6 @@ export default function MemberSidebar({
       await window.electronAPI.members.setStatus(statusDraft);
       await reloadMembers();
       setEditingStatus(false);
-      playSfx('click');
       toast?.('状态已更新', 'ok');
     } catch (err) {
       toast?.(err.message, 'error');
@@ -617,10 +616,7 @@ export default function MemberSidebar({
         data-member-id={member.id}
         className={`member-row member-row--v2${isSelf ? ' is-self' : ''}${member.online ? '' : ' is-offline'}${compact ? ' is-compact' : ''}${active ? ' is-active' : ''}`}
         onContextMenu={(event) => openMenu(event, member)}
-        onClick={(event) => {
-          playSfx('click');
-          openProfile(member, event);
-        }}
+        onClick={(event) => openProfile(member, event)}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
           if (event.key === 'Enter' || event.key === ' ') {
@@ -935,8 +931,9 @@ export default function MemberSidebar({
                   </span>
                 ) : null}
                 <span className="member-chip">{roleLabel(profile.role)}</span>
+                {/* 这里是格斗等级（lib/ranks，D/C/B/A/X/S），与天梯段位不是一回事 */}
                 <span className="member-chip" style={{ color: profileRank?.color }}>
-                  段位 {profileRank?.name || '未定级'}
+                  等级 {profileRank?.name || '未定级'}
                 </span>
               </div>
 

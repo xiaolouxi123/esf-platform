@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
 import Avatar from './Avatar';
-import DragonHeroBackdrop from './DragonHeroBackdrop';
 import SelectMenu from './SelectMenu';
+import { askConfirm } from '../lib/dialog';
 import { DEFAULT_RANKS, rankFor } from '../lib/ranks';
 
 const MODE_META = {
@@ -447,8 +447,16 @@ export default function ChallengePage({
   const leaveRoom = () =>
     act('leave', () => window.electronAPI.challenges.leave(myRoom.id), '已离开房间');
 
-  const closeRoom = () =>
-    act('close', () => window.electronAPI.challenges.close(myRoom.id), '房间已关闭');
+  const closeRoom = async () => {
+    const ok = await askConfirm({
+      title: '关闭这个房间？',
+      message: '房间里的其他玩家会回到约战大厅，需要重新开房或加入。',
+      confirmText: '关闭房间',
+      tone: 'danger',
+    });
+    if (!ok) return null;
+    return act('close', () => window.electronAPI.challenges.close(myRoom.id), '房间已关闭');
+  };
 
   const toggleReady = () => {
     const me = myRoom?.members?.find((member) => Number(member.id) === Number(user?.id));
@@ -677,7 +685,6 @@ export default function ChallengePage({
   return (
     <div className="challenge-page">
       <header className="hero challenge-hero hero--dragon">
-        <DragonHeroBackdrop />
         <div className="hero-content">
           <span className="eyebrow">
             <Icon name="swords" size={13} />
