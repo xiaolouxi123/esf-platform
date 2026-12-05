@@ -2,12 +2,12 @@
 title: 天梯段位徽章（实时 3D 金属勋章）
 category: decision
 tags: [launcher, rank, medal, three, webgl]
-updated: 2026-12-05T18:50:00+08:00
+updated: 2026-12-05T19:05:00+08:00
 ---
 
 # 天梯段位徽章：实时 3D 金属勋章
 
-状态：客户端已接入（工作树**未提交、未发版**）；线上仍是 0.6.65 的旧 SVG 徽章。
+状态：已随 **0.6.66**（2026-12-05 18:58）发布，线上段位徽章已换成 3D 金属勋章。
 相关：`decision/ranked-challenge.md`、`current-state.md`
 
 ## 决定
