@@ -54,3 +54,6 @@ ops-key.txt
 
 # 设计演示视频（可重录，体积大）
 design/2026-12-redesign/*.mp4
+
+# 设计稿的单文件预览产物（可由 preview/ 重新生成）
+design/**/preview.html

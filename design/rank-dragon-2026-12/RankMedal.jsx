@@ -263,7 +263,7 @@ function getShared() {
       },
     };
     return shared;
-  } catch (err) {
+  } catch {
     sharedBroken = true;
     shared = null;
     return null;
@@ -300,7 +300,7 @@ function ensureLoop() {
 export default function RankMedal({ tier = 0, stars = 1, size = 96, className = '' }) {
   const hostRef = useRef(null);
   const canvasRef = useRef(null);
-  const [fallback, setFallback] = useState(false);
+  const [fallback] = useState(() => getShared() === null);
   const index = Math.max(0, Math.min(RANK_TIERS.length - 1, Number(tier) || 0));
   const meta = RANK_TIERS[index];
   const safeStars = Math.max(1, Math.min(5, Number(stars) || 1));
@@ -310,19 +310,13 @@ export default function RankMedal({ tier = 0, stars = 1, size = 96, className = 
     const canvas = canvasRef.current;
     if (!host || !canvas) return undefined;
     const s = getShared();
-    if (!s) {
-      setFallback(true);
-      return undefined;
-    }
+    if (!s) return undefined;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const px = Math.max(24, Math.round(size * dpr));
     canvas.width = px;
     canvas.height = px;
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      setFallback(true);
-      return undefined;
-    }
+    if (!ctx) return undefined;
     ctx.imageSmoothingQuality = 'high';
 
     const entry = textureFor(meta);
