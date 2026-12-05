@@ -2,12 +2,18 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-11-30T07:10:00+08:00
+updated: 2026-12-05T15:40:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-05 · **服务端二次部署：大厅字段补齐（客户端未发版）**：按用户决定「先部署服务端、不发客户端」执行。`/api/servers` 房间顶层新增 `spectatorCount` / `spectatorLimit`（约战房与擂台两套并上来，公开服与空闲比赛服 `limit` 为 `null`）；约战房摘要补 `map` + `status`（`activeChallengesByServer()` 的 SQL 加列，`challenge_rooms` 本来就有这两列）；`/api/config` 新增 `noticeSource`（`admin` / `env` / `none`）与 `noticeUpdatedAt`（取 `platform_settings.updated_at`，管理员清空公告时保持 `none`、不回落 env）。**无数据库迁移**。部署包 193,474 B / 34 SQL / 21 路由、sha256 `6fff32a8…`，`check-versions` 12 PASS / 0 FAIL / 2 WARN；备份源码 + `.env` + 数据库后停 API、覆盖解压、`npm install`、`migrate.js`（无新迁移）、重启，`/api/health` `ok=true db=up`；线上 4 个改动文件哈希与本地一致，`/api/config` 实测 `noticeSource=admin`。服务端测试 156/156（补 4 处回归断言；中途一次「大厅频道」失败是并行测试文件共用库的竞态，单独跑 `api.test.js` 40/40）。客户端已消费（公告标签按来源、房间卡地图中文名 / 约战地图状态 / 顶层观战位），审核版已重出；**客户端仍未发版**。依据：远端哈希双校验、`/api/config` 实测、`server/test` 全绿。
+
+- 2026-12-05 · **服务端已部署 + 插件 0.70 已发布（玩家意见两条修复，客户端未发版）**：服务端 bundle 192,932 B / 98 文件 / 34 SQL / 21 路由、sha256 `0140b068…`，按 `release.ps1` 的 `Deploy-NewBox` 手工镜像服务端部分（备份源码目录 + `.env` → 停 API → 解压覆盖 → `npm install` → `migrate.js` 无新迁移 → `.env` 的 auth/lock 期望值升 0.70 → 重启），`/api/health` `ok=true db=up`，部署后 `servers.js` / `tokenService.js` / `env.js` 与本地哈希一致；插件 `esf-challenge-plugins-0.70.zip` 42,306 B / sha256 `1360f64e…` 上传更新源，114 `ESFAmxxUpdate` 应用到两台游戏服，`amxx-version.txt` = `0.70|1360f64e…`，`amxx_builds` 只有 `fcx-1v1-1` 两行（platform_auth / ranked_lock 均 0.70，12:45:20）→ 插件中心不再 drift，`test_ranked` 与其余服务器没有心跳行（`missing`）。**更正上一轮判断**：线上服务端早已包含 BYOS（`hashClaimCode`、`052_byos_servers.sql` 已应用、`schema_migrations` = 34），部署没有带上任何未审提交。部署工作树 = `HEAD=ca126c9` + 未提交改动（当前 27 个已跟踪文件被改 + 8 个未跟踪项，其中 `design/` 整目录未跟踪；仓库未提交、未打 tag）；平台服没有残留 staging 目录（直接解压覆盖），上传的部署包仍在 `C:\esf\server-bundles\esf-server-bundle-spectate-20261205-124244.zip`，`ops_jobs` 49–54 全部 `done`。客户端仍是 0.6.65，桌面审核版已刷新，等用户「可以发」。依据：远端 sha256/size 双校验、`/api/health`、ops job 49、`amxx_builds` 全表。
+
+- 2026-12-05 · **玩家意见两条修复已实现（阶段 1，客户端未发版）**：① 游戏目录入口——登录页新增 `GameDirCallout`（未设置目录时给「自动寻找 / 选择目录」），大厅首屏与资源库的状态胶囊改成可点按钮，雷达节点行加「更换 / 去设置」，修掉 `SettingsDrawer` 自动寻找的空指针与吞错；② 观战——服务端 `canSpectate` 改为精确镜像 `tokenService` 的放行条件（去掉会假阳性的 `ranked` 项），`/api/launch-token` 观战分支收口到 `joinSpectate`（4 人上限不再能被绕过），客户端两处入口共用 `lib/spectate.js`（附 10 项单测），主进程补观战席位释放，插件排位分支补 spectate 例外。**插件包 BUILD 升 0.70**（同日已发布，见上一条）：114 的 updater 先比对版本，沿用 0.69 重发不会生效。依据：`design/2026-12-redesign/05-专项修复方案-游戏目录入口与观战.md` 实施记录、启动器 22/22、服务端 156/156、AMXX 静态 38/38（`amxx-auth` / `amxx-challenge` / `amxx-query` 三个文件）、桌面审核版已出。
 
 - 2026-11-30 · **文档治理与 UI 进度补齐**：`docs/HANDOFF-2026-11-30.md` 新增 6.5 UI 模块进度（0.5.0 P0–P9 冻结、0.6.56–0.6.61 增量、剩余 UI 收尾）；新增 `docs/README.md` 单一入口与 `docs/archive/README.md`，23 份历史交接/阶段设计/旧评估/旧发布清单用 `git mv` 归档；修正 README、PRODUCT、kb/index、toolchain、amxx/README、验收 runbook 中的旧链接。依据：HANDOFF 6.5 与 `git status`。
 

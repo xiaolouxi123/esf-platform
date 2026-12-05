@@ -1,0 +1,1897 @@
+{
+  "generatedAt": "2026-12-05T05:18:44.185Z",
+  "ia": "ia/ia-structure.png",
+  "sets": {
+    "wire": {
+      "dir": "shots/wire-1366x768",
+      "label": "骨架稿",
+      "size": "1366×768"
+    },
+    "design": {
+      "dir": "shots/design-1366x768",
+      "label": "设计稿",
+      "size": "1366×768"
+    },
+    "full": {
+      "dir": "shots/full-1366x768",
+      "label": "整页稿",
+      "size": "1366×768"
+    },
+    "tour": {
+      "dir": "shots/tour-1366x768",
+      "label": "巡览稿",
+      "size": "1366×768"
+    },
+    "narrow": {
+      "dir": "shots/design-1100x760",
+      "label": "窄屏稿",
+      "size": "1100×760"
+    }
+  },
+  "shots": [
+    {
+      "key": "01-login",
+      "title": "登录",
+      "page": "login",
+      "overlay": null,
+      "files": {
+        "wire": "01-login.png",
+        "design": "01-login.png",
+        "tour": "t-01-login.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 280,
+          "note": "未登录时按 authPage==='login' 渲染 LoginPage"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 278,
+          "note": "auth-shell 外壳（原型 AUTH 无外壳，一致）"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 279,
+          "note": "<TitleBar minimal /> 登录页顶栏"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 155,
+          "note": "handleLogin 提交入口"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 199,
+          "note": "handleGuest 对应「不登录，直接进游戏」"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 116,
+          "note": "auth auth--cinematic 满版舞台根节点"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 117,
+          "note": "auth-bg 背景图 login-bg.jpg"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 120,
+          "note": "auth-visual 左侧文案块（原型 login-copy）"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 160,
+          "note": "auth-panel 右侧卡片容器"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 167,
+          "note": "h2「登录平台」"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 228,
+          "note": "「进入大厅」提交按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/LoginPage.jsx",
+          "line": 239,
+          "note": "「不登录，直接进游戏」次按钮"
+        }
+      ],
+      "deltas": [
+        "§4.4（02:177）登录与注册共用一套卡片，注册字段更少；两页舞台各取不同裁切。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "02-register",
+      "title": "注册",
+      "page": "register",
+      "overlay": null,
+      "files": {
+        "wire": "02-register.png",
+        "design": "02-register.png",
+        "tour": "t-02-register.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 290,
+          "note": "渲染 RegisterPage"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 208,
+          "note": "handleRegister 提交"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 94,
+          "note": "inviteRequired 从后端 config 读，决定是否要邀请码"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 12,
+          "note": "export default function RegisterPage"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 105,
+          "note": "左侧文案「注册后即可查看在线房间、一键连服」"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 140,
+          "note": "h2「创建账号」"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 144,
+          "note": "字段组：账号"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 169,
+          "note": "字段组：游戏昵称"
+        },
+        {
+          "file": "esf-launcher/src/components/RegisterPage.jsx",
+          "line": 190,
+          "note": "「账号注册后不可修改；游戏昵称不能与已有玩家重复，每天可修改 1 次。」"
+        }
+      ],
+      "deltas": [
+        "§4.4（02:177）登录与注册共用一套卡片，注册字段更少；两页舞台各取不同裁切。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "03-lobby",
+      "title": "大厅",
+      "page": "lobby",
+      "overlay": null,
+      "files": {
+        "wire": "03-lobby.png",
+        "design": "03-lobby.png",
+        "tour": "t-03-lobby.png",
+        "narrow": "03-lobby.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 263,
+          "note": "登录后整体挂 <Lobby>"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 48,
+          "note": "export default function Lobby — 单个大组件，承载外壳与大厅页"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1590,
+          "note": "hero hero--dragon 舞台区（对应大厅页头）"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1658,
+          "note": "hero-actions 三行动容器"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1667,
+          "note": "「换地图」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1677,
+          "note": "「本地对局」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1709,
+          "note": "「快速匹配」唯一主行动 btn-primary"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1778,
+          "note": "「天梯排位」区块"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1883,
+          "note": "「在线房间」区块"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1927,
+          "note": "<LobbyRooms> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1951,
+          "note": "「平台公告」区块"
+        },
+        {
+          "file": "esf-launcher/src/components/LobbyRooms.jsx",
+          "line": 8,
+          "note": "export default function LobbyRooms — 两列房间卡"
+        },
+        {
+          "file": "esf-launcher/src/components/LobbyRooms.jsx",
+          "line": 137,
+          "note": "延迟显示（离线 / ping 告警）"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:152）大厅页头只留三行动：换地图 / 本地对局 / 快速匹配（唯一主行动）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "04-lobby-map",
+      "title": "地图库（左抽屉）",
+      "page": "lobby",
+      "overlay": "map",
+      "files": {
+        "wire": "04-lobby-map.png",
+        "design": "04-lobby-map.png",
+        "tour": "t-04-lobby-map.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 69,
+          "note": "const [mapOpen, setMapOpen] — 地图库抽屉开关"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1067,
+          "note": "左轨「地图库」入口按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1131,
+          "note": "map-drawer-backdrop 遮罩"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1140,
+          "note": "aside.sidebar.map-drawer 左抽屉本体"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1151,
+          "note": "h2「地图库」真实标题"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1152,
+          "note": "数量 pill {maps.length}"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1155,
+          "note": "搜索「地图 / 代号」"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1165,
+          "note": "分类 chips（MAP_CATEGORIES）"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1231,
+          "note": "map-cta 已选地图 + 中文名"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1245,
+          "note": "「本地开图」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1250,
+          "note": "页脚「游戏目录」side-foot-btn"
+        },
+        {
+          "file": "esf-launcher/src/lib/maps.js",
+          "line": 1,
+          "note": "MAP_CATEGORIES / mapCatalog / mapMeta 真实地图表来源"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:153）地图库改左抽屉：标题用真实「地图库」+ 数量 pill，行内用真实分类图标，页脚是「已选地图 + 中文名 + 本地开图」与游戏目录。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "05-ranked",
+      "title": "排位",
+      "page": "ranked",
+      "overlay": null,
+      "files": {
+        "wire": "05-ranked.png",
+        "design": "05-ranked.png",
+        "full": "full-05-ranked.png",
+        "tour": "t-05-ranked.png",
+        "narrow": "05-ranked.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1264,
+          "note": "activePage==='ranked' 渲染 <RankedPage>"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 626,
+          "note": "export default function RankedPage"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 919,
+          "note": "非聚焦态 ranked-hero 页头"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 1009,
+          "note": "「开始匹配」CTA（页头唯一行动）"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 537,
+          "note": "排行榜「按段位分排序 · 每 12 秒刷新」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 241,
+          "note": "「我的战绩」区块头"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 248,
+          "note": "区块头里的「历史战绩」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 253,
+          "note": "我的战绩 3 项概览"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 848,
+          "note": "focusMode = matched && Boolean(match)（已匹配聚焦态）"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 895,
+          "note": "<BetPanel> 竞猜面板，只在聚焦分支内渲染"
+        },
+        {
+          "file": "esf-launcher/src/components/RankMedal.jsx",
+          "line": 24,
+          "note": "export default function RankMedal — 天梯段位徽章"
+        },
+        {
+          "file": "esf-launcher/src/lib/rankLadder.js",
+          "line": 1,
+          "note": "RANK_TIERS 天梯段位表（10 段）"
+        },
+        {
+          "file": "esf-launcher/src/lib/ranks.js",
+          "line": 1,
+          "note": "DEFAULT_RANKS 格斗等级 D/C/B/A/X/S（与段位分开的两套）"
+        }
+      ],
+      "deltas": [
+        "§4.2（02:160）排位页头只留「开始匹配」；「历史战绩」移到「我的战绩」区块头，与源码一致。",
+        "§4.2（02:161）段位轨（10 段 × 5 星）与格斗等级（D / C / B / A / X / S）分开，不混用。"
+      ],
+      "caveats": [
+        "§5（02:184）竞猜面板只在「已匹配」聚焦态出现，空闲态不显示。原型画的是空闲态。"
+      ]
+    },
+    {
+      "key": "06-ranked-history",
+      "title": "历史战绩",
+      "page": "ranked",
+      "overlay": "history",
+      "files": {
+        "wire": "06-ranked-history.png",
+        "design": "06-ranked-history.png",
+        "tour": "t-06-ranked-history.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 385,
+          "note": "function HistoryModal — 历史战绩弹窗"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 395,
+          "note": "aria-label「历史战绩」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 401,
+          "note": "h2「历史战绩」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 416,
+          "note": "摘要行「段位」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 641,
+          "note": "const [historyOpen, setHistoryOpen]"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 1084,
+          "note": "onShowHistory={() => setHistoryOpen(true)}"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 1105,
+          "note": "historyOpen 时渲染 <HistoryModal>"
+        }
+      ],
+      "deltas": [
+        "§4.2（02:160）排位页头只留「开始匹配」；「历史战绩」移到「我的战绩」区块头，与源码一致。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "07-ranked-result",
+      "title": "排位结算",
+      "page": "ranked",
+      "overlay": "result",
+      "files": {
+        "wire": "07-ranked-result.png",
+        "design": "07-ranked-result.png",
+        "tour": "t-07-ranked-result.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 1118,
+          "note": "<RankedResultModal> 渲染点"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 640,
+          "note": "const [result, setResult] — 结算弹窗状态"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 676,
+          "note": "只有新鲜结果才自动弹结算"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 67,
+          "note": "export default function RankedResultModal"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 129,
+          "note": "h2「这场赢了 / 这场输了」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 148,
+          "note": "rr-rating 评分变化（主角）"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 107,
+          "note": "rr-badge 胜利 / 失败"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 185,
+          "note": "近 5 场 pills"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:156）结算：约战以比分为主角（A 队 2 : 1 B 队 + 每局比分），排位以评分变化为主角（+25 / -20）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "08-challenges",
+      "title": "约战",
+      "page": "challenges",
+      "overlay": null,
+      "files": {
+        "wire": "08-challenges.png",
+        "design": "08-challenges.png",
+        "tour": "t-08-challenges.png",
+        "narrow": "08-challenges.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1266,
+          "note": "activePage==='challenges' 渲染 <ChallengePage>"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 137,
+          "note": "export default function ChallengePage"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 677,
+          "note": "challenge-page 根节点"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 679,
+          "note": "hero challenge-hero 页头"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 690,
+          "note": "h1「约战大厅」"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 703,
+          "note": "hud 房间总数统计"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 146,
+          "note": "state.myRoom — 决定列表态还是房间态"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 211,
+          "note": "load 时回填 myRoom"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 847,
+          "note": "challenge-room 房间视图起点（对应 09-room 稿）"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:154）约战页「接受邀请」降为次按钮，主行动留给「创建约战房间」。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "09-room",
+      "title": "约战房间",
+      "page": "room",
+      "overlay": null,
+      "files": {
+        "wire": "09-room.png",
+        "design": "09-room.png",
+        "tour": "t-09-room.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 847,
+          "note": "section.challenge-room 房间视图根"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 848,
+          "note": "challenge-room-top 标题 / 模式 / 徽章"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 879,
+          "note": "challenge-room-tools 房主工具区"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 898,
+          "note": "「关闭房间」按钮 onClick={closeRoom}"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 916,
+          "note": "challenge-room-body"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 945,
+          "note": "challenge-seats 座位图"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 88,
+          "note": "空座位 + 邀请入口（缺人一眼可见）"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 113,
+          "note": "已占座位渲染"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 1147,
+          "note": "「开始约战」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 1160,
+          "note": "challenge-room-code 房间号 / 复制房间信息"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:155）约战房间用座位图，缺人一眼可见。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "10-room-confirmClose",
+      "title": "关闭房间确认弹窗",
+      "page": "room",
+      "overlay": "confirmClose",
+      "files": {
+        "wire": "10-room-confirmClose.png",
+        "design": "10-room-confirmClose.png",
+        "tour": "t-10-room-confirmClose.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 450,
+          "note": "const closeRoom — 现状直接关房，无二次确认"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 451,
+          "note": "act('close', ...challenges.close(myRoom.id), '房间已关闭')"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengePage.jsx",
+          "line": 898,
+          "note": "「关闭房间」按钮直接调用 closeRoom"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 9,
+          "note": "export default function DialogHost — 全局确认弹窗宿主"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 46,
+          "note": "kind / title / message / confirmText / cancelText / tone 默认 danger"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 76,
+          "note": "dialog-overlay 遮罩"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 84,
+          "note": "dialog-head 图标 + 标题"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 108,
+          "note": "dialog-actions 取消 / 确认"
+        },
+        {
+          "file": "esf-launcher/src/lib/dialog.js",
+          "line": 1,
+          "note": "registerDialogHost / dialog() / askConfirm()"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 337,
+          "note": "<DialogHost /> 全局挂一次"
+        }
+      ],
+      "deltas": [],
+      "caveats": [
+        "§6（02:189）关房二次确认：现状 ChallengePage.jsx:450 直接关房 + toast，没有确认。"
+      ]
+    },
+    {
+      "key": "11-servers",
+      "title": "服务器大厅",
+      "page": "servers",
+      "overlay": null,
+      "files": {
+        "wire": "11-servers.png",
+        "design": "11-servers.png",
+        "full": "full-11-servers.png",
+        "tour": "t-11-servers.png",
+        "narrow": "11-servers.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1304,
+          "note": "activePage==='servers' 渲染 <ServerHall>"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerHall.jsx",
+          "line": 111,
+          "note": "export default function ServerHall"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerHall.jsx",
+          "line": 285,
+          "note": "「刷新列表」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerHall.jsx",
+          "line": 294,
+          "note": "「添加服务器」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerHall.jsx",
+          "line": 300,
+          "note": "servers-filters 筛选栏（模式 chips + 搜索）"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerHall.jsx",
+          "line": 347,
+          "note": "<ServerRoomList> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 47,
+          "note": "export default function ServerRoomList"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 4,
+          "note": "KIND_LABEL = { match: 比赛服, challenge: 约战服, public: 公开服 }"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 194,
+          "note": "room-kind is-{kind} 行内分类标"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 230,
+          "note": "收藏 / 取消收藏"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 329,
+          "note": "room-detail 行内展开详情"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 331,
+          "note": "room-ranked 排位比赛子块"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 341,
+          "note": "room-seats 排位座位"
+        },
+        {
+          "file": "esf-launcher/src/components/ServerRoomList.jsx",
+          "line": 368,
+          "note": "room-ranked-actions 锁服说明 + 进入排位页 / 观战"
+        }
+      ],
+      "deltas": [
+        "§4 无此页条目；最近的设计约束见 §1 表「行动色不唯一 | 服务器页出现第二支行动色」（02:29）与 §2.2「服务器 | login-bg.jpg | 50% 100%，亮度 0.82 | 冷」（02:54）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "12-assets",
+      "title": "资源库",
+      "page": "assets",
+      "overlay": null,
+      "files": {
+        "wire": "12-assets.png",
+        "design": "12-assets.png",
+        "full": "full-12-assets.png",
+        "tour": "t-12-assets.png",
+        "narrow": "12-assets.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1321,
+          "note": "activePage==='assets' 渲染 <AssetLibrary>"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 96,
+          "note": "export default function AssetLibrary"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 854,
+          "note": "「刷新」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 857,
+          "note": "「上传资源」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 869,
+          "note": "搜索框「搜索资源名称 / 标识 / 说明」"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 918,
+          "note": "视图切换（全部资源等）"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 975,
+          "note": "asset-tagbar 标签筛选"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1004,
+          "note": "assets-body 主体（空态 / 有选中态）"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1088,
+          "note": "asset.coverUrl 封面图"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1040,
+          "note": "空态：换个关键词或类型试试"
+        }
+      ],
+      "deltas": [
+        "§4.3（02:168）资源卡片只给封面，文字不压图；详情补真实页签（文件 / 版本 / 评论）与文件行。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "13-assets-upload",
+      "title": "上传资源",
+      "page": "assets",
+      "overlay": "upload",
+      "files": {
+        "wire": "13-assets-upload.png",
+        "design": "13-assets-upload.png",
+        "full": "full-13-assets-upload.png",
+        "tour": "t-13-assets-upload.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 119,
+          "note": "const [uploadOpen, setUploadOpen]"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1431,
+          "note": "uploadOpen 时渲染上传弹层"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1453,
+          "note": "h2「上传资源」/「发布新版本」"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1606,
+          "note": "拖放区「把文件拖到这里，或点下方「选择文件」」"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1617,
+          "note": "「选择文件」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1687,
+          "note": "cover-picker 封面选择（可选）"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1770,
+          "note": "「选择文件并提交」提交按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 138,
+          "note": "const [cover, setCover] — 封面状态"
+        }
+      ],
+      "deltas": [
+        "§4.3（02:169）上传弹窗只保留真实字段，删掉编造的扩展名白名单与「这个版本改了什么」。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "14-admin",
+      "title": "管理台",
+      "page": "admin",
+      "overlay": null,
+      "files": {
+        "wire": "14-admin.png",
+        "design": "14-admin.png",
+        "full": "full-14-admin.png",
+        "tour": "t-14-admin.png",
+        "narrow": "14-admin.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1323,
+          "note": "activePage==='admin' 渲染 <AdminPanel>"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 110,
+          "note": "const activePage = page === 'admin' && !staff ? 'lobby' : page"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 55,
+          "note": "export default function AdminPanel"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 733,
+          "note": "data-key=servers 服务器列表"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 737,
+          "note": "data-key=reports 举报处理"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 747,
+          "note": "data-key=ops 协作者动态"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 812,
+          "note": "data-key=users 玩家管理"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 989,
+          "note": "data-key=titles 频道头衔"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1064,
+          "note": "data-key=platform 运营设置"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1129,
+          "note": "data-key=invites 注册与邀请"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1202,
+          "note": "data-key=assets 资源管理"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1406,
+          "note": "data-key=occupancy 占用看板"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1493,
+          "note": "data-key=audit 操作审计"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1561,
+          "note": "data-key=transfer 转让所有权"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1594,
+          "note": "data-key=dev 开发者工具"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 29,
+          "note": "const ACTION_LABELS — 没有治理动作的 label"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminPanel.jsx",
+          "line": 1541,
+          "note": "ACTION_LABELS[log.action] || log.action — 未命中即显示原键"
+        },
+        {
+          "file": "esf-launcher/src/components/AdminReports.jsx",
+          "line": 30,
+          "note": "export default function AdminReports"
+        }
+      ],
+      "deltas": [
+        "§4.3（02:170）管理台页头紧凑，12 个页签保持原样，舞台安静。"
+      ],
+      "caveats": [
+        "§5（02:183）审计表里 moderation.mute 显示原键，因为 ACTION_LABELS 没有治理动作的 label。原型照实保留，建议补 label。"
+      ]
+    },
+    {
+      "key": "15-channel",
+      "title": "频道",
+      "page": "channel",
+      "overlay": null,
+      "files": {
+        "wire": "15-channel.png",
+        "design": "15-channel.png",
+        "tour": "t-15-channel.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1076,
+          "note": "左轨「频道」入口"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1277,
+          "note": "activePage==='channel' 分支"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1284,
+          "note": "「# 大厅频道」标题 + 说明"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1289,
+          "note": "<ChatPanel> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 14,
+          "note": "export default function ChatPanel"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 151,
+          "note": "chat-list 消息流"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 187,
+          "note": "chat-row + is-self（自己的消息）"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 210,
+          "note": "chat-report 举报按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 248,
+          "note": "channel-info 右侧信息栏"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 272,
+          "note": "「快捷指令」区块"
+        },
+        {
+          "file": "esf-launcher/src/components/ChatPanel.jsx",
+          "line": 100,
+          "note": "reportMessage — 举报走 DialogHost 确认"
+        }
+      ],
+      "deltas": [
+        "§4.2（02:162）频道与私聊用「安静舞台」，不挂装饰 hero。",
+        "§4.2（02:164）聊天消息的举报按钮常驻，不再靠 hover。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "16-dm",
+      "title": "私聊",
+      "page": "dm",
+      "overlay": null,
+      "files": {
+        "wire": "16-dm.png",
+        "design": "16-dm.png",
+        "tour": "t-16-dm.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1088,
+          "note": "左轨「私聊」入口"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1291,
+          "note": "activePage==='dm' 分支"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1292,
+          "note": "<DmPage> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/DmPage.jsx",
+          "line": 20,
+          "note": "export default function DmPage"
+        },
+        {
+          "file": "esf-launcher/src/components/DmPage.jsx",
+          "line": 21,
+          "note": "const [conversations, setConversations]"
+        },
+        {
+          "file": "esf-launcher/src/components/DmPage.jsx",
+          "line": 51,
+          "note": "window.electronAPI.dm.conversations() 拉会话"
+        },
+        {
+          "file": "esf-launcher/src/components/DmPage.jsx",
+          "line": 430,
+          "note": "dm-msg + is-mine（自己的消息气泡）"
+        },
+        {
+          "file": "esf-launcher/src/components/DmPage.jsx",
+          "line": 432,
+          "note": "dm-bubble 气泡本体"
+        },
+        {
+          "file": "esf-launcher/src/styles/dm.css",
+          "line": 1,
+          "note": "私聊样式（is-mine 气泡配色所在）"
+        }
+      ],
+      "deltas": [
+        "§4.2（02:162）频道与私聊用「安静舞台」，不挂装饰 hero。",
+        "§4.2（02:163）私聊自己的气泡用行动色，不用提及红。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "17-dm-member",
+      "title": "成员资料卡（带锚点 Pop）",
+      "page": "dm",
+      "overlay": "member",
+      "files": {
+        "wire": "17-dm-member.png",
+        "design": "17-dm-member.png",
+        "tour": "t-17-dm-member.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 31,
+          "note": "export default function MemberSidebar — 右侧成员栏"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 884,
+          "note": "member-card-layer 浮层容器"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 890,
+          "note": "member-card 卡片本体"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 906,
+          "note": "member-card-close 关闭按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 931,
+          "note": "member-card-badges 徽标区"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 939,
+          "note": "「段位 {profileRank?.name}」— 取的是格斗等级字母"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 454,
+          "note": "const rankOf = (member) => rankFor(rankList, member?.combatLevel)"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 950,
+          "note": "member-card-stats 进场次数 / 累计时长"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 1026,
+          "note": "「发私聊」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/MemberSidebar.jsx",
+          "line": 1038,
+          "note": "「观战」按钮"
+        },
+        {
+          "file": "esf-launcher/src/lib/ranks.js",
+          "line": 1,
+          "note": "DEFAULT_RANKS = 未定级 / D / C / B / A / X / S（格斗等级，不是天梯段位）"
+        }
+      ],
+      "deltas": [],
+      "caveats": [
+        "§5（02:182）成员卡把格斗等级字母标为「段位」，与天梯段位同名不同义。原型照实保留。"
+      ]
+    },
+    {
+      "key": "18-plugins",
+      "title": "插件中心",
+      "page": "plugins",
+      "overlay": null,
+      "files": {
+        "wire": "18-plugins.png",
+        "design": "18-plugins.png",
+        "full": "full-18-plugins.png",
+        "tour": "t-18-plugins.png",
+        "narrow": "18-plugins.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1100,
+          "note": "左轨「插件中心」入口"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1275,
+          "note": "activePage==='plugins' 渲染 <PluginsPage>"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 43,
+          "note": "export default function PluginsPage"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 154,
+          "note": "「本地 AMXX 文件、运行配置与平台心跳集中在这里。面板只读观测…」"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 160,
+          "note": "「本地插件」统计块"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 172,
+          "note": "「心跳」统计块"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 183,
+          "note": "h2「本地插件」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 242,
+          "note": "platform_enforce 等 cvar 展示"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 271,
+          "note": "h2「平台心跳」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 329,
+          "note": "h2「诊断」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/PluginsPage.jsx",
+          "line": 344,
+          "note": "「点“最近日志”查看插件加载、身份校验和心跳写入记录。」"
+        }
+      ],
+      "deltas": [
+        "§4 无此页条目；最近的设计约束见 §2.2「管理台 / 频道 / 私聊 / 插件 | 安静舞台（无图） | — | 无」（02:56）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "19-lobby-settings",
+      "title": "设置（右抽屉）",
+      "page": "lobby",
+      "overlay": "settings",
+      "files": {
+        "wire": "19-lobby-settings.png",
+        "design": "19-lobby-settings.png",
+        "full": "full-19-lobby-settings.png",
+        "tour": "t-19-lobby-settings.png",
+        "narrow": "19-lobby-settings.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 2207,
+          "note": "settingsOpen 时渲染 <SettingsDrawer>"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1118,
+          "note": "左轨底部「设置」入口 openSettings"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 80,
+          "note": "const [settingsOpen, setSettingsOpen]"
+        },
+        {
+          "file": "esf-launcher/src/components/TitleBar.jsx",
+          "line": 30,
+          "note": "顶栏第 7 项「设置」navItems"
+        },
+        {
+          "file": "esf-launcher/src/components/TitleBar.jsx",
+          "line": 83,
+          "note": "user-chip 账号与平台设置入口"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 78,
+          "note": "export default function SettingsDrawer"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 472,
+          "note": "8 分区 nav 第一项「游戏目录」"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 473,
+          "note": "「平台连接」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 474,
+          "note": "「音效」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 475,
+          "note": "「画面与渲染」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 476,
+          "note": "「启动兼容」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 477,
+          "note": "「账号安全」分区（改密 + 2FA）"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 478,
+          "note": "「账号」分区（头像 / 昵称 / 两步验证）"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 479,
+          "note": "「关于」分区"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 489,
+          "note": "游戏目录分区内文"
+        },
+        {
+          "file": "esf-launcher/src/components/SettingsDrawer.jsx",
+          "line": 1010,
+          "note": "关于分区内文（版本 / 数据目录）"
+        }
+      ],
+      "deltas": [
+        "§4.4（02:174）设置抽屉 8 个分区与真实一致：游戏目录 / 平台连接 / 音效 / 画面与渲染 / 启动兼容 / 账号安全 / 账号 / 关于。",
+        "§4.4（02:175）两步验证按真实结构画：hint 原文 + 「当前密码（用于关闭）」+「关闭两步验证」。",
+        "§4.4（02:176）关于区补 Electron 版本与数据目录。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "20-lobby-releases",
+      "title": "版本记录",
+      "page": "lobby",
+      "overlay": "releases",
+      "files": {
+        "wire": "20-lobby-releases.png",
+        "design": "20-lobby-releases.png",
+        "full": "full-20-lobby-releases.png",
+        "tour": "t-20-lobby-releases.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 2188,
+          "note": "releasesOpen 时渲染 <ReleasesModal>"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 81,
+          "note": "const [releasesOpen, setReleasesOpen]"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1958,
+          "note": "「平台公告」区块头的「版本记录」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 2084,
+          "note": "另一处入口 setReleasesOpen(true)"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 21,
+          "note": "export default function ReleasesModal"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 3,
+          "note": "import releases from ../data/releases.json"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 72,
+          "note": "「CHANGELOG · 版本记录」眉标"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 73,
+          "note": "h2「版本记录」"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 78,
+          "note": "release-close 关闭按钮（真实只有关闭 X，无页脚）"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 84,
+          "note": "release-side 左列表 + 搜索"
+        },
+        {
+          "file": "esf-launcher/src/components/ReleasesModal.jsx",
+          "line": 97,
+          "note": "release-list 版本列表项"
+        }
+      ],
+      "deltas": [
+        "§4 无此页条目；浮层规格见 §3.4「Sheet | sm 420 / md 560 / lg 720 / result 640 | …版本记录…」（02:100）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "x-asset-detail",
+      "title": "资源详情",
+      "page": "assets",
+      "overlay": "asset",
+      "files": {
+        "wire": "x-asset-detail.png",
+        "design": "x-asset-detail.png",
+        "full": "full-x-asset-detail.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 423,
+          "note": "const activeAsset = useMemo(...)"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1182,
+          "note": "选中资源时的详情面板"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1191,
+          "note": "asset-cover 详情封面"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1200,
+          "note": "em v{activeAsset.version} 版本号"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1214,
+          "note": "说明文案（作者未写说明时的真实兜底）"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1231,
+          "note": "落地路径 targetPath"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1251,
+          "note": "文件数 / 大小 / 下载次数"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetLibrary.jsx",
+          "line": 1304,
+          "note": "<AssetDetailExtras> 挂载（真实页签与文件行）"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 35,
+          "note": "export default function AssetDetailExtras"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 124,
+          "note": "tabs 定义：文件 / 版本 / 评论"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 175,
+          "note": "asset-tabs role=tablist"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 190,
+          "note": "「文件」页签内容"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 202,
+          "note": "「安装时逐文件校验 sha256，失败会自动回滚。」"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 206,
+          "note": "「版本」页签内容"
+        },
+        {
+          "file": "esf-launcher/src/components/AssetDetailExtras.jsx",
+          "line": 228,
+          "note": "「评论」页签内容"
+        }
+      ],
+      "deltas": [
+        "§4.3（02:168）资源卡片只给封面，文字不压图；详情补真实页签（文件 / 版本 / 评论）与文件行。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "x-challenge-result",
+      "title": "约战战绩",
+      "page": "challenges",
+      "overlay": "challengeResult",
+      "files": {
+        "wire": "x-challenge-result.png",
+        "design": "x-challenge-result.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 2195,
+          "note": "<ChallengeResultModal> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 67,
+          "note": "export default function ChallengeResultModal"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 104,
+          "note": "crm-score 比分块（A : B）"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 107,
+          "note": "scoreA"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 112,
+          "note": "scoreB"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 123,
+          "note": "crm-rounds 每局比分列表"
+        },
+        {
+          "file": "esf-launcher/src/components/ChallengeResultModal.jsx",
+          "line": 127,
+          "note": "「第 {round.roundNo} 局」— 02 §1 记的「缺局数」bug 现状已有 roundNo，需复核"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:156）结算：约战以比分为主角（A 队 2 : 1 B 队 + 每局比分），排位以评分变化为主角（+25 / -20）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "x-logout-confirm",
+      "title": "退出登录二次确认",
+      "page": "lobby",
+      "overlay": "confirm",
+      "files": {
+        "wire": "x-logout-confirm.png",
+        "design": "x-logout-confirm.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 214,
+          "note": "const handleLogout — 现状无二次确认"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 216,
+          "note": "await window.electronAPI.auth.logout() — 直接登出"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 271,
+          "note": "onLogout={handleLogout} 传给 Lobby"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1121,
+          "note": "左轨底部「退出登录」按钮 onClick={onLogout}"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 46,
+          "note": "tone 默认 danger 的确认弹窗宿主（现状退出登录未接它）"
+        },
+        {
+          "file": "esf-launcher/src/components/DialogHost.jsx",
+          "line": 108,
+          "note": "dialog-actions 取消 / 确认按钮"
+        },
+        {
+          "file": "esf-launcher/src/lib/dialog.js",
+          "line": 1,
+          "note": "askConfirm() 可用于补二次确认"
+        },
+        {
+          "file": "esf-launcher/src/App.jsx",
+          "line": 337,
+          "note": "<DialogHost /> 全局挂载"
+        }
+      ],
+      "deltas": [],
+      "caveats": [
+        "§6（02:190）退出登录二次确认：现状 App.jsx:216 直接登出。"
+      ]
+    },
+    {
+      "key": "x-radar",
+      "title": "龙珠雷达",
+      "page": "lobby",
+      "overlay": "radar",
+      "files": {
+        "wire": "x-radar.png",
+        "design": "x-radar.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1110,
+          "note": "左轨底部 <RadarBadge> 挂载"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 8,
+          "note": "export default function RadarBadge"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 49,
+          "note": "radar-badge 根"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 53,
+          "note": "title「龙珠雷达 {okCount}/7」"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 56,
+          "note": "radar-svg 雷达图"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 67,
+          "note": "radar-node 7 个节点"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 80,
+          "note": "radar-backdrop 遮罩"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 84,
+          "note": "radar-popover 浮层本体"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 86,
+          "note": "b「龙珠雷达」标题"
+        },
+        {
+          "file": "esf-launcher/src/components/RadarBadge.jsx",
+          "line": 95,
+          "note": "radar-dot 逐节点状态"
+        }
+      ],
+      "deltas": [
+        "§4 无此页条目；浮层规格见 §3.4「Pop | 288，带锚点箭头 | 成员资料；龙珠雷达。」（02:102）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "x-result-loss",
+      "title": "排位结算（失败）",
+      "page": "ranked",
+      "overlay": "result",
+      "files": {
+        "wire": "x-result-loss.png",
+        "design": "x-result-loss.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/RankedPage.jsx",
+          "line": 1118,
+          "note": "<RankedResultModal> 渲染点（win=false 分支）"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 67,
+          "note": "export default function RankedResultModal"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 107,
+          "note": "rr-badge is-loss「失败」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 129,
+          "note": "rr-title is-loss「这场输了」"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 148,
+          "note": "rr-rating is-loss 负分变化"
+        },
+        {
+          "file": "esf-launcher/src/components/RankedResultModal.jsx",
+          "line": 10,
+          "note": "result-team is-winner 队伍胜方标记"
+        }
+      ],
+      "deltas": [
+        "§4.1（02:156）结算：约战以比分为主角，排位以评分变化为主角（+25 / -20）。"
+      ],
+      "caveats": []
+    },
+    {
+      "key": "x-update-failed",
+      "title": "自动更新失败弹窗",
+      "page": "lobby",
+      "overlay": "update",
+      "files": {
+        "wire": "x-update-failed.png",
+        "design": "x-update-failed.png"
+      },
+      "components": [
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 354,
+          "note": "版本更新公告 effect：只在自动差量失败时弹「手动下载」兜底"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 372,
+          "note": "manualOnly: autoUpdate?.code === 'UPDATE_NO_WRITE'"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1450,
+          "note": "autoUpdate?.status === 'error' 状态条分支"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1453,
+          "note": "UPDATE_NO_WRITE → 管理员权限提示文案"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1465,
+          "note": "manualOnly 分支 → 只给「手动下载」"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1483,
+          "note": "非 manualOnly 分支 → 才有「重试自动更新」入口"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1547,
+          "note": "releaseNotice.manualOnly 决定弹窗内容"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1554,
+          "note": "「手动下载完整包」按钮"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1565,
+          "note": "「重试自动更新」按钮（仅非 manualOnly 出现）"
+        },
+        {
+          "file": "esf-launcher/src/components/Lobby.jsx",
+          "line": 1580,
+          "note": "「手动下载只有在自动更新失败时才会提示」脚注"
+        }
+      ],
+      "deltas": [
+        "§4.4（02:178）更新失败弹窗只画审计拍到的 manualOnly 状态：管理员权限提示 + 手动下载完整包 + 稍后。",
+        "§1 表（02:30）真实 bug：更新失败弹窗按钮被裁——hint 段落与按钮同处一个 flex 行，按钮被挤出弹窗；hint 回到正文，按钮独占一行。"
+      ],
+      "caveats": [
+        "§5（02:185）更新失败弹窗的「重试自动更新」只在非 manualOnly 状态出现。"
+      ]
+    },
+    {
+      "key": "ia",
+      "kind": "ia",
+      "title": "信息架构与骨架结构图",
+      "files": {},
+      "components": [],
+      "deltas": [],
+      "caveats": []
+    }
+  ]
+}

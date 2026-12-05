@@ -51,3 +51,6 @@ ops-key.txt
 # ---- 会话与工具产物 ----
 .agents/
 .workbuddy/
+
+# 设计演示视频（可重录，体积大）
+design/2026-12-redesign/*.mp4

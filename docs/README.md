@@ -1,15 +1,17 @@
 # ESF 文档入口
 
-> 最后整理：2026-11-30  
+> 最后整理：2026-12-05  
 > 目的：让接手的人或 AI 只读 3–5 份文档就能开始工作，不再全量扫描 docs。  
-> 现状：docs 下 41 份当前文档（含本文件），23 份历史文档已移到 [docs/archive/](archive/README.md)。
+> 现状：docs 下 48 份当前文档（含本文件），历史文档在 [docs/archive/](archive/README.md)。
 
-## 1. 先读这四份（约 10 分钟）
+## 1. 先读这六份（约 12 分钟）
 
-1. **[HANDOFF-2026-11-30.md](HANDOFF-2026-11-30.md)**：唯一交接总览。先看第 0 节（30 秒速览）、第 5 节（完成度）、第 6 节（未完成）、第 11 节（交接状态）、第 12 节（文档漂移）。
-2. **[kb/current-state.md](kb/current-state.md)**：线上版本、两台机器、数据库、发布链路、当前待办的权威快照。
-3. **[kb/index.md](kb/index.md)**：按主题跳到决策/环境/模式/排障页；不要顺着它把所有页面读一遍。
-4. **[CHANGELOG.md](../CHANGELOG.md)**：版本事实。交接文档与 CHANGELOG 冲突时，以代码/线上实测为准，其次 CHANGELOG。
+1. **[HANDOFF-2026-12-05.md](HANDOFF-2026-12-05.md)**：**最新交接报告**——今天修好了什么、线上是什么、怎么验证、有什么坑。
+2. **[HANDOFF-REMAINING-2026-12-05.md](HANDOFF-REMAINING-2026-12-05.md)**：**剩余工作参考交接**——P0 发版前 → P1 设计系统收尾 → P2 其余页面 → P3 未拍板阶段，每条带落点与验收。
+3. **[HANDOFF-2026-11-30.md](HANDOFF-2026-11-30.md)**：架构 / 代码地图 / 历史沿革总览（**现状以 12-05 那份为准**）。
+4. **[kb/current-state.md](kb/current-state.md)**：线上版本、两台机器、数据库、发布链路、当前待办的权威快照。
+5. **[kb/index.md](kb/index.md)**：按主题跳到决策/环境/模式/排障页；不要顺着它把所有页面读一遍。
+6. **[CHANGELOG.md](../CHANGELOG.md)**：版本事实。交接文档与 CHANGELOG 冲突时，以代码/线上实测为准，其次 CHANGELOG。
 
 如果这次任务是私聊/未读，再读 **[FEATURE-PRIVATE-CHAT-UNREAD.md](FEATURE-PRIVATE-CHAT-UNREAD.md)**；其他任务不要默认读它。
 
@@ -17,7 +19,9 @@
 
 | 你要做什么 | 读这一份 | 说明 |
 | --- | --- | --- |
-| 继续开发/交接 | [HANDOFF-2026-11-30.md](HANDOFF-2026-11-30.md) | 架构、代码地图、完成度、风险、待办、踩坑 |
+| 接手今天这轮修复 | [HANDOFF-2026-12-05.md](HANDOFF-2026-12-05.md) | 今天做了什么、线上现状、验证命令、坑 |
+| 继续做剩余工作 | [HANDOFF-REMAINING-2026-12-05.md](HANDOFF-REMAINING-2026-12-05.md) | P0–P3 清单，含落点、验收、依赖、风险 |
+| 查架构与代码地图 | [HANDOFF-2026-11-30.md](HANDOFF-2026-11-30.md) | 架构、代码地图、完成度、风险、待办、踩坑 |
 | 确认线上是什么版本 | [kb/current-state.md](kb/current-state.md) | 版本、机器、端口、发布与回滚 |
 | 跑验收 | [ACCEPTANCE-0.6.61.md](ACCEPTANCE-0.6.61.md)、[ACCEPTANCE-DEFERRED-2026-11-22.md](ACCEPTANCE-DEFERRED-2026-11-22.md)、[GAME-ACCEPTANCE-RUNBOOK.md](GAME-ACCEPTANCE-RUNBOOK.md) | 已通过 / 明确未通过 / 真人游戏内步骤 |
 | 查性能与资源库历史结论 | [PERF-AUDIT-2026-11-19.md](PERF-AUDIT-2026-11-19.md)、[ASSET-LIBRARY-AUDIT-2026-11-21.md](ASSET-LIBRARY-AUDIT-2026-11-21.md) | 结论仍有效，但数字要按当前版本复测 |

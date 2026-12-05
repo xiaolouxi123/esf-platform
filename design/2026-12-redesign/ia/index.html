@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESF 平台 · 信息架构与骨架结构图</title>
+<style>
+:root{
+  --stage:#07090d; --surface:#0e1118; --raised:rgba(255,255,255,.045); --raised-2:rgba(255,255,255,.08);
+  --ink:#f2f4f8; --ink-2:#bcc3d1; --ink-3:#8d95a7; --line:rgba(255,255,255,.1); --line-2:rgba(255,255,255,.18);
+  --amber:#ff8a1f; --amber-wash:rgba(255,138,31,.14); --ok:#3ddc97; --info:#3fd0ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--stage);color:var(--ink);
+  font:14px/1.6 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 32px 56px}
+h1{margin:0 0 6px;font-size:28px;font-weight:700;letter-spacing:.01em}
+.lead{margin:0 0 28px;color:var(--ink-2);max-width:860px}
+h2{margin:38px 0 14px;font-size:16px;font-weight:600;display:flex;align-items:baseline;gap:10px}
+h2 small{font-size:12px;font-weight:400;color:var(--ink-3)}
+.rule{height:1px;background:var(--line);margin:0 0 18px}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;
+  border:1px solid var(--line-2);color:var(--ink-2);white-space:nowrap}
+.tag.is-amber{border-color:rgba(255,138,31,.5);color:#ffd9b0;background:var(--amber-wash)}
+.tag.is-keep{border-color:rgba(61,220,151,.45);color:#a9f0d0}
+
+/* 外壳 */
+.shell{border:1px solid var(--line-2);border-radius:14px;overflow:hidden;background:var(--surface)}
+.tb{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+.tb .brand{font-weight:700;letter-spacing:.06em;font-size:12px}
+.tb .brand small{display:block;font-weight:400;color:var(--ink-3);letter-spacing:.14em;font-size:10px}
+.tb nav{display:flex;gap:6px;flex-wrap:wrap}
+.tb nav span{padding:4px 10px;border-radius:6px;font-size:12px;color:var(--ink-2);border:1px solid transparent}
+.tb nav span.is-on{border-color:rgba(255,138,31,.5);color:#ffd9b0;background:var(--amber-wash)}
+.tb .right{margin-left:auto;display:flex;gap:12px;font-size:12px;color:var(--ink-3);align-items:center}
+.body{display:grid;grid-template-columns:64px 1fr 300px}
+.rail{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.rail i{width:40px;height:36px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;
+  font-style:normal;font-size:11px;color:var(--ink-2)}
+.rail .sp{flex:1}
+.rail i.is-tool{border-color:var(--line-2)}
+.rail i.is-danger{color:#ff9aa3;border-color:rgba(255,95,109,.35)}
+.main{padding:18px 20px;min-height:260px;display:flex;flex-direction:column;gap:10px;justify-content:center;
+  background:radial-gradient(120% 90% at 30% 0%,rgba(255,138,31,.07),transparent 70%)}
+.main b{font-size:15px}
+.main p{margin:0;color:var(--ink-3);font-size:12px}
+.members{border-left:1px solid var(--line);padding:12px 14px;font-size:12px;color:var(--ink-2)}
+.members .hd{display:flex;justify-content:space-between;color:var(--ink-3);margin-bottom:8px}
+.members .grp{display:flex;align-items:center;gap:6px;padding:3px 0}
+.members .grp i{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.sb{display:flex;gap:10px;padding:7px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-3);background:rgba(255,255,255,.02)}
+
+/* 页面矩阵 */
+.pages{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.page{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--raised)}
+.page h3{margin:0 0 4px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.page h3 em{font-style:normal;font-size:11px;color:var(--ink-3);font-weight:400}
+.page ul{margin:8px 0 0;padding-left:16px;color:var(--ink-2);font-size:12px}
+.page li{margin-bottom:3px}
+.page .more{margin-top:8px;font-size:11px;color:var(--ink-3)}
+
+/* 浮层 */
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.layer{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--raised)}
+.layer h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.layer .kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:12px}
+.layer .kv:first-of-type{border-top:0}
+.layer .kv span{color:var(--ink-3)}
+.layer .kv b{font-weight:600;color:var(--ink-2);text-align:right}
+
+/* 原则 */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rule-card{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:10px;padding:12px 14px;background:var(--raised)}
+.rule-card b{display:block;margin-bottom:4px;font-size:13px}
+.rule-card span{font-size:12px;color:var(--ink-2)}
+.foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ESF 平台 · 信息架构与骨架结构图</h1>
+  <p class="lead">重设计的边界：<b>入口位置与信息架构不动</b>，只重做视觉与交互手感。下图所有条目都来自现有客户端源码，
+  没有新增功能；标「建议」的两处是现状缺失、建议补上的确认弹窗。</p>
+
+  <h2>一、外壳（保持不变）<small>顶栏 7 项 · 左轨 4 工具 + 底部 3 入口 · 右侧成员栏 300px · 状态栏 28px</small></h2>
+  <div class="rule"></div>
+  <div class="shell">
+    <div class="tb">
+      <div class="brand">ESF PLATFORM<small>DRAGON BALL · ONLINE</small></div>
+      <nav>
+        <span class="is-on">大厅</span><span>排位</span><span>约战</span><span>服务器</span>
+        <span>资源库</span><span>管理台</span><span>设置</span>
+      </nav>
+      <div class="right"><span>128 金币</span><span>2 间房</span><span>测试玩家 · 所有者</span><span>— □ ✕</span></div>
+    </div>
+    <div class="body">
+      <div class="rail">
+        <i class="is-tool">地图</i><i class="is-tool">频道</i><i class="is-tool">私聊</i><i class="is-tool">插件</i>
+        <span class="sp"></span>
+        <i>雷达</i><i>设置</i><i class="is-danger">退出</i>
+      </div>
+      <div class="main">
+        <b>内容区 = 海报舞台</b>
+        <p>游玩类页面（大厅 / 排位 / 资源库 / 约战 / 服务器 / 注册）用满版 key art + 局部压暗，内容直接坐在舞台上；</p>
+        <p>工具与聊天页（管理台 / 频道 / 私聊 / 插件 / 设置）用「安静舞台」，把 200px 装饰 hero 还给内容。</p>
+      </div>
+      <div class="members">
+        <div class="hd"><span>成员 · 4 在线 / 6 位</span><span>管理台</span></div>
+        <div class="grp"><i></i>所有者 · 1</div>
+        <div class="grp"><i></i>管理员 · 1</div>
+        <div class="grp"><i></i>运营 · 1</div>
+        <div class="grp"><i></i>作者 · 1</div>
+        <div class="grp"><i></i>玩家 · 2</div>
+      </div>
+    </div>
+    <div class="sb"><span>平台服务在线</span><span>·</span><span>2/3 在线</span><span>·</span><span>帮助中心</span><span style="margin-left:auto">v0.6.64</span></div>
+  </div>
+
+  <h2>二、7 个页面与各自的内容块<small>括号内是真实存在的分区，未做增删</small></h2>
+  <div class="rule"></div>
+  <div class="pages">
+    <div class="page">
+      <h3>大厅 <em>lobby</em></h3>
+      <ul>
+        <li>页头 3 行动：换地图 / 本地对局 / 快速匹配</li>
+        <li>4 项统计：台在线 · 人在打 · 平均延迟 · 我的金币</li>
+        <li>在线房间（3 间 · 15 秒自动刷新）</li>
+        <li>天梯排位卡：段位 · 星级 · 积分 · 近 5 场</li>
+        <li>约战卡：BO1 / BO3 · 不计分</li>
+        <li>平台公告 + 最近上架</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>排位 <em>ranked</em></h3>
+      <ul>
+        <li>页头唯一主行动：开始匹配</li>
+        <li>段位轨（10 段 × 5 星）</li>
+        <li>4 项统计：积分 · 胜/负 · 胜率 · 本段星级</li>
+        <li>模式切换 1v1 单排 / 2v2 双人</li>
+        <li>天梯排行榜 TOP 8（每 12 秒刷新）</li>
+        <li>我的战绩：概览 3 项 + 最近 5 场</li>
+        <li>赛季规则 SEASON 1（3 条）</li>
+      </ul>
+      <div class="more">匹配成功后进入聚焦态：对局卡 + 竞猜 + 段位详情</div>
+    </div>
+    <div class="page">
+      <h3>约战 <em>challenges</em></h3>
+      <ul>
+        <li>页头：刷新 / 约战战绩</li>
+        <li>3 项统计：房间总数 · 可加入 · 我的状态</li>
+        <li>筛选：全部 / 可加入 / 已满 + 搜索</li>
+        <li>收到的邀请</li>
+        <li>房间列表（房间页：座位图 + 准备 + 关闭房间）</li>
+        <li>开房表单：模式 / 房间名 / 服务器 / 地图 / 赛制 / 胜利条件 / 私密房</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>服务器 <em>servers</em></h3>
+      <ul>
+        <li>页头：刷新列表 / 添加服务器</li>
+        <li>3 项统计：在线服务器 · 在线玩家 · 平均延迟</li>
+        <li>筛选：模式 8 项 + 在线 / 收藏 + 有空位</li>
+        <li>比赛服 / 约战服 / 公开服 三组</li>
+        <li>行内展开：地图 · 模式 · 地址 · 空位 · 排位座位 · 锁定说明 · AMXX 提示</li>
+        <li>我的服务器与直连查询（折叠）</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>资源库 <em>assets</em></h3>
+      <ul>
+        <li>页头：刷新 / 上传资源</li>
+        <li>4 项统计：已上架 · 总下载 · 作者 · 最近更新</li>
+        <li>搜索 + 类型 6 项 + 排序 3 项</li>
+        <li>视图 4 项 + 整合包 3 项 + 标签</li>
+        <li>卡片网格（封面 + 名称 + 类型 · 版本 · 体积 · 下载）</li>
+        <li>安装说明（2 条）</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>管理台 <em>admin</em></h3>
+      <ul>
+        <li>页头：刷新 / 登记服务器</li>
+        <li>4 项统计：账号 · 待审资源 · 服务器 · 今日进场</li>
+        <li>12 个页签：服务器列表 / 举报处理 / 协作者动态 / 玩家管理 / 频道头衔 / 运营设置 / 注册与邀请 / 资源管理 / 占用看板 / 操作审计 / 转让所有权 / 开发者工具</li>
+        <li>举报处理：左列表 + 右详情（处罚 4 动作 / 时长 / 备注）</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>设置 <em>settings</em></h3>
+      <ul>
+        <li>8 个分区：游戏目录 / 平台连接 / 音效 / 画面与渲染 / 启动兼容 / 账号安全 / 账号 / 关于</li>
+        <li>画面与渲染：渲染模式 3 档（自动带「推荐」）· 分辨率 · 减少动态效果 · 窗口化运行 · 启动参数</li>
+        <li>账号：头像 8 选 1 · 账号 · 游戏昵称 · 两步验证</li>
+        <li>关于：启动器 / 最新版本 / Electron / 数据目录（staff 可见）</li>
+      </ul>
+    </div>
+    <div class="page">
+      <h3>频道 / 私聊 / 插件 <em>左轨工具</em></h3>
+      <ul>
+        <li>频道：消息流 + 频道信息卡 + 快捷指令</li>
+        <li>私聊：会话列表 + 会话页（已读 / 正在输入 / 举报）</li>
+        <li>插件：本地插件 4 个 + 运行配置 4 项 + 平台心跳 + 诊断</li>
+      </ul>
+      <div class="more">工具页用「安静舞台」，不加装饰 hero</div>
+    </div>
+  </div>
+
+  <h2>三、浮层：一套原语替换现状的 8 套实现<small>Sheet 4 档 · Drawer 2 个 · Pop 2 个 · 统一关闭与页脚</small></h2>
+  <div class="rule"></div>
+  <div class="layers">
+    <div class="layer">
+      <h3>Sheet（居中弹窗）</h3>
+      <div class="kv"><span>sm · 420</span><b>确认弹窗</b></div>
+      <div class="kv"><span>md · 560</span><b>上传资源 / 历史战绩 / 资源详情 / 更新说明</b></div>
+      <div class="kv"><span>lg · 720</span><b>版本记录</b></div>
+      <div class="kv"><span>result · 640</span><b>排位结算 / 约战战绩</b></div>
+      <div class="kv"><span>页脚规则</span><b>说明在左，按钮在右，主行动唯一</b></div>
+    </div>
+    <div class="layer">
+      <h3>Drawer（抽屉）</h3>
+      <div class="kv"><span>左 · 320</span><b>地图库（从左轨右侧起，不盖住 4 个入口）</b></div>
+      <div class="kv"><span>右 · 520</span><b>设置（顶栏第 7 项与左轨底部都能开）</b></div>
+      <div class="kv"><span>页脚规则</span><b>地图库：已选地图 + 本地开图 + 游戏目录</b></div>
+    </div>
+    <div class="layer">
+      <h3>Pop（带锚点浮层）</h3>
+      <div class="kv"><span>成员资料</span><b>锚在成员行，动作常驻不靠 hover</b></div>
+      <div class="kv"><span>龙珠雷达</span><b>锚在左轨底部，7 个节点</b></div>
+      <div class="kv"><span>定位规则</span><b>箭头跟随锚点，避开状态栏</b></div>
+    </div>
+  </div>
+
+  <h2>四、这次重设计守住的 6 条规则</h2>
+  <div class="rule"></div>
+  <div class="rules">
+    <div class="rule-card"><b>入口与信息架构不动</b><span>顶栏 7 项、左轨 4 工具、成员栏、状态栏位置与层级全部保留。</span></div>
+    <div class="rule-card"><b>不编造功能与文案</b><span>所有字段、按钮、提示逐条对照源码；地图表与版本记录由脚本从源码生成。</span></div>
+    <div class="rule-card"><b>每屏一个主行动</b><span>约战页「接受邀请」降为次按钮，主行动留给「创建约战房间」。</span></div>
+    <div class="rule-card"><b>语义色只跟随结果</b><span>橙色只给行动与选中；红只给危险与失败；队伍不靠红蓝区分。</span></div>
+    <div class="rule-card"><b>6 档字号，最小 11px</b><span>现状 50–61% 的文字小于 11px、最小 8px，全部收敛到 11/12/14/16/20/28。</span></div>
+    <div class="rule-card"><b>两套等级系统分开</b><span>格斗等级（D/C/B/A/X/S）用于成员与约战；天梯段位（10 段 × 5 星）用于排位。</span></div>
+  </div>
+
+  <div class="foot">
+    建议补充项（现状没有，文档中已标注）：关闭约战房间的二次确认、退出登录的二次确认。<br>
+    结构图依据：esf-launcher/src/components/*.jsx、src/lib/{maps,rankLadder,ranks,format}.js、src/data/releases.json、main.cjs 的 LOCAL_AMXX_PLUGINS。
+  </div>
+</div>
+</body>
+</html>

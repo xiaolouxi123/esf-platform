@@ -2,10 +2,10 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-11-30T07:45:00+08:00
+updated: 2026-12-05T15:40:00+08:00
 ---
 
-# 线上现状（2026-11-30）
+# 线上现状（2026-12-05）
 
 只放"现在是什么"，决策理由见 [[migration]]、[[launcher-updater]]、[[ranked-challenge]]、[[amxx-plugins]]、[[lobby-presence-sound]]、[[account-security]]、[[maintenance-channel]]。
 任何数字变化后**直接改这里**，不要留下旧值。
@@ -15,8 +15,8 @@ updated: 2026-11-30T07:45:00+08:00
 | 项 | 值 |
 |---|---|
 | 启动器线上版本 | **0.6.65**（tag `v0.6.65` → `754025b`；安装包 129,212,674 B；2026-12-01 03:32 发布；举报治理、上传多文件/进度、资源下架、协作者动态、成员抽屉加入/观战） |
-| 服务端线上 bundle | 治理闭环 + 上传/下架 + 协作者动态（049/050/051 迁移）：191,324 B / 95 文件 / 33 SQL / 21 路由，sha256 `7b448cac…`；2026-12-01 03:15 部署，`health: up`，57 张表 |
-| AMXX 插件 | **0.69**（观战可切镜头；非平台局与人数不齐的混合局都不踢人、回落 legacy；比赛中后来者不能分队；每场结束恢复 1v1 10 头） |
+| 服务端线上 bundle | 观战闸门修复（`canSpectate` 镜像 `tokenService`、观战分支收口 `joinSpectate`、公开服 400 文案、`env.js` 期望值 0.70）+ **大厅字段补齐**（房间顶层 `spectatorCount` / `spectatorLimit`、约战房摘要 `map` + `status`、`/api/config` 的 `noticeSource` / `noticeUpdatedAt`）+ 早已在线上的 BYOS 自建服（`052_byos_servers.sql`）：193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`；2026-12-05 15:36 部署（工作树 `HEAD=ca126c9` + 未提交改动，仓库未提交），`health: up`，57 张表，**无新迁移** |
+| AMXX 插件 | **0.70**（0.69 的全部行为 + 排位/擂台对 `purpose=spectate` 放行）；已应用到 114 两台游戏服，`fcx-1v1-1` 心跳 2026-12-05 12:45:20 上报 0.70 |
 | 更新源 | https://119.29.82.217/updates/ |
 
 ## 服务端
@@ -50,7 +50,9 @@ updated: 2026-11-30T07:45:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 当前源码 BUILD | **0.69**（`test_ranked.sma` r16：非平台局/混合局不踢人、回落 legacy、中途不能分队、BattleLimt 每场复位 10） |
+| 当前源码 BUILD | **0.70**（`esf_platform_auth.sma:26`、`esf_ranked_lock.sma:27`；包版本只取 auth 的 BUILD，`test_ranked.sma` / `esf_gamemode.sma` 没有 BUILD 常量）。相对 0.69 只加了 `esf_ranked_lock` 排位分支的 spectate 例外，`test_ranked.sma` r16 行为（非平台局/混合局不踢人、回落 legacy、中途不能分队、BattleLimt 每场复位 10）不变 |
+| 生产 `.env` 期望值 | `AMXX_EXPECTED_PLATFORM_AUTH=0.70`、`AMXX_EXPECTED_RANKED_LOCK=0.70`、`AMXX_EXPECTED_TEST_RANKED=0.53`（0.70 包没有改 `test_ranked` 二进制）、`AMXX_EXPECTED_GAMEMODE` 未设（回落 `env.js` 默认 1.0.0） |
+| 线上心跳 | `amxx_builds` 只有 `fcx-1v1-1` 两行（platform_auth / ranked_lock 均 0.70，与期望一致 → 插件中心不再 drift）；`test_ranked` 与其余服务器没有心跳行 → 插件中心显示 `missing`（不是 drift） |
 | 受管插件 | esf_gamemode / esf_platform_auth / esf_ranked_lock / test_ranked |
 | 分发 | `scripts\publish-amxx.ps1` → 217 `C:\esf\updates\amxx` → 114 `ESFAmxxUpdate` 计划任务 |
 | 比赛服 | 仅 114 `fcx-1v1-1`；217 两台 EVM 为约战服/公开服，不参与排位 |
@@ -69,4 +71,8 @@ updated: 2026-11-30T07:45:00+08:00
 9. **私聊与频道服务端已上线，客户端已随 0.6.64 交付**（2026-11-30 23:41）：`046/047` 已单独应用，生产 `/api/chat/state` 401 探针通过；用户已验收这几轮功能并同意发版。剩余真人验收项见第 2 条。
 10. **迁移已加记录表**：`schema_migrations` 只跑没执行过的 SQL；已有库首次运行自动进入 baseline（只登记不执行），`--baseline` 显式登记、`--force` 才重放。`006` 的 `assets.kind` 截断已修为超集枚举。生产下次部署会先自动登记，再正常跑增量。
 11. **治理闭环与 0.6.65 已发布（2026-12-01 03:32）**：`049_moderation.sql`（举报工单 + 处罚表）；频道/私聊举报进同一队列；管理台「举报处理」支持警告/禁言/封禁/驳回，审计留痕；禁言拦截频道与私聊发送，永久封禁拦截登录与请求；管理员仍不能读私聊正文，只看被举报那条快照。同版本还带：上传多文件（≤8）与流式进度、资源下架（作者/管理员）、协作者动态（PR/推送，需仓库 secret `ESF_PULL_SECRET`）、成员抽屉加入/观战。
+12. **玩家意见两条修复（2026-12-05）**：服务端已部署、插件 0.70 已发布并在 114 生效，**客户端仍是 0.6.65 未发版**——前端改动只在桌面审核版里，等用户说「可以发」再走 `scripts/release.ps1 -Approved`。游戏内真正观战（排位 / 擂台 / 约战）仍需真人双开验收（`docs/GAME-ACCEPTANCE-RUNBOOK.md`）；服务端与插件就位不等于验过。
+13. **本次部署的工作树没有入库**：服务端 bundle 由 `HEAD=ca126c9` + 未提交改动构建（当前工作树 27 个已跟踪文件被改 + 8 个未跟踪项），仓库没有对应提交也没打 tag；下次发版前要把这批改动提交，否则线上代码无法从仓库复现。启动器 `package.json` 仍是 0.6.65，未 bump。
+14. **插件中心观测缺口**：`test_ranked` 与非 `fcx-1v1-1` 的服务器都没有心跳行（`missing`），`AMXX_EXPECTED_TEST_RANKED` 停在 0.53；要让插件中心对全部受管插件给出可信状态，需要补心跳或把它移出 `HEARTBEAT_PLUGINS`。
+15. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
 

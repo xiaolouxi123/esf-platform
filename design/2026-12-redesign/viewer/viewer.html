@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设计对照 · 重设计骨架</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-title">设计对照<span>重设计骨架稿 / 设计稿 / 现有组件</span></div>
+  <div class="bar-actions">
+    <button id="btn-ia" type="button" title="信息架构与骨架结构图（快捷键 I）">IA 图</button>
+    <button id="btn-close" type="button" title="关闭">✕</button>
+  </div>
+</header>
+<nav class="sets" id="sets"></nav>
+<div class="body">
+  <aside class="list" id="list"></aside>
+  <main class="stage">
+    <div class="shot-head"><b id="shot-title"></b><span id="shot-file"></span></div>
+    <div class="shot-wrap" id="shot-wrap"><img id="shot" alt=""></div>
+    <div class="shot-nav">
+      <button id="btn-prev" type="button">← 上一张</button>
+      <button id="btn-next" type="button">下一张 →</button>
+      <button id="btn-zoom" type="button">放大看细节</button>
+    </div>
+    <section class="panel" id="panel"></section>
+  </main>
+</div>
+<footer class="foot">← → 切换页面 · W 骨架稿 · D 设计稿 · I 信息架构图 · 点击图片放大</footer>
+<script src="map.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

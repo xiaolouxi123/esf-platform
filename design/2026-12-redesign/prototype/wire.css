@@ -1,0 +1,24 @@
+/* 线框皮肤：同一套标记，去掉海报、颜色、模糊与发光，只留结构与层级。
+   用法：index.html?fidelity=wire */
+:root {
+  --stage: #111; --surface: #1a1a1a; --surface-solid: #1a1a1a;
+  --raised: #1f1f1f; --raised-2: #262626;
+  --ink: #e8e8e8; --ink-2: #bdbdbd; --ink-3: #8c8c8c;
+  --line: #333; --line-2: #4a4a4a;
+  --amber: #e8e8e8; --amber-hi: #fff; --amber-ink: #111; --amber-wash: #262626;
+  --ok: #cfcfcf; --bad: #cfcfcf; --warn: #cfcfcf; --info: #cfcfcf;
+}
+.stage-art, .stage-glow { display: none; }
+.stage-scrim { background: #111; }
+* { backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; }
+.avatar, .brand-mark, .asset-cover, .rail-tile.is-active::before, .nav-item.is-active::after {
+  background: #2a2a2a !important; color: #9a9a9a !important; border: 1px solid #4a4a4a;
+}
+.btn--primary { background: #e8e8e8 !important; color: #111 !important; border: 1px solid #e8e8e8 !important; }
+.btn, .chip, .tag, .field, .row, .section, .stat, .sheet, .drawer, .pop, .seat-col, .team, .asset {
+  border-color: #3a3a3a !important;
+}
+.sheet, .drawer, .pop, .login-card { background: #161616 !important; }
+.backdrop { background: rgba(0, 0, 0, 0.6) !important; }
+.kicker, .tour-caption b { color: #9a9a9a !important; }
+.tour-cursor::before { background: #fff; }
