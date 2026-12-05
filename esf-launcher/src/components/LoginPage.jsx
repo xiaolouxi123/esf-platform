@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon';
+import GameDirCallout from './GameDirCallout';
 import loginBg from '../assets/login-bg.jpg';
 import dragonBall from '../assets/dragon-ball.webp';
 
@@ -226,6 +227,8 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
             {busy ? <span className="spinner" /> : <Icon name="play" size={15} />}
             {busy ? '登录中…' : '进入大厅'}
           </button>
+
+          <GameDirCallout />
 
           <button
             type="button"

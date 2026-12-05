@@ -101,6 +101,8 @@ export default function Lobby({
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const [platformState, setPlatformState] = useState({
     notice: notice || '',
+    noticeSource: 'none',
+    noticeUpdatedAt: null,
     maintenance: Boolean(backend?.maintenance),
     maintenanceText: '',
   });
@@ -467,6 +469,8 @@ export default function Lobby({
           if (!alive) return;
           setPlatformState({
             notice: config.notice || '',
+            noticeSource: config.noticeSource || 'none',
+            noticeUpdatedAt: config.noticeUpdatedAt || null,
             maintenance: Boolean(config.maintenance),
             maintenanceText: config.maintenanceText || '',
           });
@@ -583,11 +587,6 @@ export default function Lobby({
     () => onlineServers.reduce((sum, server) => sum + Number(server.players || 0), 0),
     [onlineServers]
   );
-  const avgPing = useMemo(() => {
-    const values = onlineServers.map((server) => Number(server.ping || 0)).filter((value) => value > 0);
-    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
-  }, [onlineServers]);
-
   const visibleMaps = useMemo(() => {
     const keyword = mapKeyword.trim().toLowerCase();
 
@@ -678,31 +677,35 @@ export default function Lobby({
   const toggleMapFav = toggleFavorite(setFavMaps, FAV_MAPS);
 
   const autoFindGameDir = async () => {
-    try {
-      const found = await window.electronAPI.dialog.autoFindGameDir();
-      if (found?.hlPath) {
-        const next = await window.electronAPI.settings.get();
-        onSettingsChanged?.(next);
-        const refreshed = await window.electronAPI.maps.scan();
-        setMaps(refreshed);
-        if (!selectedMap && refreshed.length > 0) setSelectedMap(refreshed[0]);
-      }
-      return found;
-    } catch {
-      return null;
+    // 不再吞错：主进程抛的是中文指导文案（「没有自动找到游戏目录，请点「选择目录」…」）。
+    // 吞掉后设置抽屉会拿到 null 并抛 TypeError，把 JS 报错原文显示给玩家。
+    const found = await window.electronAPI.dialog.autoFindGameDir();
+    if (found?.hlPath) {
+      const next = await window.electronAPI.settings.get();
+      onSettingsChanged?.(next);
+      const refreshed = await window.electronAPI.maps.scan();
+      setMaps(refreshed);
+      if (!selectedMap && refreshed.length > 0) setSelectedMap(refreshed[0]);
     }
+    return found;
   };
 
   // 没有游戏目录时先自动找一次（新手多半不知道 hl.exe 在哪），找不到再引导手动选
   const ensureGameDir = async () => {
     if (hasGameDir) return true;
-    const picked = await autoFindGameDir();
+    let picked;
+    try {
+      picked = await autoFindGameDir();
+    } catch {
+      // 主进程已经给了中文指导文案；这里只需打开设置抽屉，让玩家有地方可点
+      picked = null;
+    }
     if (picked?.modDir) return true;
     setSettingsOpen(true);
     toast(
       picked?.hlPath
         ? '找到 hl.exe 了，但没找到 esf 模组文件夹，请手动选择整合包根目录'
-        : '没找到游戏目录，请点「自动寻找」，或手动选择包含 hl.exe 的文件夹',
+        : '没找到游戏目录，请在设置里点「自动寻找」或「选择目录」',
       'error'
     );
     return false;
@@ -1109,6 +1112,7 @@ export default function Lobby({
             settings={settings}
             serversOnline={onlineServers.length}
             updateInfo={updateInfo}
+            onOpenGameDir={openSettings}
           />
           <button type="button" className="game-tile game-tile--tool" onClick={openSettings} title="设置">
             <Icon name="settings" size={17} />
@@ -1588,9 +1592,14 @@ export default function Lobby({
               <div className="hero-content">
               <span className="eyebrow">
               <b>DRAGON BALL · ESF</b>
-              <em className={`eyebrow-status${hasGameDir ? '' : ' is-off'}`}>
-              {hasGameDir ? '已就绪' : '未就绪'}
-              </em>
+              <button
+                type="button"
+                className={`eyebrow-status${hasGameDir ? '' : ' is-off'}`}
+                onClick={openSettings}
+                title={hasGameDir ? '游戏目录已就绪，点击可更换' : '还没设置游戏目录，点击去设置'}
+              >
+                {hasGameDir ? '已就绪' : '未就绪 · 点此设置'}
+              </button>
               <span className="eyebrow-note">进服自动认身份</span>
               </span>
               
@@ -1623,28 +1632,6 @@ export default function Lobby({
               </div>
               
               <div className="hero-foot">
-              <div className="hero-pulse">
-              <div>
-              <b>{onlineServers.length}</b>
-              <span>台在线</span>
-              </div>
-              <div>
-              <b>{onlinePlayers}</b>
-              <span>人在打</span>
-              </div>
-              <div>
-              <b>
-              {avgPing === null ? '—' : avgPing}
-              {avgPing === null ? '' : <em>ms</em>}
-              </b>
-              <span>平均延迟</span>
-              </div>
-              <div>
-              <b>{Number(coins || 0).toLocaleString('zh-CN')}</b>
-              <span>我的金币</span>
-              </div>
-              </div>
-              
               <div className="hero-actions">
               <button
               type="button"
@@ -1760,6 +1747,8 @@ export default function Lobby({
                 </section>
               )}
 
+              <div className={`lobby-main${rankedQueued || rankedMatched ? ' is-match' : ''}`}>
+              <div className="lobby-main-rank">
               {!(rankedQueued || rankedMatched) && (
                 <section className="quick-cards quick-cards--deck">
                 <div className="quick-card quick-card--ranked quick-card--deck">
@@ -1867,6 +1856,9 @@ export default function Lobby({
                 </section>
               )}
 
+              </div>
+
+              <div className="lobby-main-side">
               <section className="section">
                 <div className="section-head">
                   <h2>
@@ -1935,11 +1927,20 @@ export default function Lobby({
               </section>
 
 
+              </div>
+              </div>
+
               <section className="feed feed--compact">
                 <div className="feed-col">
                   <div className="section-head">
                     <h2>平台公告</h2>
-                    <span className="tag">{platformState.notice ? '管理员发布' : '公开'}</span>
+                    <span className="tag">
+                      {platformState.noticeSource === 'admin'
+                        ? '管理员发布'
+                        : platformState.noticeSource === 'env'
+                          ? '平台默认'
+                          : '公开'}
+                    </span>
                     <button
                       type="button"
                       className="feed-history"

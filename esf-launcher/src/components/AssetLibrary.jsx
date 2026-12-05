@@ -799,9 +799,14 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
           <div className="eyebrow">
             <Icon name="spark" size={12} />
             GOLDSRC · 模组资源
-            <span className={`eyebrow-status${settings?.esfModDir ? ' is-on' : ' is-off'}`}>
-              {settings?.esfModDir ? '可安装' : '未配置目录'}
-            </span>
+            <button
+              type="button"
+              className={`eyebrow-status${settings?.esfModDir ? ' is-on' : ' is-off'}`}
+              onClick={onOpenSettings}
+              title={settings?.esfModDir ? '游戏目录已配置，点击可更换' : '还没配置游戏目录，点击去设置'}
+            >
+              {settings?.esfModDir ? '可安装' : '未配置目录 · 点此设置'}
+            </button>
             <span className="eyebrow-note">作者上传 · 管理员审核 · 安装前自动备份</span>
           </div>
 

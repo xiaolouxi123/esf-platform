@@ -24,8 +24,11 @@ const PLATFORM_USER_KEY = '_platform_user';
  * 关键点：GoldSrc 退出时会把自定义 setinfo 写回 config.cfg，
  * 下次启动又会在 `exec config.cfg` 时把它们塞回 userinfo，
  * 从而把启动器刚写进去的新 Token 覆盖成上一次的旧值。
+ *
+ * _platform_spectator 同理：插件只在观战时写 1、普通进服不写也不清，
+ * 残留会让玩家下次以 join 进服仍被当成观战者，所以必须一起清。
  */
-const STALE_PLATFORM_RE = /^\s*setinfo\s+"?(?:_platform_token|_platform_user)\b/i;
+const STALE_PLATFORM_RE = /^\s*setinfo\s+"?(?:_platform_token|_platform_user|_platform_spectator)\b/i;
 
 // 会覆盖 userinfo 的配置文件的检查顺序
 const STALE_SCAN_FILES = ['config.cfg', 'autoexec.cfg', 'userconfig.cfg'];

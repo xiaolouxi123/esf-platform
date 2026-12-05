@@ -73,18 +73,18 @@ function copyInto(src, dest) {
   fs.cpSync(src, dest, { recursive: true, dereference: false });
 }
 
-console.log('[1/5] vite build');
+console.log('[1/6] vite build');
 run('npm run build');
 
 if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
   throw new Error('missing electron.exe in ' + electronDist);
 }
 
-console.log('[2/5] clean ' + target);
+console.log('[2/6] clean ' + target);
 if (!target.includes('ESF')) throw new Error('refuse to delete unexpected path: ' + target);
 if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
 
-console.log('[3/5] copy electron runtime');
+console.log('[3/6] copy electron runtime');
 fs.mkdirSync(target, { recursive: true });
 fs.cpSync(electronDist, target, { recursive: true, dereference: false });
 fs.rmSync(path.join(target, 'resources', 'default_app.asar'), { force: true });
@@ -92,7 +92,7 @@ fs.rmSync(path.join(target, 'resources', 'default_app.asar'), { force: true });
 const exe = path.join(target, 'ESF 平台.exe');
 fs.renameSync(path.join(target, 'electron.exe'), exe);
 
-console.log('[4/5] stage app sources + runtime deps');
+console.log('[4/6] stage app sources + runtime deps');
 const appDir = path.join(target, 'resources', 'app');
 fs.mkdirSync(appDir, { recursive: true });
 for (const rel of APP_FILES) copyInto(path.join(pkgRoot, rel), path.join(appDir, rel));
@@ -102,7 +102,26 @@ for (const mod of APP_MODULES) {
 }
 // electron-updater 的依赖在它自己的 node_modules 里，整包已经带上了。
 
-console.log('[5/5] desktop shortcut (--review-build)');
+// 设计对照（仅审核版）：骨架稿 / 设计稿 / IA 图 + 查看器本体 + 映射数据。
+// 发版包不带这些；main.cjs 只在 --review-build 下才 require design-viewer.cjs。
+console.log('[5/6] design compare assets');
+const designSrc = path.resolve(pkgRoot, '..', 'design', '2026-12-redesign');
+const designDest = path.join(appDir, 'design');
+fs.mkdirSync(designDest, { recursive: true });
+copyInto(path.join(designSrc, 'shots'), path.join(designDest, 'shots'));
+copyInto(path.join(designSrc, 'ia'), path.join(designDest, 'ia'));
+copyInto(path.join(pkgRoot, 'design-viewer.cjs'), path.join(appDir, 'design-viewer.cjs'));
+for (const rel of ['viewer.html', 'viewer.css', 'viewer.js']) {
+  copyInto(path.join(designSrc, 'viewer', rel), path.join(designDest, rel));
+}
+const mapJson = path.join(designSrc, 'viewer-map.json');
+if (!fs.existsSync(mapJson)) {
+  throw new Error('缺少 design/2026-12-redesign/viewer-map.json（先跑 node design/2026-12-redesign/viewer/build-map.cjs）');
+}
+// file:// 下不能 fetch JSON，所以把映射写成 map.js 交给 viewer.html 直接 <script> 引入。
+fs.writeFileSync(path.join(designDest, 'map.js'), 'window.__DESIGN_MAP = ' + fs.readFileSync(mapJson, 'utf8') + ';\n', 'utf8');
+
+console.log('[6/6] desktop shortcut (--review-build)');
 const lnk = path.join(os.homedir(), 'Desktop', 'ESF 平台 - 审核版.lnk');
 const ps = [
   '$s=(New-Object -ComObject WScript.Shell).CreateShortcut(' + JSON.stringify(lnk) + ');',

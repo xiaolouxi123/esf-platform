@@ -1,4 +1,6 @@
 import Icon from './Icon';
+import { canSpectateServer, spectateSeatsFull } from '../lib/spectate';
+import { mapMeta } from '../lib/maps';
 
 /**
  * 大厅专用房间卡：替代密集表格，两列卡片。
@@ -83,13 +85,7 @@ export default function LobbyRooms({
         }
 
         // 开赛后额外给「观战」；约战要判断观战位，排位/单挑直接用原生观战
-        const canSpectate = Boolean(
-          inPlay &&
-            !participant &&
-            server.online &&
-            onSpectate &&
-            (challenge ? challenge.spectatorAllowed : true)
-        );
+        const canSpectate = Boolean(onSpectate) && canSpectateServer(server, currentUserId);
         const canQueue = Boolean(
           inPlay &&
             !participant &&
@@ -121,15 +117,23 @@ export default function LobbyRooms({
             </header>
 
             <p className="lobby-room-meta">
-              {server.map || '未知地图'}
+              {server.map ? mapMeta(server.map).name : '未知地图'}
               <i>·</i>
               {server.mode || '混战'}
               {ranked && <em className="is-ranked">排位 {ranked.mode} 进行中</em>}
               {challenge && (
                 <em className="is-challenge">
-                  约战 {challenge.mode} · BO{Number(challenge.bestOf) === 1 ? 1 : 3}
+                  约战 {challenge.mode} · BO{Number(challenge.bestOf) === 1 ? 1 : 3} ·{' '}
+                  {challenge.map ? mapMeta(challenge.map).name : '未选图'} ·{' '}
+                  {challenge.status === 'live' ? '比赛中' : challenge.status || '进行中'}
                 </em>
               )}
+              {/* 顶层观战位（/api/servers 新增）：擂台已有自己的观战/排队行，这里只补约战房与其它房间 */}
+              {!arena && server.spectatorLimit ? (
+                <em className="is-spectate">
+                  观战 {server.spectatorCount ?? 0}/{server.spectatorLimit}
+                </em>
+              ) : null}
               {arena && arena.phase !== 'idle' && (
                 <em className="is-arena">
                   擂台 {arena.phase === 'live' ? '进行中' : '等待开赛'} · 观战 {arena.spectatorCount}/
@@ -151,9 +155,9 @@ export default function LobbyRooms({
                 <button
                   type="button"
                   className="btn btn-sm lobby-spectate"
-                  disabled={busy}
+                  disabled={busy || spectateSeatsFull(server)}
                   title={
-                    challenge && !challenge.spectatorAllowed
+                    spectateSeatsFull(server)
                       ? '观战位已满（最多 4 人）'
                       : '以原生观战模式进入，不占参赛席位'
                   }

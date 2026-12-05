@@ -5,7 +5,14 @@ import { createPortal } from 'react-dom';
  * 左侧栏的迷你龙珠雷达。
  * 7 个点对应平台服务状态，点一下弹出明细。
  */
-export default function RadarBadge({ backend, hasGameDir, settings, serversOnline, updateInfo }) {
+export default function RadarBadge({
+  backend,
+  hasGameDir,
+  settings,
+  serversOnline,
+  updateInfo,
+  onOpenGameDir,
+}) {
   const [presenceOk, setPresenceOk] = useState(true);
   const [open, setOpen] = useState(false);
 
@@ -80,13 +87,23 @@ export default function RadarBadge({ backend, hasGameDir, settings, serversOnlin
                 <span className={okCount === 7 ? 'is-ok' : 'is-warn'}>{okCount}/7 正常</span>
               </header>
               <ul>
-                {nodes.map((node) => (
-                  <li key={node.key}>
-                    <span className={`radar-dot${node.ok ? ' is-ok' : ' is-off'}`} />
-                    {node.label}
-                    <em>{node.ok ? '正常' : '异常'}</em>
-                  </li>
-                ))}
+                {nodes.map((node) => {
+                  // 状态即入口：目录/模组两行不只报告状态，还给一个能去修的地方
+                  const fixable = (node.key === 'dir' || node.key === 'mod') && Boolean(onOpenGameDir);
+                  return (
+                    <li key={node.key}>
+                      <span className={`radar-dot${node.ok ? ' is-ok' : ' is-off'}`} />
+                      {node.label}
+                      {fixable ? (
+                        <button type="button" className="radar-fix" onClick={onOpenGameDir}>
+                          {node.ok ? '更换' : '去设置'}
+                        </button>
+                      ) : (
+                        <em>{node.ok ? '正常' : '异常'}</em>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </>,

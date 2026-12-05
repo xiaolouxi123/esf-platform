@@ -99,6 +99,39 @@ const servers = [
     ping: -1,
     map: null,
   },
+  {
+    // 观战入口回归用：当前用户（id=2）不是这台排位局的选手，用来截出「排位服有观战按钮」。
+    serverKey: 'fcx-1v1-3',
+    mode: '单挑',
+    name: '[ESF-FCX]单挑房[3]',
+    ip: '114.132.84.153',
+    port: 27019,
+    online: true,
+    players: 4,
+    maxPlayers: 12,
+    ping: 31,
+    map: 'esf_cell',
+    canSpectate: true,
+    ranked: {
+      id: 89,
+      mode: '2v2',
+      status: 'live',
+      map: 'esf_cell',
+      playerCount: 4,
+      readyCount: 4,
+      teams: {
+        a: [
+          { id: 6, gameName: 'yun', avatar: '🥋', ready: true },
+          { id: 9, gameName: '克林', avatar: '', ready: true },
+        ],
+        b: [
+          { id: 10, gameName: '悟空', avatar: '🐒', ready: true },
+          { id: 7, gameName: '小K', avatar: '⚡', ready: true },
+        ],
+      },
+    },
+    locked: true,
+  },
 ];
 
 async function fakeLogin() {

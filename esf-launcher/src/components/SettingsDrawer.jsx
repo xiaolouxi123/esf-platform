@@ -405,13 +405,17 @@ export default function SettingsDrawer({
     setBusy(true);
     try {
       const found = await onAutoFindGameDir();
+      if (!found || !found.hlPath) {
+        toast('没有自动找到游戏目录，请点「选择目录」手动指定整合包根目录（含 hl.exe / esf.exe）', 'error');
+        return;
+      }
       setDraft((prev) => ({ ...prev, hlPath: found.hlPath, esfModDir: found.modDir || prev.esfModDir }));
       toast(
         found.modDir ? '已自动找到游戏目录' : '找到主程序了，但没找到 esf 模组文件夹，请手动选择整合包根目录',
         found.modDir ? 'ok' : 'error'
       );
     } catch (err) {
-      toast(err.message, 'error');
+      toast(err.message || '自动寻找失败，请手动选择目录', 'error');
     } finally {
       setBusy(false);
     }

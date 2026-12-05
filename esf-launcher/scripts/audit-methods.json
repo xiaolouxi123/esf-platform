@@ -1,0 +1,222 @@
+{
+  "namespaces": {
+    "app": [
+      "config",
+      "exportDiagnosis",
+      "info"
+    ],
+    "game": [
+      "onMatchEnd"
+    ],
+    "settings": [
+      "get",
+      "update"
+    ],
+    "auth": [
+      "bindEmail",
+      "bindEmailCode",
+      "login",
+      "logout",
+      "me",
+      "register",
+      "revokeOtherSessions",
+      "revokeSession",
+      "sessions",
+      "totpDisable",
+      "totpEnable",
+      "totpSetup",
+      "twoFactor",
+      "updateProfile"
+    ],
+    "launch": [
+      "guest",
+      "join",
+      "joinCustom",
+      "local",
+      "spectate",
+      "stop"
+    ],
+    "admin": [
+      "addCollectionItem",
+      "assetReports",
+      "assetVersions",
+      "assets",
+      "audit",
+      "collections",
+      "createCollection",
+      "createServer",
+      "deleteCollection",
+      "deleteUser",
+      "inviteCreate",
+      "inviteDisable",
+      "inviteToggle",
+      "invites",
+      "kickUser",
+      "occupancy",
+      "openDevTools",
+      "overview",
+      "pullEvents",
+      "ranks",
+      "report",
+      "reportAction",
+      "reports",
+      "resetPassword",
+      "resolveReport",
+      "revokeSanction",
+      "saveRanks",
+      "servers",
+      "setAssetStatus",
+      "transferOwner",
+      "updatePlatform",
+      "updateServer",
+      "updateUser",
+      "users"
+    ],
+    "titles": [
+      "assign",
+      "create",
+      "list",
+      "remove",
+      "update"
+    ],
+    "assets": [
+      "addDropped",
+      "author",
+      "collection",
+      "collections",
+      "comment",
+      "comments",
+      "deleteComment",
+      "detail",
+      "install",
+      "list",
+      "mine",
+      "onUploadProgress",
+      "pathForFile",
+      "pick",
+      "pickCover",
+      "rate",
+      "receipts",
+      "remove",
+      "report",
+      "restore",
+      "setFeatured",
+      "setHidden",
+      "setVersionStatus",
+      "tags",
+      "uninstall",
+      "update",
+      "upload"
+    ],
+    "shell": [
+      "openDataDir",
+      "openExternal",
+      "openGameDir"
+    ],
+    "challenges": [
+      "close",
+      "create",
+      "history",
+      "invite",
+      "join",
+      "leave",
+      "queue",
+      "queueJoin",
+      "queueLeave",
+      "ready",
+      "rematch",
+      "respond",
+      "spectate",
+      "start",
+      "state",
+      "team",
+      "transfer"
+    ],
+    "members": [
+      "detail",
+      "list",
+      "presence",
+      "setCombatLevel",
+      "setStatus"
+    ],
+    "chat": [
+      "list",
+      "read",
+      "report",
+      "send"
+    ],
+    "dm": [
+      "block",
+      "conversations",
+      "messages",
+      "read",
+      "report",
+      "send",
+      "start",
+      "typing"
+    ],
+    "servers": [
+      "customAdd",
+      "customRemove",
+      "detail",
+      "list",
+      "lookup"
+    ],
+    "stats": [
+      "get"
+    ],
+    "ranks": [
+      "list"
+    ],
+    "favorites": [
+      "list"
+    ],
+    "ranked": [
+      "bet",
+      "cancel",
+      "finish",
+      "history",
+      "leaderboard",
+      "queue",
+      "ready",
+      "spectate",
+      "state"
+    ],
+    "update": [
+      "autoCheck",
+      "check",
+      "install",
+      "onStatus",
+      "pause",
+      "resume"
+    ],
+    "ui": [
+      "onOpenSettings"
+    ],
+    "presence": [
+      "list",
+      "ping"
+    ],
+    "dialog": [
+      "autoFindGameDir",
+      "pickGameDir"
+    ],
+    "maps": [
+      "scan"
+    ],
+    "plugins": [
+      "openDir",
+      "openLogs",
+      "setEnforce",
+      "status",
+      "tailLog"
+    ],
+    "win": [
+      "close",
+      "minimize"
+    ]
+  },
+  "topLevel": [
+    "openExternal"
+  ]
+}

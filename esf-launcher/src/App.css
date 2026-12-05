@@ -112,7 +112,7 @@
 }
 
 .brand-text small {
-  font-size: 8.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.22em;
   color: var(--dim);
 }
@@ -201,7 +201,7 @@
 }
 
 .user-meta small {
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
   letter-spacing: 0.04em;
 }
@@ -277,7 +277,7 @@
 .pill {
   padding: 1px 8px;
   border-radius: 99px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: #ffc98f;
   background: var(--accent-soft);
   border: 1px solid rgba(255, 138, 31, 0.28);
@@ -460,7 +460,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #ffb877;
@@ -2987,7 +2987,7 @@ select:focus {
   grid-template-columns: 26px minmax(0, 1fr) 22px;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 7px 9px;
   border-radius: 9px;
   border: 1px solid transparent;
   border-left: 2px solid transparent;
@@ -3047,7 +3047,7 @@ select:focus {
 }
 
 .map-text small {
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3093,7 +3093,7 @@ select:focus {
 
 .side-foot-btn em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--accent);
 }
 
@@ -3424,7 +3424,7 @@ select:focus {
 .feed-item small {
   display: block;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   line-height: 1.45;
   color: var(--dim);
 }
@@ -3434,7 +3434,7 @@ select:focus {
   padding: 1px 6px;
   border-radius: 5px;
   border: 1px solid var(--line);
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   color: var(--muted);
 }
 
@@ -3475,12 +3475,12 @@ select:focus {
   align-items: center;
 
   gap: 8px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
 .feed-foot .link {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -3493,7 +3493,7 @@ select:focus {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -3507,7 +3507,7 @@ select:focus {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 .profile-strip--link {
@@ -4449,7 +4449,7 @@ select:focus {
   border-right: 1px solid var(--line);
 }
 .map-drawer .side-head { padding-right: 26px; }
-.map-drawer .side-head h2 { font-size: 15px; letter-spacing: 0.02em; }
+.map-drawer .side-head h2 { font-size: var(--fs-md); letter-spacing: 0.02em; }
 .map-drawer-close {
   top: 9px;
   right: 9px;
@@ -4830,7 +4830,7 @@ select:focus {
 .presence-group-head em {
   margin-left: auto;
   font-style: normal;
-  font-size: 9px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 .presence-group-dot { width: 6px; height: 6px; border-radius: 50%; }
@@ -4843,7 +4843,7 @@ select:focus {
   padding: 0 4px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--fs-micro);
   line-height: 1.5;
   color: var(--dim);
 }
@@ -4898,7 +4898,7 @@ select:focus {
 }
 .member-self-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .member-self-top { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
-.member-self-top b { font-size: 12.5px; white-space: nowrap; }
+.member-self-top b { font-size: var(--fs-sm); white-space: nowrap; }
 .member-self-status {
   min-width: 0;
   padding: 0;
@@ -4926,7 +4926,7 @@ select:focus {
   font-size: var(--fs-micro);
   outline: none;
 }
-.member-self-meta small { display: block; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-self-meta small { display: block; font-size: var(--fs-micro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member-self-gear {
   display: grid;
   place-items: center;
@@ -4948,7 +4948,7 @@ select:focus {
   border: 0;
   background: transparent;
   color: #ffc48c;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   cursor: pointer;
 }
 
@@ -4968,7 +4968,7 @@ select:focus {
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   outline: none;
 }
 
@@ -4982,7 +4982,7 @@ select:focus {
   font-size: var(--fs-2xs);
   letter-spacing: 0.04em;
 }
-.member-group-head em { margin-left: auto; font-style: normal; font-size: 9px; color: var(--dim); }
+.member-group-head em { margin-left: auto; font-style: normal; font-size: var(--fs-micro); color: var(--dim); }
 .member-group-dot { width: 6px; height: 6px; border-radius: 50%; }
 
 .member-row {
@@ -5001,7 +5001,7 @@ select:focus {
 .member-status-inline {
   flex: 1;
   min-width: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -5143,7 +5143,7 @@ select:focus {
 .channel-back:hover { color: #fff; border-color: var(--line-strong); }
 .channel-page .card--chat { min-height: 0; height: 100%; }
 /* ============================ 成员右键菜单 ============================ */
-.member-hint { margin: -4px 4px 0; font-size: 9.5px; color: var(--dim); }
+.member-hint { margin: -4px 4px 0; font-size: var(--fs-micro); color: var(--dim); }
 .member-menu-backdrop {
   position: fixed;
   inset: 0;
@@ -5176,7 +5176,7 @@ select:focus {
 .member-menu-head small { font-size: var(--fs-2xs); color: var(--dim); }
 .member-menu-label {
   padding: 7px 8px 4px;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.08em;
   color: var(--dim);
 }
@@ -5190,13 +5190,13 @@ select:focus {
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
 .member-menu-item:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
 .member-menu-item.is-current { background: rgba(255, 138, 31, 0.11); }
-.member-menu-item em { margin-left: auto; font-style: normal; font-size: 9px; color: var(--dim); }
+.member-menu-item em { margin-left: auto; font-style: normal; font-size: var(--fs-micro); color: var(--dim); }
 .member-menu-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .channel-page-bar { min-height: 56px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .channel-page { grid-template-rows: auto minmax(0, 1fr); }
@@ -5281,12 +5281,12 @@ select:focus {
 .member-profile-avatar .avatar {
   width: 84px;
   height: 84px;
-  font-size: 30px;
+  font-size: var(--fs-xl);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
 }
-.member-profile-identity h3 { font-size: 21px; line-height: 1.2; }
+.member-profile-identity h3 { font-size: var(--fs-lg); line-height: 1.2; }
 .member-profile-identity p { margin: 3px 0 8px; font-size: var(--fs-micro); color: var(--dim); }
-.member-profile-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 10.5px; }
+.member-profile-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: var(--fs-micro); }
 .member-profile-state {
   padding: 1px 7px;
   border-radius: 999px;
@@ -5315,9 +5315,9 @@ select:focus {
   background-clip: text;
   color: transparent;
 }
-.member-profile-stats span { display: block; margin-top: 3px; font-size: 9.5px; color: var(--dim); }
+.member-profile-stats span { display: block; margin-top: 3px; font-size: var(--fs-micro); color: var(--dim); }
 .member-profile-info { display: flex; flex-direction: column; gap: 7px; margin: 0; }
-.member-profile-info div { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; }
+.member-profile-info div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-sm); }
 .member-profile-info dt { color: var(--dim); }
 .member-profile-info dd { margin: 0; color: var(--muted); text-align: right; }
 .member-profile-hint { margin-top: 14px; font-size: var(--fs-2xs); color: var(--dim); text-align: center; }
@@ -5339,7 +5339,7 @@ select:focus {
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 40px 120px rgba(0, 0, 0, 0.8);
 }
-.member-profile-stats b { font-size: 15px; white-space: nowrap; }
+.member-profile-stats b { font-size: var(--fs-md); white-space: nowrap; }
 /* ============================ 服务器离线提示 ============================ */
 .server-alert {
   display: flex;
@@ -5962,7 +5962,7 @@ select:focus {
 }
 
 .lobby-quick-empty small {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -6009,7 +6009,7 @@ select:focus {
 }
 
 .lobby-action-text small {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -6075,7 +6075,7 @@ select:focus {
   align-items: center;
   gap: 7px;
   color: #53e0a2;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -6125,7 +6125,7 @@ select:focus {
   gap: 8px 16px;
   margin-top: 14px;
   color: #74837e;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 .update-modal-meta b { color: #a9bbb4; }
 
@@ -7669,7 +7669,7 @@ select:focus {
 }
 
 .eyebrow-note {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.1em;
   color: rgba(207, 214, 228, 0.62);
 }
@@ -7777,7 +7777,7 @@ select:focus {
 
 .hud-cell span {
   display: block;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.14em;
   color: var(--dim);
 }
@@ -8060,7 +8060,7 @@ select:focus {
 .rooms-head {
   padding-top: 9px;
   padding-bottom: 9px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.1em;
   color: var(--dim);
 }
@@ -8121,7 +8121,7 @@ select:focus {
 
 .rooms-sync {
   padding: 10px 16px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 /* ---------- 公告 / 最近上架：同一级标题，长公告可折叠 ---------- */
@@ -9018,7 +9018,7 @@ select:focus {
 }
 
 .feed-assets-title {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.12em;
   color: var(--dim);
 }
@@ -9057,7 +9057,7 @@ select:focus {
 }
 
 .asset-chip-kind {
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.04em;
   color: var(--dim);
 }
@@ -9079,7 +9079,7 @@ select:focus {
 
 .center .server-alert .btn {
   padding: 3px 9px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 .center .rooms-head {
@@ -9284,7 +9284,7 @@ select:focus {
 }
 
 .feed-assets-title {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.04em;
   color: rgba(164, 173, 194, 0.62);
 }
@@ -11760,7 +11760,7 @@ select:focus {
 }
 
 .map-drawer .side-head h2 {
-  font-size: 15px;
+  font-size: var(--fs-md);
   letter-spacing: 0.02em;
 }
 
@@ -11770,7 +11770,7 @@ select:focus {
 
 .map-drawer .search input {
   height: 32px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .map-drawer .map-filters {
@@ -11781,7 +11781,7 @@ select:focus {
 .map-drawer .chip {
   height: 24px;
   padding: 0 9px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 .map-drawer .map-scroll {
@@ -13492,7 +13492,7 @@ select:focus {
   border-radius: 10px;
   background: linear-gradient(150deg, #ffd36a, #f59e0b);
   color: #1a1206;
-  font-size: 16px;
+  font-size: var(--fs-md);
   font-weight: 800;
   letter-spacing: 0;
 }
@@ -13621,7 +13621,7 @@ select:focus {
 
 .deck-rank-place {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
   white-space: nowrap;
 }
@@ -13640,11 +13640,11 @@ select:focus {
 
 .deck-rank .deck-score .deck-meta {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
 }
 
 .deck-rank-next {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -13657,7 +13657,7 @@ select:focus {
 }
 
 .deck-form > span {
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dim);
@@ -13676,7 +13676,7 @@ select:focus {
   height: 18px;
   border-radius: 50%;
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1;
 }
@@ -13922,7 +13922,7 @@ select:focus {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
   color: rgba(255, 255, 255, 0.5);
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -13938,7 +13938,7 @@ select:focus {
 }
 
 .deck-steps small {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
   line-height: 1.35;
 }
@@ -13991,7 +13991,7 @@ select:focus {
 .ranked-hero-stars .is-off { color: rgba(255, 255, 255, 0.18); }
 
 .ranked-hero-medal small {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   line-height: 1.45;
   color: rgba(190, 203, 226, 0.66);
   display: -webkit-box;
@@ -14171,7 +14171,7 @@ select:focus {
 .rank-tip-row small { margin-left: auto; font-size: var(--fs-2xs); color: var(--dim); }
 .rank-tip-row em {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   padding: 1px 5px;
   border-radius: 999px;
   background: rgba(255, 159, 26, 0.16);
@@ -14188,7 +14188,7 @@ select:focus {
   margin-top: 10px;
   padding-top: 9px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -14196,7 +14196,7 @@ select:focus {
 
 .ranked-hero-tip {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.04em;
   color: rgba(160, 172, 194, 0.55);
 }
@@ -14250,7 +14250,7 @@ select:focus {
   margin-bottom: 12px;
 }
 .rr-chip {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   line-height: 1;
   padding: 5px 9px;
   border-radius: 999px;
@@ -14278,7 +14278,7 @@ select:focus {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 .rr-progress-track {
@@ -14298,7 +14298,7 @@ select:focus {
   margin-left: 6px;
   padding: 1px 5px;
   border-radius: 5px;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   color: #fca5a5;
   background: rgba(248, 113, 113, 0.12);
 }
@@ -14312,7 +14312,7 @@ select:focus {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 .rr-form-label {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.06em;
   color: var(--dim);
 }
@@ -14335,7 +14335,7 @@ select:focus {
 }
 .rr-form-note {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 @media (max-width: 760px) {
@@ -15921,7 +15921,7 @@ select:focus {
 }
 .lobby-room-kind {
   flex: 0 0 auto;
-  font-size: 9px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 2px 6px;
@@ -15935,7 +15935,7 @@ select:focus {
 }
 .lobby-room.is-match .lobby-room-kind {
   color: #1d0e03;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.1em;
   background: linear-gradient(180deg, #ffd08a, #ff7a24 58%, #ff5d1f);
   box-shadow:
@@ -15965,7 +15965,7 @@ select:focus {
 }
 .lobby-room.is-challenge .lobby-room-kind {
   color: #140a26;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.1em;
   background: linear-gradient(180deg, #eee6ff, #a78bfa 58%, #7c3aed);
   box-shadow:
@@ -15987,7 +15987,7 @@ select:focus {
   flex-wrap: wrap;
   gap: 5px;
   margin: 6px 0 0;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 .lobby-room-meta i {
@@ -15996,7 +15996,7 @@ select:focus {
 }
 .lobby-room-meta em {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-micro);
   padding: 1px 6px;
   border-radius: 5px;
 }
@@ -16015,7 +16015,7 @@ select:focus {
   margin-top: 8px;
 }
 .lobby-room-ping {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   color: #7fe0a6;
 }
@@ -16069,7 +16069,7 @@ select:focus {
   padding: 6px 13px 7px;
 }
 .center--lobby .hero-pulse b {
-  font-size: 16px;
+  font-size: var(--fs-md);
 }
 .center--lobby .hero .btn-lg {
   height: 38px;
@@ -16093,7 +16093,7 @@ select:focus {
 .center--lobby .deck-steps b {
   width: 18px;
   height: 18px;
-  font-size: 9px;
+  font-size: var(--fs-micro);
 }
 .center--lobby .lobby-rooms {
   gap: 8px;
@@ -18110,7 +18110,7 @@ select:focus {
   gap: 7px;
 }
 .rooms-more {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 .section-help {
@@ -18146,7 +18146,7 @@ select:focus {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   box-shadow: none;
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #b8c5d8;
@@ -18202,7 +18202,7 @@ select:focus {
   color: #8993a4;
 }
 .lobby-rooms .lobby-room-meta em {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   padding: 1px 6px;
 }
 .lobby-rooms .lobby-room footer {
@@ -18269,7 +18269,7 @@ select:focus {
   margin-top: 1px;
 }
 .deck-challenge-row > span {
-  font-size: 10.5px;
+  font-size: var(--fs-micro);
   color: var(--dim);
 }
 
@@ -21342,3 +21342,104 @@ textarea:focus-visible,
 .challenge-list-section {
   scroll-margin-top: 12px;
 }
+
+/* 游戏目录引导（登录页）：给「还没设置游戏目录」的玩家一个可点的出路 */
+/* 单行紧凑版：登录页 .auth-shell 是 overflow: hidden，卡片超过视口会被裁掉，
+   所以文字和按钮同排（宽度不够才换行），完整说明放 title。 */
+.gamedir-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.gamedir-callout-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gamedir-callout-actions {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+/* 压过 .auth-card .btn-ghost 的 40px 高度（同级 0,2,0，本段在文件后部） */
+.gamedir-callout-actions .btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.gamedir-callout-msg {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* 状态即入口：把「已就绪 / 未就绪」这类只读状态指示改成可点按钮 */
+/* 只中和浏览器给 <button> 的默认外观。不能用 inherit 去压 .eyebrow-status 自己的胶囊样式：
+   button.eyebrow-status（0,1,1）会赢过 .eyebrow-status（0,1,0），而资源库那处没有
+   .hero .eyebrow-status（0,2,0）兜底，写 inherit 会把背景 / 内边距 / 字号全丢掉。 */
+button.eyebrow-status {
+  display: inline;
+  margin: 0;
+  border: 0;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+button.eyebrow-status:hover {
+  filter: brightness(1.15);
+}
+.radar-fix {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.radar-fix:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+
+
+/* ============================ 大厅重做 · 天梯段位当主角（2026-12-05） ============================ */
+/* 方向（用户拍板）：首屏主角是天梯段位；hero 保留海报、去掉四个数字；在线房间收窄成右列；约战降级到天梯下方。
+   结构：.lobby-main 两栏 —— 左 .lobby-main-rank（天梯卡 + 约战卡，单列堆叠），右 .lobby-main-side（在线房间）。
+   匹配中（.is-match）时天梯卡不渲染，房间占满整行。 */
+.lobby-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+/* 保持原来「快捷卡」在 .center 里的位置（原来 .center > .quick-cards 是 order: 3） */
+.center--lobby > .lobby-main { order: 3; }
+.lobby-main.is-match { grid-template-columns: minmax(0, 1fr); }
+.lobby-main.is-match .lobby-main-rank { display: none; }
+.lobby-main-rank,
+.lobby-main-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* 天梯 | 约战 原来并排（1.3fr / 1fr），现在在天梯主区里上下堆叠 */
+.lobby-main-rank .quick-cards--deck { grid-template-columns: minmax(0, 1fr); }
+/* 房间收窄：两列卡片改单列 */
+.lobby-main-side .lobby-rooms { grid-template-columns: minmax(0, 1fr); }

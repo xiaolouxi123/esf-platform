@@ -18,6 +18,7 @@ const flagOf = (server) => {
 };
 import Avatar from './Avatar';
 import { formatClock, pingTone } from '../lib/format';
+import { canSpectateServer, spectateSeatsFull } from '../lib/spectate';
 
 /** 三格信号条：延迟越低亮得越多 */
 function PingBars({ ping, online }) {
@@ -285,17 +286,13 @@ export default function ServerRoomList({
                   )}
                 </button>
 
-                {server.online &&
-                  onSpectate &&
-                  (challenge
-                    ? !challengeParticipant
-                    : waitingForMe && !ranked) && (
+                {onSpectate && canSpectateServer(server, currentUserId) && (
                     <button
                       type="button"
                       className="btn btn-sm btn-ghost room-spectate-btn"
-                      disabled={busy || (challenge ? !challenge.spectatorAllowed : false)}
+                      disabled={busy || spectateSeatsFull(server)}
                       title={
-                        challenge && !challenge.spectatorAllowed
+                        spectateSeatsFull(server)
                           ? '观战位已满（最多 4 人）'
                           : '以 Half-Life 原生观战模式进入，不占参赛席位'
                       }

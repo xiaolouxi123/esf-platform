@@ -710,6 +710,8 @@ const challengeStart = (settings, token, id) =>
   request(settings, { method: 'POST', path: `/api/challenges/${id}/start`, token });
 const challengeSpectate = (settings, token, id) =>
   request(settings, { method: 'POST', path: `/api/challenges/${id}/spectate`, token });
+const challengeLeaveSpectate = (settings, token, id) =>
+  request(settings, { method: 'DELETE', path: `/api/challenges/${id}/spectate`, token });
 
 const challengeRematch = (settings, token, id) =>
   request(settings, { method: 'POST', path: `/api/challenges/${id}/rematch`, token });
@@ -931,6 +933,7 @@ module.exports = {
   challengeTeam,
   challengeStart,
   challengeSpectate,
+  challengeLeaveSpectate,
   challengeRematch,
   challengeQueueJoin,
   challengeQueueLeave,

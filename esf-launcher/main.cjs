@@ -750,6 +750,7 @@ function hideToTrayForGame() {
       stopGameWatcher();
       showMainWindow();
       log('🎮 游戏已退出，平台已恢复');
+      releaseSpectateSeat();
     }
   }, 2500);
 }
@@ -1083,6 +1084,18 @@ function showNoWindowDialog(gameDir) {
   }).catch(() => {});
 }
 
+// ================= 设计对照（仅审核版） =================
+/** 审核版里打开「设计对照」窗口：重设计骨架稿 / 设计稿 + 现有组件映射。
+    发版包不含 design-viewer.cjs，非审核版也不会走到这里。 */
+function openDesignViewer() {
+  if (!IS_REVIEW_BUILD) return;
+  try {
+    require('./design-viewer.cjs').open();
+  } catch (err) {
+    log('[design-viewer] 打开失败: ' + err.message);
+  }
+}
+
 // ================= 窗口 =================
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -1105,7 +1118,10 @@ function createWindow() {
   });
 
   Menu.setApplicationMenu(null);
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    if (IS_REVIEW_BUILD && process.argv.includes('--design-viewer')) openDesignViewer();
+  });
 
   // 开发时连 Vite dev server，打包后加载 dist（file:// 需要 vite base: './'）
   if (app.isPackaged) {
@@ -1113,6 +1129,15 @@ function createWindow() {
   } else {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173');
   }
+
+  // 审核版：Ctrl+Shift+D 打开「设计对照」窗口（骨架稿 / 设计稿 + 现有组件映射）
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (!IS_REVIEW_BUILD || input.type !== 'keyDown') return;
+    if (input.control && input.shift && String(input.key || '').toLowerCase() === 'd') {
+      event.preventDefault();
+      openDesignViewer();
+    }
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -1571,9 +1596,32 @@ handle('challenges:team', async ({ id, team } = {}) =>
 handle('challenges:start', async ({ id } = {}) =>
   apiCall(api.challengeStart, getSettings(), requireToken(), id)
 );
-handle('challenges:spectate', async ({ id } = {}) =>
-  apiCall(api.challengeSpectate, getSettings(), requireToken(), id)
-);
+// 观战席位：进入观战时记下房间号，游戏退出或平台退出时释放。
+// 服务端 DELETE /challenges/:id/spectate 早已实现，但过去客户端从不调用，
+// 席位只增不减，会出现「4/4 假满」把后来的人挡在门外。
+let spectatingRoomId = null;
+
+async function releaseSpectateSeat() {
+  const id = spectatingRoomId;
+  spectatingRoomId = null;
+  if (!id) return false;
+  try {
+    await apiCall(api.challengeLeaveSpectate, getSettings(), requireToken(), id);
+    log(`👁 已释放观战席位 room=${id}`);
+    return true;
+  } catch (err) {
+    log(`⚠️ 释放观战席位失败 room=${id}: ${err.message}`);
+    return false;
+  }
+}
+
+handle('challenges:spectate', async ({ id } = {}) => {
+  const data = await apiCall(api.challengeSpectate, getSettings(), requireToken(), id);
+  spectatingRoomId = Number(id) || null;
+  return data;
+});
+
+handle('challenges:leave-spectate', async () => ({ released: await releaseSpectateSeat() }));
 
 handle('challenges:rematch', async ({ id } = {}) =>
   apiCall(api.challengeRematch, getSettings(), requireToken(), id)
@@ -2784,6 +2832,7 @@ if (!gotLock) {
   app.on('before-quit', () => {
     quitting = true;
     stopGameWatcher();
+    releaseSpectateSeat();
     if (activeEngineCfg && core.restoreEngineCfg(activeEngineCfg)) {
       log('🎛 已还原 engine.cfg');
       activeEngineCfg = '';

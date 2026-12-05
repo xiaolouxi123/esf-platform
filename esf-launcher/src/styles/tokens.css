@@ -102,3 +102,91 @@
   --surface-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   --surface-active: linear-gradient(180deg, rgba(255, 138, 31, 0.16), rgba(255, 138, 31, 0.05));
 }
+/* ============================================================
+   设计系统 v2（design/2026-12-redesign/02 §3）· 阶段 B1（2026-12-05）
+   规则：这里只新增 v2 语义名，不改 P0 既有 token 的值，避免影响其它页面。
+   ============================================================ */
+:root {
+  /* 颜色：v2 语义名（--amber/--ok/--bad/--warn/--info 与 P0 的 --accent/--green/--red/--yellow 同值） */
+  --stage: #07090d;
+  --raised: rgba(255, 255, 255, 0.045);
+  --raised-2: rgba(255, 255, 255, 0.08);
+  --ink: #f2f4f8;
+  --ink-2: #bcc3d1;
+  --ink-3: #8d95a7;
+  --line-2: rgba(255, 255, 255, 0.18);
+  --amber: #ff8a1f;
+  --ok: #3ddc97;
+  --bad: #ff5f6d;
+  --warn: #ffc861;
+  --info: #3fd0ff;
+
+  /* 字号 6 档（最小 11px） */
+  --fs-micro: 11px;
+  --fs-sm: 12px;
+  --fs-base: 14px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 28px;
+
+  /* 圆角 3 档 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+
+  /* 动效 3 档 + 一条曲线 */
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 360ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 阶段 B1 作用域：外壳（顶栏 / 左轨 / 状态栏 / 成员栏）+ 大厅页 + 地图库抽屉。
+   地图库抽屉在 2026-12-05 的精修里纳入：之前担心 --fs-2xs 10→11px 会挤掉第一行，
+   根因其实是 `Lobby.jsx:645-649` 的「把选中地图滚进可视区」——行变高后要滚得更多，
+   而 49 张地图的生产列表本来就要滚，不是布局缺陷。
+   做法：把 P0 的 token 名在作用域内重新指向 v2 token —— 范围内所有既有
+   var(--line) / var(--text) / var(--muted) / var(--radius) / var(--dur-*) 用法
+   自动切到 v2，不必逐条改 248 处硬编码声明；其它页面保持 P0，不受影响。
+
+   这一步带来的取值变化（都是 v2 的设计取值，不是笔误）：
+   --bg-0 #0b0e14 → --stage #07090d；--line 0.07 → 0.1；--line-strong 0.14 → --line-2 0.18；
+   --text/--muted/--dim → --ink/--ink-2/--ink-3；--radius 16 → --r-lg 18；--radius-sm 10 → --r-sm 8；
+   --dur-base 160ms → --dur-2 220ms；--dur-slow 240ms → --dur-3 360ms；--ease-out → --ease。
+
+   有意不动的（留给后续）：--surface（P0 是卡片渐变，v2 的扁平浮层表面与舞台一起在 B2 处理）、
+   --panel、--fs-label(13) / --fs-h1(24) / --fs-h2(18) / --fs-display(32)（v2 六档之外，需逐个看版面）。 */
+.titlebar,
+.game-rail,
+.statusbar,
+.rail--members,
+.center--lobby,
+.sidebar.map-drawer {
+  --bg-0: var(--stage);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: var(--line-2);
+  --text: var(--ink);
+  --muted: var(--ink-2);
+  --dim: var(--ink-3);
+  --tx-1: var(--ink);
+  --tx-2: var(--ink-2);
+  --tx-3: var(--ink-3);
+  --accent: var(--amber);
+  --cyan: var(--info);
+  --green: var(--ok);
+  --red: var(--bad);
+  --yellow: var(--warn);
+  --radius-sm: var(--r-sm);
+  --radius: var(--r-lg);
+  --fs-body: var(--fs-base);
+  --fs-caption: var(--fs-sm);
+  --fs-mono: var(--fs-sm);
+  --fs-2xs: var(--fs-micro);
+  --dur-fast: var(--dur-1);
+  --dur-base: var(--dur-2);
+  --dur-slow: var(--dur-3);
+  --dur-hover: var(--dur-1);
+  --dur-panel: var(--dur-3);
+  --ease-out: var(--ease);
+}
+

@@ -1,0 +1,212 @@
+/**
+ * 现状审计截图脚本：用 Electron 渲染真实构建产物（dist）+ 假数据，逐页截图并量测。
+ *
+ * 用法：
+ *   node_modules\.bin\electron scripts/audit-capture.cjs --size=1366x768
+ *   node_modules\.bin\electron scripts/audit-capture.cjs --size=1366x768 --only=lobby,ranked
+ *
+ * 输出：shots/audit/<宽x高>/<场景>.png + shots/audit/<宽x高>/metrics.json
+ * 不依赖窗口自动化；点击通过渲染进程内 DOM click 完成。
+ */
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { app, BrowserWindow } = require('electron');
+
+const profileDir = path.join(os.tmpdir(), 'esf-audit-' + process.pid);
+app.setPath('userData', profileDir);
+app.on('will-quit', () => {
+  try {
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  } catch {
+    /* 临时目录自己会回收 */
+  }
+});
+
+function argOf(name, fallback) {
+  const hit = process.argv.find((value) => value.startsWith('--' + name + '='));
+  return hit ? hit.slice(name.length + 3) : fallback;
+}
+
+const [width, height] = argOf('size', '1366x768').split('x').map(Number);
+const only = (argOf('only', '') || '').split(',').map((item) => item.trim()).filter(Boolean);
+const outRoot = path.join(__dirname, '..', 'shots', 'audit', width + 'x' + height);
+
+app.disableHardwareAcceleration();
+
+/* 场景表：name / scenario（决定 mock 数据）/ steps */
+const SCENES = [
+  { name: 'login', scenario: 'login', state: 'login', steps: [] },
+  { name: 'register', scenario: 'login', state: 'login', steps: [{ text: '注册' }] },
+  { name: 'login-nogamedir', scenario: 'login-nogamedir', state: 'login', steps: [] },
+  { name: 'lobby', scenario: 'dashboard', steps: [] },
+  { name: 'lobby-scrolled', scenario: 'dashboard', steps: [{ scroll: 420 }] },
+  { name: 'lobby-map-drawer', scenario: 'dashboard', steps: [{ nth: [1, '.game-tile'] }] },
+  { name: 'lobby-release-modal', scenario: 'update', steps: [] },
+  { name: 'ranked', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }] },
+  { name: 'ranked-queue', scenario: 'ranked-queue', steps: [{ nth: [1, '.nav-item'] }] },
+  { name: 'ranked-history', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { text: '战绩' }] },
+  { name: 'challenges', scenario: 'dashboard', steps: [{ nth: [2, '.nav-item'] }] },
+  { name: 'challenge-room', scenario: 'challenge-room', steps: [{ nth: [2, '.nav-item'] }] },
+  { name: 'challenge-invite', scenario: 'challenge-invite', steps: [{ nth: [2, '.nav-item'] }] },
+  { name: 'servers', scenario: 'dashboard', steps: [{ nth: [3, '.nav-item'] }] },
+  { name: 'assets', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }] },
+  { name: 'asset-detail', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }, { click: '.asset-row-main' }] },
+  { name: 'asset-upload', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }, { text: '上传' }] },
+  { name: 'admin', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }] },
+  { name: 'admin-reports', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }, { text: '举报' }] },
+  { name: 'admin-occupancy', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }, { text: '占用' }] },
+  { name: 'channel', scenario: 'dashboard', steps: [{ nth: [2, '.game-tile'] }] },
+  { name: 'dm', scenario: 'dashboard', steps: [{ nth: [3, '.game-tile'] }] },
+  { name: 'plugins', scenario: 'dashboard', steps: [{ nth: [4, '.game-tile'] }] },
+  { name: 'settings', scenario: 'dashboard', steps: [{ nth: [6, '.nav-item'] }] },
+  { name: 'member-profile', scenario: 'dashboard', steps: [{ click: '.rail--members .member-row' }] },
+  { name: 'challenge-result', scenario: 'challenge-result', steps: [] },
+  { name: 'ranked-result', scenario: 'ranked-result', steps: [{ nth: [1, '.nav-item'] }] },
+  { name: 'dialog-confirm', scenario: 'dashboard', steps: [{ nth: [2, '.game-tile'] }, { text: '举报' }] },
+  { name: 'releases-modal', scenario: 'dashboard', steps: [{ text: '版本记录' }] },
+];
+
+const METRICS = `
+(() => {
+  const round = (n) => Math.round(n);
+  const rect = (el) => { const r = el.getBoundingClientRect(); return { x: round(r.left), y: round(r.top), w: round(r.width), h: round(r.height) }; };
+  const sizes = new Map();
+  let under11 = 0;
+  let textNodes = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.offsetParent && el.tagName !== 'BODY') continue;
+    const hasText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!hasText) continue;
+    textNodes += 1;
+    const px = Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10;
+    sizes.set(px, (sizes.get(px) || 0) + 1);
+    if (px < 11) under11 += 1;
+  }
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .modal, [class*="modal"], [class*="drawer"], [class*="popover"], .toast'))
+    .filter((el) => el.offsetParent !== null)
+    .slice(0, 12)
+    .map((el) => ({ cls: String(el.className).slice(0, 70), role: el.getAttribute('role') || '', rect: rect(el) }));
+  const unnamedButtons = Array.from(document.querySelectorAll('button')).filter((el) => el.offsetParent !== null && !el.textContent.trim() && !el.getAttribute('aria-label') && !el.getAttribute('title')).length;
+  const unnamedInputs = Array.from(document.querySelectorAll('input, textarea, select')).filter((el) => el.offsetParent !== null && !el.getAttribute('aria-label') && !el.getAttribute('placeholder') && !el.id).length;
+  const center = document.querySelector('.center') || document.querySelector('.workspace');
+  const authCard = document.querySelector('.auth-card');
+  const authPanel = document.querySelector('.auth-panel');
+  const doc = document.documentElement;
+  return {
+    viewport: { w: innerWidth, h: innerHeight },
+    doc: { scrollW: doc.scrollWidth, scrollH: doc.scrollHeight, overflowX: doc.scrollWidth > innerWidth },
+    center: center ? { clientH: center.clientHeight, scrollH: center.scrollHeight, scrollTop: round(center.scrollTop) } : null,
+    auth: authCard ? { rect: rect(authCard), bottomGap: round(innerHeight - authCard.getBoundingClientRect().bottom), panelOverflow: authPanel ? authPanel.scrollHeight > authPanel.clientHeight : null } : null,
+    text: { elements: textNodes, under11px: under11, sizes: Array.from(sizes.entries()).sort((a, b) => a[0] - b[0]).map(([px, n]) => px + 'px×' + n) },
+    dialogs,
+    a11y: { unnamedButtons, unnamedInputs },
+    active: document.querySelector('.nav-item.is-active')?.textContent?.trim() || null,
+    heading: (document.querySelector('.hero-title, .workspace h1, .ranked-hero h1')?.textContent || '').trim().slice(0, 40),
+  };
+})()
+`;
+
+async function runStep(win, step) {
+  const js = (expr) => win.webContents.executeJavaScript(expr);
+  if (step.click) {
+    const res = await js(`(() => { const el = document.querySelector(${JSON.stringify(step.click)}); if (!el) return 'missing'; el.click(); return 'ok'; })()`);
+    console.log('  click', step.click, '=', res);
+  } else if (step.nth) {
+    const [index, selector] = step.nth;
+    const res = await js(`(() => { const el = document.querySelectorAll(${JSON.stringify(selector)})[${Number(index)}]; if (!el) return 'missing'; el.click(); return 'ok'; })()`);
+    console.log('  nth', index, selector, '=', res);
+  } else if (step.text) {
+    const res = await js(`(() => {
+      const needle = ${JSON.stringify(step.text)};
+      const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], [role="tab"], .nav-item, .game-tile, .member-row, .asset-row-main, .admin-section, .challenge-row, .server-row, li'));
+      const hit = candidates.find((el) => el.offsetParent !== null && (el.textContent || '').includes(needle));
+      if (!hit) return 'missing';
+      hit.click();
+      return 'ok:' + (hit.className || hit.tagName).toString().slice(0, 40);
+    })()`);
+    console.log('  text', step.text, '=', res);
+  } else if (step.scroll != null) {
+    await js(`(() => { const el = document.querySelector('.center') || document.querySelector('.workspace') || document.scrollingElement; if (el) el.scrollTop = ${Number(step.scroll)}; return el ? el.scrollTop : -1; })()`);
+  } else if (step.eval) {
+    const res = await js(step.eval);
+    console.log('  eval =', JSON.stringify(res));
+  }
+  await new Promise((resolve) => setTimeout(resolve, step.wait || 650));
+}
+
+let win = null;
+let logs = [];
+
+function ensureWindow() {
+  if (win) return win;
+  win = new BrowserWindow({
+    width,
+    height,
+    show: true,
+    frame: false,
+    backgroundColor: '#06070b',
+    webPreferences: {
+      preload: path.join(__dirname, 'audit-preload.cjs'),
+      contextIsolation: true,
+      sandbox: false,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.moveTop();
+  win.webContents.on('console-message', (_event, level, message) => {
+    if (level >= 2) logs.push(message.slice(0, 160));
+  });
+  return win;
+}
+
+async function captureScene(scene) {
+  ensureWindow();
+  logs = [];
+
+  const target = path.join(__dirname, '..', 'dist', 'index.html');
+  const search = '?audit=' + encodeURIComponent(scene.scenario || 'dashboard') + '&state=' + encodeURIComponent(scene.state || 'dashboard');
+  await win.loadFile(target, { search });
+  await new Promise((resolve) => setTimeout(resolve, 1900));
+
+  for (const step of scene.steps) await runStep(win, step);
+  await new Promise((resolve) => setTimeout(resolve, 350));
+
+  win.webContents.invalidate();
+  await win.webContents.capturePage();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const image = await win.webContents.capturePage();
+  fs.mkdirSync(outRoot, { recursive: true });
+  const file = path.join(outRoot, scene.name + '.png');
+  fs.writeFileSync(file, image.toPNG());
+
+  let metrics = null;
+  try {
+    metrics = await win.webContents.executeJavaScript(METRICS);
+  } catch (err) {
+    metrics = { error: String(err.message || err) };
+  }
+  metrics.console = logs.slice(0, 12);
+  console.log('saved', scene.name, logs.length ? '(console ' + logs.length + ')' : '');
+  return metrics;
+}
+
+app.whenReady().then(async () => {
+  const all = {};
+  const list = only.length ? SCENES.filter((scene) => only.includes(scene.name)) : SCENES;
+  for (const scene of list) {
+    try {
+      all[scene.name] = await captureScene(scene);
+    } catch (err) {
+      all[scene.name] = { error: String(err && err.message ? err.message : err) };
+      console.log('FAILED', scene.name, all[scene.name].error);
+    }
+  }
+  const metricsFile = path.join(outRoot, only.length ? 'metrics-' + only.join('_') + '.json' : 'metrics.json');
+  fs.writeFileSync(metricsFile, JSON.stringify(all, null, 2));
+  console.log('metrics', metricsFile);
+  setTimeout(() => process.exit(0), 80);
+});
