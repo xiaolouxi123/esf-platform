@@ -19,10 +19,17 @@ const DEFAULTS = {
 
 async function getPlatformSettings() {
   try {
-    const rows = await q('SELECT setting_key, setting_value FROM platform_settings');
+    const rows = await q('SELECT setting_key, setting_value, updated_at FROM platform_settings');
     const map = Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value]));
+    const updatedAt = Object.fromEntries(rows.map((row) => [row.setting_key, row.updated_at]));
+    // 公告来源：库里管理员写的算 admin；库里没有这一行才回落 env（env）；管理员主动清空（空串）保持为空、来源 none。
+    const hasDbRow = map.notice !== undefined && map.notice !== null;
+    const adminNotice = hasDbRow ? String(map.notice) : '';
+    const noticeSource = adminNotice ? 'admin' : !hasDbRow && env.notice ? 'env' : 'none';
     return {
-      notice: map.notice ?? env.notice ?? DEFAULTS.notice,
+      notice: hasDbRow ? adminNotice : env.notice ?? DEFAULTS.notice,
+      noticeSource,
+      noticeUpdatedAt: noticeSource === 'admin' ? updatedAt.notice || null : null,
       maintenance: String(map.maintenance ?? '') === '1' || Boolean(env.maintenance),
       maintenanceText: map.maintenance_text || DEFAULTS.maintenanceText,
       latestVersion: map.release_latest_version || env.latestVersion,
@@ -33,6 +40,8 @@ async function getPlatformSettings() {
   } catch {
     return {
       notice: env.notice || DEFAULTS.notice,
+      noticeSource: env.notice ? 'env' : 'none',
+      noticeUpdatedAt: null,
       maintenance: Boolean(env.maintenance),
       maintenanceText: DEFAULTS.maintenanceText,
       latestVersion: env.latestVersion,

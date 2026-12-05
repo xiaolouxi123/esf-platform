@@ -275,9 +275,10 @@ test('fail-open paths record verify_timeout=1 (AC-R6-4)', () => {
 });
 
 test('plugins report their running builds', () => {
-  // auth/test_ranked 0.69；lock 自 0.65 起未改动，二进制直接复用
-  assert.match(source, /#define BUILD "0\.69"/, 'auth 构建号必须是 0.69');
-  assert.match(lockSource, /#define BUILD "0\.65"/, 'lock 构建号必须与线上 0.65 包一致');
+  // 包版本取自 esf_platform_auth.sma 的 BUILD（amxx/tools/build-current.ps1:45-51）；lock 本轮给排位分支补了 spectate 例外 → 二进制变了 → 包版本必须一起递增到 0.70：114 的 ESFAmxxUpdate 先比对版本（docs/kb/pattern/release-amxx.md:29），沿用 0.69 重发不会生效；scripts/publish-amxx.ps1:83-88 对「同版本 + 内容不同」直接抛错。
+  // 部署时必须同步 AMXX_EXPECTED_PLATFORM_AUTH=0.70 与 AMXX_EXPECTED_RANKED_LOCK=0.70，否则插件中心会显示 drift（正确的告警，不是故障）。
+  assert.match(source, /#define BUILD "0\.70"/, 'auth 构建号必须是 0.70');
+  assert.match(lockSource, /#define BUILD "0\.70"/, 'lock 构建号必须是 0.70');
   assert.match(source, /#define VERSION "1\.2\.0"/, 'auth 版本必须是 1.2.0');
-  assert.match(lockSource, /#define VERSION "1\.3\.0"/, 'lock 版本必须是 1.3.0');
+  assert.match(lockSource, /#define VERSION "1\.4\.0"/, 'lock 版本必须是 1.4.0');
 });

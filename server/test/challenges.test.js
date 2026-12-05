@@ -193,6 +193,11 @@ test('约战：建房、邀请、接受、准备、开赛、关闭', async () =>
   assert.equal(liveServer.locked, true);
   assert.equal(liveServer.canJoin, false);
   assert.equal(liveServer.canSpectate, true);
+  // 房间顶层观战位（/api/servers 新增）：约战房给数字上限；摘要补 map / status
+  assert.equal(liveServer.spectatorLimit, 4);
+  assert.equal(typeof liveServer.spectatorCount, 'number');
+  assert.equal(liveServer.challenge.status, 'live');
+  assert.ok('map' in liveServer.challenge, '约战房摘要应带 map');
 
   const blockedJoin = await api('POST', '/api/launch-token', {
     token: tokens[3],

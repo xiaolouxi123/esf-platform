@@ -159,6 +159,14 @@ test('GET /api/servers：返回种子服务器', async () => {
   assert.ok(seeded, '缺少 fcx-1v1-1');
   assert.equal(seeded.ip, '114.132.84.150');
   assert.equal(seeded.port, 27016);
+  // 房间顶层观战位：没有平台观战位概念的房 limit 为 null，有则为数字
+  for (const row of res.body.data.servers) {
+    assert.equal(typeof row.spectatorCount, 'number', `${row.serverKey} 顶层观战人数应为数字`);
+    assert.ok(
+      row.spectatorLimit === null || typeof row.spectatorLimit === 'number',
+      `${row.serverKey} 顶层观战上限应为数字或 null`
+    );
+  }
 });
 
 test('直连查询：地址格式错误返回 400（不能挂住请求）', async () => {
@@ -478,6 +486,8 @@ test('运营设置：公告与维护模式可改，普通玩家无权', async ()
   assert.equal(config.body.data.notice, '测试公告：今晚 20 点维护');
   assert.equal(config.body.data.maintenance, true);
   assert.equal(config.body.data.maintenanceText, '维护到 21 点');
+  assert.equal(config.body.data.noticeSource, 'admin', '管理员写的公告来源应为 admin');
+  assert.ok(config.body.data.noticeUpdatedAt, '管理员公告应带更新时间');
 
   const reset = await api('PATCH', '/api/admin/platform', {
     token: ownerToken,
@@ -486,6 +496,7 @@ test('运营设置：公告与维护模式可改，普通玩家无权', async ()
   assert.equal(reset.status, 200);
   const after = await api('GET', '/api/config');
   assert.equal(after.body.data.maintenance, false);
+  assert.equal(after.body.data.noticeSource, 'none', '管理员清空公告后来源应为 none（不回落 env）');
 });
 test('连服 Token：未知服务器 404', async () => {
   const res = await api('POST', '/api/launch-token', {
@@ -546,6 +557,21 @@ test('连服 Token：比赛服已经开打时，后来的人不能签加入，�
   });
   assert.equal(spectate.status, 200, JSON.stringify(spectate.body));
   assert.equal(spectate.body.data.purpose, 'spectate');
+
+  // 列表里的观战闸门必须与签发规则一致（客户端据此渲染观战按钮）：
+  // 有人在对打 → canSpectate 为真；任何一行都不能只因为「有排位行」就为真。
+  const gateList = await api('GET', '/api/servers', { token: accessToken });
+  const playingRow = gateList.body.data.servers.find((item) => item.serverKey === 'fcx-1v1-1');
+  assert.equal(playingRow.canSpectate, true, '比赛服已有 3 人在打，必须给出观战入口');
+  for (const row of gateList.body.data.servers) {
+    const arenaBusy = Boolean(row.arena && row.arena.phase !== 'idle' && row.arena.joinMode !== 'locked');
+    const playing = Boolean(row.isMatch && Number(row.players) >= 2);
+    assert.equal(
+      row.canSpectate,
+      Boolean(row.challenge || arenaBusy || playing),
+      `server ${row.serverKey} 的 canSpectate 与签发规则不一致`
+    );
+  }
 
   await q(
     `UPDATE server_status st JOIN servers s ON s.id = st.server_id

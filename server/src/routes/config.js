@@ -44,6 +44,8 @@ router.get('/config', async (req, res, next) => {
       ok: true,
       data: {
         notice: platform.notice,
+        noticeSource: platform.noticeSource || 'none',
+        noticeUpdatedAt: platform.noticeUpdatedAt || null,
         maintenance: platform.maintenance,
         maintenanceText: platform.maintenanceText,
         minLauncherVersion: env.minLauncherVersion,

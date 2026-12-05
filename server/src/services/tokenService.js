@@ -16,7 +16,7 @@ const { q, one } = require('../db');
 const env = require('../env');
 const { notFound, badRequest, ApiError } = require('../lib/errors');
 const { canEnterServer } = require('./ranked');
-const { challengeAccess } = require('./challenges');
+const { challengeAccess, joinSpectate } = require('./challenges');
 const { ensureTicket, maybeCreateArenaMatch, getArenaState } = require('./arena');
 
 async function requireServer(serverKey) {
@@ -51,10 +51,10 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
   if (purpose === 'spectate') {
     if (challenge.active) {
       if (challenge.participant) throw badRequest('参赛玩家不能以观战身份进入');
-      await q(
-        'INSERT IGNORE INTO challenge_spectators (room_id, user_id) VALUES (?, ?)',
-        [challenge.room.id, userId]
-      );
+      // 统一走 joinSpectate：它用 FOR UPDATE 校验 4 人上限。
+      // 过去这里裸 INSERT IGNORE，会绕过上限（正常客户端先调 /challenges/:id/spectate 所以没暴露，
+      // 但直接调 /api/launch-token 就能突破）。
+      await joinSpectate(userId, challenge.room.id);
     } else if (arenaBusy) {
       if (arena.participant) throw badRequest('参赛玩家不能以观战身份进入');
       if (arena.joinMode === 'locked') {
@@ -63,7 +63,7 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
     } else if (playing) {
       // 比赛服已开局但没有平台比赛记录：允许以原生观战进入，不占参赛席位
     } else {
-      throw badRequest('这台服务器当前没有进行中的比赛或约战');
+      throw badRequest('公开服与新手房不支持观战，请在比赛服观战');
     }
   } else if (challenge.active) {
     if (!challenge.participant) {

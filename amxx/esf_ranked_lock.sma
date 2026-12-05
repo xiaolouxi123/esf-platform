@@ -23,8 +23,8 @@
 #include <sqlx>
 
 #define PLUGIN  "ESF Ranked Lock"
-#define VERSION "1.3.0"
-#define BUILD "0.65"
+#define VERSION "1.4.0"
+#define BUILD "0.70"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_CHECK 3100
@@ -350,6 +350,16 @@ public OnLockChecked(failstate, Handle:query, error[], errnum, data[], dataSize)
     }
 
     if (hasMatch > 0 && isPlayer == 0) {
+        // 与约战分支对称：持 spectate 令牌的人放行并切到观战。
+        // 过去这里无条件踢人，而上面的 has_match 子查询又不区分 match_type
+        // （擂台局同样写在 ranked_matches 里），于是擂台与排位的观战者
+        // 进服约 1.5 秒后必然被 RANKED_LOCKED 踢掉。
+        if (equal(purpose, "spectate")) {
+            set_user_info(id, "_platform_spectator", "1");
+            client_cmd(id, "spectate");
+            client_print(id, print_chat, "[排位] 你正在观战本场排位赛");
+            return;
+        }
         rejectPlayer(id, "本服务器正在进行排位赛，只有本场参赛玩家可以进入", "RANKED_LOCKED");
     }
 }
