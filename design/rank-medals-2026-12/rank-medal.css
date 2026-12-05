@@ -1,0 +1,57 @@
+/* 段位奖杯动效：整体悬浮、杯身高光扫、光环转、气场呼吸、火焰摇曳、星闪、碎晶闪 */
+.rank-medal { overflow: visible; transition: transform var(--dur-hover) var(--ease-out); }
+.rank-medal:hover { transform: translateY(-2px) scale(1.04); }
+
+.rt-root, .rt-aura, .rt-ring, .rt-ring2, .rt-flame, .rt-crown, .rt-star, .rt-shine, .rt-sweep, .rt-spark, .rt-shard, .rt-gem {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rt-root { animation: rt-float 5.6s var(--ease-in-out) infinite; }
+.rt-aura { animation: rt-pulse 4.2s var(--ease-in-out) infinite; }
+.rt-ring { animation: rt-spin 26s linear infinite; opacity: 0.6; }
+.rt-ring2 { animation: rt-spin 40s linear infinite reverse; opacity: 0.75; }
+.rt-flame { transform-origin: 50% 100%; animation: rt-flicker 1.7s var(--ease-in-out) infinite; }
+.rt-crown { animation: rt-bob 3.4s var(--ease-in-out) infinite; }
+.rt-star { animation: rt-twinkle 3s var(--ease-in-out) infinite; }
+.rt-shine { animation: rt-sweep 3.8s var(--ease-in-out) infinite; }
+.rt-sweep { animation: rt-sweep 5.2s var(--ease-in-out) infinite 1.2s; }
+.rt-spark { animation: rt-twinkle 2.4s var(--ease-in-out) infinite; }
+.rt-shard { animation: rt-twinkle 2.8s var(--ease-in-out) infinite; }
+.rt-gem { animation: rt-glint 2.6s var(--ease-in-out) infinite; }
+
+@keyframes rt-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.8px); } }
+@keyframes rt-spin { to { transform: rotate(360deg); } }
+@keyframes rt-pulse { 0%, 100% { opacity: 0.62; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes rt-flicker {
+  0%, 100% { transform: scale(1, 1); opacity: 0.82; }
+  33% { transform: scale(0.95, 1.08); opacity: 1; }
+  66% { transform: scale(1.04, 0.95); opacity: 0.88; }
+}
+@keyframes rt-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.4px); } }
+@keyframes rt-twinkle { 0%, 100% { opacity: 0.5; transform: scale(0.86); } 45% { opacity: 1; transform: scale(1.12); } }
+@keyframes rt-glint { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes rt-sweep {
+  0%, 12% { opacity: 0; transform: translateX(-46px); }
+  30% { opacity: 1; }
+  55%, 100% { opacity: 0; transform: translateX(46px); }
+}
+
+.app-root.is-static-motion .rt-root,
+.app-root.is-static-motion .rt-aura,
+.app-root.is-static-motion .rt-ring,
+.app-root.is-static-motion .rt-ring2,
+.app-root.is-static-motion .rt-flame,
+.app-root.is-static-motion .rt-crown,
+.app-root.is-static-motion .rt-star,
+.app-root.is-static-motion .rt-shine,
+.app-root.is-static-motion .rt-sweep,
+.app-root.is-static-motion .rt-spark,
+.app-root.is-static-motion .rt-shard,
+.app-root.is-static-motion .rt-gem { animation: none; }
+.app-root.is-static-motion .rank-medal:hover { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-root, .rt-aura, .rt-ring, .rt-ring2, .rt-flame, .rt-crown, .rt-star, .rt-shine, .rt-sweep, .rt-spark, .rt-shard, .rt-gem { animation: none; }
+  .rank-medal:hover { transform: none; }
+}

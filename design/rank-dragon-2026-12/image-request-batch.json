@@ -1,0 +1,46 @@
+{
+  "requests": [
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A confident young martial artist in a blue training gi, black spiky hair, in a fighting stance with one fist forward and the other chambered at his waist. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #6fd3a3 aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-fighter"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A champion fighter with a golden championship belt slung over his shoulder, muscular arms crossed, short black hair, confident grin. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #46c7ff aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-champion"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. An old turtle hermit martial arts master, bald head, white bushy beard and eyebrows, dark sunglasses, orange training gi, a large turtle shell on his back. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #a78bfa aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-turtle"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. An old crane school martial arts master, long white hair tied back, long white beard, pale blue robe, one hand raised in a crane beak gesture. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #ffd166 aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-crane"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A divine warrior surrounded by a glowing halo, silver-white spiky hair, white and gold robe, calm transcendent expression. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #ff4d8d aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-divine"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A Kaioshin deity, purple skin, white spiky hair, long pointed ears, white and purple robe with a sash, small earrings, serene expression. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #67e8f9 aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-kaio"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A God of Destruction, purple cat-like humanoid, large pointed ears, golden ear rings, yellow eyes, dark blue and gold Egyptian-style armor, arms crossed, menacing smirk. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing #b45cff aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-destroyer"
+    }
+  ]
+}

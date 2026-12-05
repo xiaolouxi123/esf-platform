@@ -1,0 +1,22 @@
+{
+  "requests": [
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. An original old martial arts master: weathered face with a long grey braid down his back, bushy grey eyebrows, a tortoise-shell shoulder guard over a dark green robe, a wooden gourd hanging at his belt, one hand raised in a calm open-palm guard. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing violet aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-turtle"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. An original young warrior with a short silver-white undercut hairstyle and a jagged scar across his left eyebrow, wearing a torn dark crimson battle coat with a high collar, arms tensed, fierce determined expression. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a blazing golden-orange flame aura rising behind him, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-super"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. An original serene celestial official with pale lavender skin, a tall golden crown, long flowing white hair, and a layered white and cyan ceremonial robe with a long sash, one hand raised with a small glowing orb floating above the palm. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing cyan aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-kaio"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+/* 段位徽章（龙珠体系 · 实时 3D）：画布由组件自己渲染，这里只管布局与悬停 */
+.rank-medal {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: visible;
+  transition: transform var(--dur-hover, 140ms) var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.rank-medal canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rank-medal-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+.rank-medal:hover { transform: translateY(-2px); }
+.is-static-motion .rank-medal:hover { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-medal:hover { transform: none; }
+}

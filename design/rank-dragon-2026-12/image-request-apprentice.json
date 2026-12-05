@@ -1,0 +1,10 @@
+{
+  "requests": [
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A teenage martial arts student in an orange training gi with a red headband tied around his forehead, black spiky hair, fists clenched at his sides, eager expression. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing warm bronze aura behind the character, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-apprentice"
+    }
+  ]
+}

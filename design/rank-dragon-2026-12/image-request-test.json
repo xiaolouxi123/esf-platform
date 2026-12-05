@@ -1,0 +1,16 @@
+{
+  "requests": [
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A young village boy in a simple worn training gi, short messy black hair, gentle but determined expression, a plain wooden staff resting on his shoulder. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a soft glowing sage-green aura behind him, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-villager"
+    },
+    {
+      "prompt": "3D rendered character bust portrait for the face of a game rank medal, anime fighting-game art style. A Super Saiyan warrior with spiky golden hair standing straight up, golden eyebrows, teal eyes, orange and blue fighting outfit, intense shouting expression, fists clenched. Head and shoulders centered in the square frame, dramatic rim lighting, deep dark background with a blazing golden aura and small lightning sparks behind him, glossy high-detail 3D render, full-bleed square illustration.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "esf-rank-super"
+    }
+  ]
+}
