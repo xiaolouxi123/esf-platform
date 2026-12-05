@@ -2,7 +2,7 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-11-11T06:37:00+08:00
+updated: 2026-12-05T18:50:00+08:00
 ---
 
 # ESF 平台知识库
@@ -29,6 +29,7 @@ updated: 2026-11-11T06:37:00+08:00
 | [[account-security]] | 登录锁定、忘记密码、QQ 邮箱绑定、管理台重置 |
 | [[maintenance-channel]] | 114 免 RDP 维护通道：ops_jobs 命令队列与 pull agent |
 | [[ranked-challenge]] | 排位/约战业务规则：战绩历史、结算弹窗、按天房号、guest 与排位锁 |
+| [[rank-medal]] | 天梯段位徽章：实时 3D 金属勋章（three/WebGL）、10 张立绘、5 处调用点 |
 | [[challenge-limits]] | 约战限制（0.5.23）：只开单挑 1、单局 15 分钟、到点按比分结算 |
 | [[anti-occupy-06]] | 0.6 反占服与成员面板：AFK 判负、观战 4 人、锁服排队、可收缩面板、占用看板 |
 | [[amxx-plugins]] | AMXX 插件：UTF-8 构建、日志语言、构建心跳、自动更新管线 |

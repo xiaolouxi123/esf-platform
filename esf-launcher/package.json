@@ -26,7 +26,8 @@
     "electron-updater": "^6.8.3",
     "goldsrc-query": "^1.1.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -114,5 +115,5 @@
       "shortcutName": "ESF 平台"
     }
   },
-  "version": "0.6.65"
+  "version": "0.6.66"
 }

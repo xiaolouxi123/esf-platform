@@ -13735,36 +13735,31 @@ select:focus {
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* 奖章动效：光环转、宝珠浮、翼呼吸、星闪、高光扫 */
-.rm-aura-ring, .rm-aura, .rm-wings, .rm-halo, .rm-crown, .rm-bolts, .rm-orb, .rm-shine, .rm-star {
-  transform-box: fill-box;
-  transform-origin: center;
+/* 段位徽章（龙珠体系 · 实时 3D）：画布由组件自己用 WebGL 渲染，这里只管布局与悬停 */
+.rank-medal {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: visible;
+  transition: transform var(--dur-hover, 140ms) var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
-
-.rm-aura-ring { animation: rm-spin 26s linear infinite; opacity: 0.55; }
-.rm-halo { animation: rm-pulse 4.2s var(--ease-in-out) infinite; }
-.rm-orb { animation: rm-float 5.5s var(--ease-in-out) infinite; }
-.rm-wings { animation: rm-wing 6s var(--ease-in-out) infinite; }
-.rm-crown { animation: rm-twinkle 3.4s var(--ease-in-out) infinite; }
-.rm-bolts { animation: rm-twinkle 2.6s var(--ease-in-out) infinite 0.4s; }
-.rm-shine { animation: rm-sweep 3.8s var(--ease-in-out) infinite; }
-.rm-star { animation: rm-twinkle 3s var(--ease-in-out) infinite; }
-.rm-star:nth-of-type(2) { animation-delay: 0.4s; }
-.rm-star:nth-of-type(3) { animation-delay: 0.8s; }
-.rm-star:nth-of-type(4) { animation-delay: 1.2s; }
-.rm-star:nth-of-type(5) { animation-delay: 1.6s; }
-
-@keyframes rm-spin { to { transform: rotate(360deg); } }
-@keyframes rm-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.2px); } }
-@keyframes rm-pulse { 0%, 100% { opacity: 0.32; transform: scale(0.96); } 50% { opacity: 0.72; transform: scale(1.05); } }
-@keyframes rm-wing { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-1.6px) scale(1.02); } }
-@keyframes rm-twinkle { 0%, 100% { opacity: 0.55; } 45% { opacity: 1; } }
-@keyframes rm-sweep {
-  0% { opacity: 0; transform: translate(-14px, 10px) rotate(-18deg); }
-  35% { opacity: 0.9; }
-  70% { opacity: 0; transform: translate(14px, -10px) rotate(-18deg); }
-  100% { opacity: 0; }
+.rank-medal canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
+.rank-medal-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+.rank-medal:hover { transform: translateY(-2px); }
+.is-static-motion .rank-medal:hover { transform: none; }
 
 /* 本地对局弹层：模式切换沿用大厅 hero 的蓝/橙选中色 */
 .local-modal .mode-switch {
@@ -13836,15 +13831,6 @@ select:focus {
   background: linear-gradient(180deg, #ffb877, #ff5d1f);
   box-shadow: 0 8px 20px rgba(255, 93, 31, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
-
-.app-root.is-static-motion .rm-aura-ring,
-.app-root.is-static-motion .rm-halo,
-.app-root.is-static-motion .rm-orb,
-.app-root.is-static-motion .rm-wings,
-.app-root.is-static-motion .rm-crown,
-.app-root.is-static-motion .rm-bolts,
-.app-root.is-static-motion .rm-shine,
-.app-root.is-static-motion .rm-star { animation: none; }
 
 @media (max-height: 820px) {
   .deck-rank { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
@@ -17605,12 +17591,6 @@ select:focus {
 @media (prefers-reduced-motion: reduce) {
   .page-stage-art,
   .page-stage-glow { animation: none !important; }
-}
-/* hero 不再自带卡片底：舞台在页面层，hero 只做排版 */
-.hero--dragon {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }
 
 
@@ -21488,38 +21468,7 @@ button.eyebrow-status:hover {
 
 
 
-/* ============================ 大厅重做 · 天梯段位当主角（2026-12-05） ============================ */
-/* 方向（用户拍板）：首屏主角是天梯段位；hero 保留海报、去掉四个数字；在线房间收窄成右列；约战降级到天梯下方。
-   结构：.lobby-main 两栏 —— 左 .lobby-main-rank（天梯卡 + 约战卡，单列堆叠），右 .lobby-main-side（在线房间）。
-   匹配中（.is-match）时天梯卡不渲染，房间占满整行。 */
-.lobby-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-/* 保持原来「快捷卡」在 .center 里的位置（原来 .center > .quick-cards 是 order: 3） */
-.center--lobby > .lobby-main { order: 3; }
-.lobby-main.is-match { grid-template-columns: minmax(0, 1fr); }
-.lobby-main.is-match .lobby-main-rank { display: none; }
-.lobby-main-rank,
-.lobby-main-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-/* 天梯 | 约战 原来并排（1.3fr / 1fr），现在在天梯主区里上下堆叠 */
-.lobby-main-rank .quick-cards--deck { grid-template-columns: minmax(0, 1fr); }
-/* 房间收窄：两列卡片改单列 */
-.lobby-main-side .lobby-rooms { grid-template-columns: minmax(0, 1fr); }
-/* ===== v2 窄屏（02 §3.8，≤1200px）：大厅/排位内容栅格改单栏 ===== */
 @media (max-width: 1200px) {
-  /* 大厅：房间列上来先给（1100 参考稿是「hero → 在线房间 → 天梯」） */
-  .lobby-main {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lobby-main-side { order: -1; }
   /* 排位页的「我的战绩」靠 height:100% 内部滚动，改单栏会压垮列表，
      所以这里保留两栏；窄屏只收窄右列宽度。 */
   .ranked-page > .ranked-grid {
@@ -21542,136 +21491,17 @@ button.eyebrow-status:hover {
   }
 }
 
-/* ============================ 0.6.66 大厅 v3：hero 回卡片 + 一屏放下 ============================ */
-/* 用户拍板（m00835）：顶部 hero 恢复成卡片；左下「天梯 + 约战」合成一张内容卡；
-   大厅一屏放下，不靠滚一半露出半截；公告收成两行，全文进弹层。 */
-.center--lobby {
-  height: 100%;
-  overflow: hidden;
-  gap: 12px;
-}
-/* hero 卡片：图是卡片里的一层"画"，不是整卡壁纸。
-   0.6.66 修订：原来的四层 background 图会把龙喷火线切在圆角边上、底边还留一道硬边，
-   看着像半透明框贴了张照片。现在图缩进 1px、四周用遮罩溶进面板，框只留一条发丝线。 */
-.center--lobby .hero.hero--dragon {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  flex: 0 0 auto;
-  min-height: 0;
-  height: clamp(192px, 26vh, 248px);
-  padding: 18px 24px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  border-radius: var(--r-lg, 18px);
-  background-color: #0a0e15;
-  background-image: none;
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  justify-content: space-between;
-  gap: 10px;
-}
-/* 画面层：卡片里的一块舞台图，左边缘横向淡出、叠在面板底上 */
-.center--lobby .hero.hero--dragon .hero-stage-art {
-  position: absolute;
-  inset: 1px;
-  border-radius: calc(var(--r-lg, 18px) - 1px);
-  pointer-events: none;
-  z-index: -1;
-  background: url('./assets/hero-dragon.webp') 62% 40% / cover no-repeat;
-  filter: saturate(1.02) contrast(1.04) brightness(0.84);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 16%, rgba(0, 0, 0, 0.6) 36%, #000 56%, #000 80%, rgba(0, 0, 0, 0.3) 94%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 16%, rgba(0, 0, 0, 0.6) 36%, #000 56%, #000 80%, rgba(0, 0, 0, 0.3) 94%, transparent 100%);
-}
-/* 压暗与暖光：压在画面之上、文字之下，边缘收在 1px 内 */
-.center--lobby .hero.hero--dragon .hero-stage-shade {
-  position: absolute;
-  inset: 1px;
-  border-radius: calc(var(--r-lg, 18px) - 1px);
-  pointer-events: none;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, rgba(10, 14, 21, 0.92) 0%, rgba(10, 14, 21, 0.8) 30%, rgba(10, 14, 21, 0.38) 52%, rgba(10, 14, 21, 0) 76%),
-    linear-gradient(0deg, #0a0e15 0%, rgba(10, 14, 21, 0.96) 12%, rgba(10, 14, 21, 0.62) 26%, rgba(10, 14, 21, 0.24) 42%, transparent 64%),
-    linear-gradient(180deg, rgba(10, 14, 21, 0.82) 0%, rgba(10, 14, 21, 0.34) 10%, rgba(10, 14, 21, 0.08) 22%, transparent 40%),
-    radial-gradient(120% 150% at 74% 44%, transparent 34%, rgba(7, 10, 16, 0.38) 76%, rgba(7, 10, 16, 0.66) 100%),
-    radial-gradient(560px 240px at 72% 48%, rgba(255, 138, 31, 0.07), transparent 76%);
-}
-/* 文字列只占左半边，右边留给画面 */
-.center--lobby .hero.hero--dragon .hero-content,
-.center--lobby .hero.hero--dragon .hero-foot {
-  position: relative;
-  z-index: 1;
-}
-.center--lobby .hero.hero--dragon .hero-content {
-  max-width: 54%;
-}
-.center--lobby .hero.hero--dragon .hero-foot {
-  max-width: 100%;
-}
-.center--lobby .hero.hero--dragon .hero-title {
-  font-size: clamp(26px, 3.4vh, 34px);
-}
-/* 左下两张卡合成一张内容卡：外层一张壳，内部发丝线分区 */
-.center--lobby .lobby-main {
-  flex: 1 1 auto;
-  min-height: 0;
-  align-items: stretch;
-  gap: 12px;
-}
-.center--lobby .lobby-main-rank,
-.center--lobby .lobby-main-side {
-  min-height: 0;
-  overflow: hidden;
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--r-lg, 18px);
-  background: var(--surface, rgba(14, 17, 24, 0.78));
-}
-.center--lobby .lobby-main-rank .quick-cards--deck {
-  gap: 0;
-  min-height: 0;
-}
-.center--lobby .lobby-main-rank .quick-card--deck {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  min-height: 0;
-}
-.center--lobby .lobby-main-rank .quick-card--challenge {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-}
-/* 右列房间：一屏只放得下 3 间，剩下的走「全部」 */
-.center--lobby .lobby-main-side {
-  gap: 8px;
-}
-.center--lobby .lobby-main-side .section {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  gap: 8px;
-}
-.center--lobby .lobby-main-side .lobby-rooms {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  align-content: start;
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room {
-  padding: 10px 12px;
-}
 /* 公告压成底部一条，全文进弹层 */
 .center--lobby .feed--compact {
   flex: 0 0 auto;
 }
 .center--lobby .feed--compact .feed-col {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
+  height: auto;
+  gap: 12px;
   padding: 8px 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
@@ -21701,6 +21531,23 @@ button.eyebrow-status:hover {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+.center--lobby .feed--compact .feed-more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  align-self: center;
+  margin: 0 0 0 2px;
+}
+.center--lobby .feed--compact .feed-more svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.center--lobby .feed--compact .feed-tag--notice {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .center--lobby .feed--compact .feed-assets {
   display: none;
@@ -21832,73 +21679,6 @@ button.eyebrow-status:hover {
   color: var(--ink-3, #8d95a7);
 }
 
-/* 修正：公告条必须是「标题在左、公告在右」的一行 */
-.center--lobby .feed--compact .feed-col {
-  flex-direction: row;
-  height: auto;
-}
-/* 修正：右列三间房要正好装下，不留半截按钮 */
-.center--lobby .lobby-main-side .lobby-rooms {
-  gap: 8px;
-}
-.center--lobby .lobby-main-side .lobby-room {
-  padding: 8px 11px 7px;
-}
-.center--lobby .lobby-main-side .lobby-room-meta {
-  margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.center--lobby .lobby-main-side .lobby-room footer {
-  margin-top: 5px;
-}
-.center--lobby .lobby-main-side .lobby-join {
-  height: 26px;
-  min-width: 66px;
-}
-
-/* 修正：把 hero 再收 24px，公告条才不会被状态栏裁掉一行 */
-.center--lobby .hero.hero--dragon {
-  height: clamp(184px, 25vh, 248px);
-}
-.center--lobby .feed--compact .feed-col {
-  padding: 7px 12px;
-}
-.center--lobby .feed--compact .feed-text {
-  font-size: var(--fs-sm, 12px);
-  line-height: 1.5;
-  max-height: 3em;
-}
-
-/* 修正：公告条自然跟在内容卡后面（space-between 会把它挤到边界外） */
-.center--lobby {
-  justify-content: flex-start;
-}
-.center--lobby > .feed--compact {
-  min-height: 0;
-}
-
-/* 修正：.center:has(> .feed--compact) 的 space-between 特异性更高，必须同权重覆盖 */
-.center.center--lobby {
-  justify-content: flex-start;
-}
-
-/* 修正：公告正文交给 line-clamp，不再额外卡 max-height（会切字底） */
-.center--lobby .feed--compact .feed-text {
-  max-height: none;
-}
-.center--lobby .feed--compact .feed-more--inline {
-  flex: 0 0 auto;
-  margin-left: 4px;
-  padding: 2px 0;
-  font-size: var(--fs-micro);
-  color: var(--ink-3, #8d95a7);
-  white-space: nowrap;
-}
-.center--lobby .feed--compact .feed-more--inline:hover {
-  color: var(--ink, #f2f4f8);
-}
 
 
 /* ============================ 分页条 Pager ============================ */
@@ -22067,578 +21847,25 @@ html[data-motion="reduced"] .hero-embers {
 .look-choice.is-active { border-color: rgba(255, 138, 31, 0.55); background: rgba(255, 138, 31, 0.1); }
 .look-choice.is-active b { color: var(--amber); }
 
-/* ===== 窄屏大厅 hero 覆盖（必须放在 v3 之后才能压过固定高度）：
-   宽度不够时标题两行 + 标签折行会把三行动顶出卡片，改为高度跟内容、标题收小、标签单行。 ===== */
-@media (max-width: 1200px) {
-  .center--lobby .hero.hero--dragon {
-    height: auto;
-    min-height: 0;
-    padding: 16px 20px 14px;
-  }
-  .center--lobby .hero .hero-title {
-    font-size: var(--fs-xl, 28px);
-  }
-  .center--lobby .hero .hero-tags {
-    flex-wrap: nowrap;
-    overflow: hidden;
-    gap: 6px;
-  }
-  .center--lobby .hero .hero-tags > span {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-  .center--lobby .hero-content {
-    max-width: 66%;
+/* 大厅房间卡：观战 / 排队 / 加入 三个按钮成组 */
+@media (max-height: 1000px) {
+  .center--lobby .feed--compact .feed-text {
+    -webkit-line-clamp: 1;
+    max-height: 1.6em;
   }
 }
-
-@media (max-width: 1200px) {
-  /* 单栏后内容变长，允许纵向滚动，避免天梯卡被一屏规则裁掉 */
-  .center--lobby {
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-}
-
-@media (max-width: 1200px) {
-  /* 单栏后卡片不再抢一屏高度，按内容长，滚动交给 .center--lobby */
-  .center--lobby .lobby-main,
-  .center--lobby .lobby-main-rank,
-  .center--lobby .lobby-main-side,
-  .center--lobby .rank-card,
-  .center--lobby .rooms-card {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-}
-
-
-@media (max-width: 1200px) {
-  /* 窄屏第三块（天梯+约战）放不下时卡内滚动，不要压到公告条上 */
-  .center--lobby .lobby-main-rank {
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-}
-
-/* 高分辨率下两张卡会被等高拉伸：让内容自己吃掉剩余高度，不留空肚 */
-.center--lobby .lobby-main-rank {
-  display: flex;
-  flex-direction: column;
-}
-.center--lobby .lobby-main-rank .quick-card--challenge {
-  margin-top: auto;
-}
-.center--lobby .lobby-main-side .lobby-rooms {
-  align-content: stretch;
-  /* 行高至少装得下内容，富余高度再均分；写成 1fr 会在窗口变矮时把行压扁导致文字重叠 */
-  grid-auto-rows: minmax(min-content, 1fr);
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room {
-  align-self: stretch;
-}
-
-/* 高分辨率（>=820 高）下：卡片按内容收，剩余高度留在卡片与公告条之间，
-   公告条由 margin-top:auto 贴住内容区底部，避免卡片内部出现空肚 */
-@media (min-width: 1201px) and (min-height: 820px) {
-  .center--lobby .lobby-main {
-    flex: 0 0 auto;
-    align-items: flex-start;
-  }
-  .center--lobby .lobby-main-rank,
-  .center--lobby .lobby-main-side {
-    height: auto;
-    overflow: visible;
-  }
-  .center--lobby > .feed--compact {
-    margin-top: auto;
-  }
-}
-
-
-/* 左卡两段（天梯 / 约战）在等高卡片里上下分配，空白落在两段之间而不是卡底 */
-@media (min-width: 1201px) {
-  .center--lobby .lobby-main-rank .quick-cards--deck {
-    flex: 1 1 auto;
-    min-height: 0;
-    align-content: space-between;
-  }
-}
-
-/* ============================ 0.6.66 大厅 v4：左下排版重做（2026-12-05） ============================ */
-/* 用户反馈：左下这块松、约战通栏按钮像第二个主行动、房间卡三行一盒太空。
-   1) 天梯卡：去掉与卡头重复的「战绩与排行」按钮；徽章与文字之间加一道发丝分隔，
-      段位名/星级一行、分数与场次同基线、进度条与「距…」一起读。
-   2) 约战：说明 + 提示 + 通栏按钮压成一行，按钮降为 ghost 小号，主行动仍只有 hero 的快速匹配。
-   3) 在线房间：三张独立小盒改成一张列表（行间发丝线），卡底补一条统计/入口吃掉剩余高度。 */
-
-.center--lobby .lobby-main-rank .quick-card--ranked {
-  padding-bottom: 2px;
-}
-.center--lobby .deck-rank {
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 2px;
-}
-.center--lobby .deck-rank-body {
-  position: relative;
-  padding-left: 16px;
-  gap: 8px;
-}
-.center--lobby .deck-rank-body::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 3px;
-  bottom: 3px;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    rgba(255, 255, 255, 0.1) 16%,
-    rgba(255, 255, 255, 0.1) 84%,
-    transparent
-  );
-}
-.center--lobby .deck-rank-head {
-  gap: 9px;
-}
-.center--lobby .deck-rank .deck-score {
-  align-items: flex-end;
-  gap: 5px;
-}
-.center--lobby .deck-rank .deck-score b {
-  font-size: var(--fs-xl, 28px);
-  letter-spacing: -0.01em;
-}
-.center--lobby .deck-bar {
-  height: 6px;
-  margin-top: 2px;
-}
-.center--lobby .deck-rank-foot {
-  margin-top: 0;
-}
-
-/* 约战压成一行：说明省略号收尾，按钮是小号 ghost，不再通栏 */
-.center--lobby .quick-card--challenge {
-  margin-top: 12px;
-  padding-top: 11px;
-}
-.center--lobby .quick-card--challenge .deck-challenge-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin-top: 3px;
-}
-.center--lobby .quick-card--challenge .deck-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.center--lobby .quick-card--challenge .deck-room-btn {
-  flex: 0 0 auto;
-  width: auto;
-  height: 28px;
-  margin: 0;
-  padding: 0 11px;
-  gap: 4px;
-  border-radius: 9px;
-  font-size: var(--fs-sm, 12px);
-}
-
-/* 在线房间：独立小盒 → 一张列表 */
-.center--lobby .lobby-main-side .lobby-rooms {
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.015);
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-}
-.center--lobby .lobby-main-side .lobby-room {
-  border: 0;
-  border-radius: 0;
+/* hero 卡片只属于大厅（0.6.65 外观）；其余页继续是页面舞台上的透明 hero（B2） */
+.hero--dragon {
   background: transparent;
-  padding: 10px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-color: transparent;
+  box-shadow: none;
 }
-.center--lobby .lobby-main-side .lobby-room:first-child {
-  border-top: 0;
+.center--lobby .hero.hero--dragon {
+  background: #090e16;
+  border-color: rgba(255, 138, 31, 0.28);
 }
-.center--lobby .lobby-main-side .lobby-room:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
-.center--lobby .lobby-main-side .lobby-room.is-match,
-.center--lobby .lobby-main-side .lobby-room.is-challenge {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.06);
-}
-.center--lobby .lobby-main-side .lobby-room.is-offline {
-  background: transparent;
-}
-.center--lobby .rooms-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 2px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: var(--fs-micro);
-  color: var(--dim);
-}
-.center--lobby .rooms-foot .link {
-  font-size: var(--fs-micro);
-}
-
-/* 天梯卡下半：最近战绩（补掉卡内空肚，取代原来那排「近 5 场」小方块） */
-.center--lobby .deck-history {
-  margin-top: 11px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-.center--lobby .deck-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--fs-micro);
-  letter-spacing: 0.05em;
-  color: var(--dim);
-}
-.center--lobby .deck-history-head .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--fs-micro);
-}
-.center--lobby .deck-history ul {
-  list-style: none;
-  margin: 3px 0 0;
-  padding: 0;
-}
-.center--lobby .deck-history li {
-  display: grid;
-  grid-template-columns: 20px auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 9px;
-  height: 30px;
-  font-size: var(--fs-sm, 12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-.center--lobby .deck-history li:first-child {
-  border-top: 0;
-}
-.center--lobby .dh-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 18px;
-  border-radius: 5px;
-  font-size: var(--fs-micro);
-  font-weight: 700;
-}
-.center--lobby .deck-history li.is-win .dh-tag {
-  color: var(--ok, #3ddc97);
-  background: rgba(61, 220, 151, 0.14);
-}
-.center--lobby .deck-history li.is-loss .dh-tag {
-  color: var(--bad, #ff5f6d);
-  background: rgba(255, 95, 109, 0.14);
-}
-.center--lobby .dh-mode {
-  color: var(--ink-2, #bcc3d1);
-  white-space: nowrap;
-}
-.center--lobby .dh-map {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--dim);
-}
-.center--lobby .dh-time {
-  color: var(--dim);
-  white-space: nowrap;
-}
-.center--lobby .dh-up {
-  justify-self: end;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ok, #3ddc97);
-}
-.center--lobby .dh-down {
-  justify-self: end;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--bad, #ff5f6d);
-}
-
-/* 卡片不再被压缩：内容高过卡片时由外壳裁掉尾部，避免压到下一张卡的分隔线 */
-.center--lobby .quick-cards--deck {
-  flex: 0 0 auto;
-  min-height: 0;
-}
-.center--lobby .quick-card--ranked,
-.center--lobby .quick-card--challenge {
-  flex: 0 0 auto;
-}
-.center--lobby .deck-history li {
-  height: 29px;
-}
-/* 矮窗口（1366×768 / 1180×780）只列 3 场，留出 16px 余量，不挤压约战卡 */
-@media (max-height: 820px) {
-  .center--lobby .deck-history li:nth-child(n + 4) {
-    display: none;
-  }
-}
-
-/* 徽章与文字之间的发丝分隔再亮一点，1366 下能看见 */
-.center--lobby .deck-rank-body::before {
-  background: linear-gradient(
-    180deg,
-    transparent,
-    rgba(255, 255, 255, 0.15) 14%,
-    rgba(255, 255, 255, 0.15) 86%,
-    transparent
-  );
-}
-
-/* 高窗口：天梯卡吃掉多出来的高度，最近战绩行等比长高，约战卡始终贴底 */
-.center--lobby .quick-card--ranked {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.center--lobby .deck-history {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.center--lobby .deck-history ul {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.center--lobby .deck-history li {
-  flex: 1 1 0;
-  height: auto;
-  min-height: 29px;
-}
-
-/* 窄窗口（单栏滚动）藏掉最近战绩，保证「天梯 + 约战」在首屏内 */
-@media (max-width: 1200px) {
-  .center--lobby .deck-history {
-    display: none;
-  }
-}
-
-/* 卡片区撑满到公告条：高窗口不再在下面留一大片空，天梯卡与房间卡一起长高 */
-@media (min-width: 1201px) {
-  .center--lobby .lobby-main {
-    flex: 1 1 auto;
-    min-height: 0;
-    align-items: stretch;
-  }
-  .center--lobby .quick-cards--deck {
-    height: 100%;
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-content: stretch;
-  }
-  .center--lobby > .feed--compact {
-    margin-top: 12px;
-  }
-}
-
-/* 最近战绩按窗口高度给 3 / 4 / 5 行：行高不虚、卡内不空 */
-@media (max-height: 860px) {
-  .center--lobby .deck-history li:nth-child(n + 5) {
-    display: none;
-  }
-}
-
-/* 右卡：section 撑满外壳，房间列表吃掉中间高度，页脚贴底 */
-.center--lobby .lobby-main-side {
-  display: flex;
-  flex-direction: column;
-}
-.center--lobby .lobby-main-side > .section {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.center--lobby .lobby-main-side .lobby-rooms {
-  flex: 1 1 auto;
-  min-height: 0;
+.lobby-rooms .lobby-room {
   min-width: 0;
 }
-/* 卡片头的文字与房间行内文字对齐（行内有 1px 边框 + 12px 内边距） */
-.center--lobby .lobby-main-side > .section > .section-head {
-  padding-left: 13px;
-  padding-right: 13px;
-}
-.center--lobby .rooms-more {
-  margin-left: 6px;
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  color: var(--dim);
-  letter-spacing: 0;
-}
-/* 房间行不许把宽度撑出卡片 */
-.center--lobby .lobby-main-side .lobby-room {
-  min-width: 0;
-}
-.center--lobby .lobby-main-side .lobby-room > * {
-  min-width: 0;
-}
-.center--lobby .lobby-main-side .lobby-room footer {
-  flex-wrap: wrap;
-  row-gap: 6px;
-}
-/* 没有排位记录时的空状态 */
-.center--lobby .deck-history--empty {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.center--lobby .deck-empty {
-  margin: 6px 0 0;
-  max-width: 34em;
-  font-size: var(--fs-sm, 12px);
-  line-height: 1.6;
-  color: var(--dim);
-}
-.center--lobby .deck-empty-btn {
-  align-self: flex-start;
-  height: 28px;
-  margin-top: 4px;
-  padding: 0 11px;
-  border-radius: 9px;
-  font-size: var(--fs-sm, 12px);
-}
 
-/* 房间行内容在高窗口里沿行高中居中，避免每行底部一片空 */
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0;
-}
-/* 行底三个按钮压紧在一行内，窄列也不折行 */
-.center--lobby .lobby-main-side .lobby-room footer {
-  flex-wrap: nowrap;
-  gap: 6px;
-}
-.center--lobby .lobby-main-side .lobby-room footer .btn {
-  padding-left: 9px;
-  padding-right: 9px;
-  white-space: nowrap;
-}
-/* 新人没有战绩时，提示与按钮在空位里居中 */
-.center--lobby .deck-history--empty {
-  justify-content: center;
-}
 
-/* 行底按钮成组：放不下时整组换到第二行并右对齐，不再被卡片裁掉 */
-.center--lobby .lobby-main-side .lobby-room footer {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  align-items: center;
-}
-.center--lobby .lobby-main-side .lobby-room-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-
-/* 房间全部列出：列表在固定高度里可滚动，行高不压扁内容 */
-.center--lobby .lobby-main-side .lobby-rooms {
-  overflow-y: auto;
-  overflow-x: hidden;
-  align-content: start;
-}
-.center--lobby .lobby-main-side .lobby-rooms::-webkit-scrollbar {
-  width: 6px;
-}
-.center--lobby .lobby-main-side .lobby-rooms::-webkit-scrollbar-thumb {
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-}
-/* 列表行按内容收紧：3 间房 + 完整信息正好一屏装下 */
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room {
-  padding: 6px 12px;
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room header {
-  margin: 0;
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room .lobby-room-meta {
-  margin: 2px 0 0;
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room footer {
-  margin-top: 3px;
-}
-.center--lobby .lobby-main-side .lobby-rooms .lobby-room footer .btn {
-  min-width: 0;
-  padding: 0 8px;
-}
-/* 超过 3 间时切紧凑版：收起地图/模式行、压紧按钮，四间也能一屏看完；
-   3 间及以下保留完整信息 */
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room-meta {
-  display: none;
-}
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room {
-  padding: 4px 12px;
-}
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room header {
-  margin: 0;
-}
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room footer {
-  margin-top: 2px;
-}
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room footer .btn {
-  min-width: 0;
-  padding: 0 7px;
-}
-.center--lobby .lobby-main-side .lobby-rooms.is-dense .lobby-room-actions {
-  gap: 4px;
-}
-/* 单栏（<=1200）时右卡按内容撑开，房间不被裁 */
-@media (max-width: 1200px) {
-  .center--lobby .lobby-main-side {
-    display: block;
-  }
-  .center--lobby .lobby-main-side > .section {
-    display: block;
-  }
-  .center--lobby .lobby-main-side .lobby-rooms {
-    height: auto;
-    overflow: visible;
-  }
-}
-
-/* 单栏（<=1200）：卡片区按内容高度排，不再等高拉伸导致房间压到天梯卡上 */
-@media (max-width: 1200px) {
-  .center--lobby .lobby-main {
-    flex: 0 0 auto;
-    height: auto;
-    align-content: start;
-    grid-auto-rows: auto;
-  }
-  .center--lobby .lobby-main-side,
-  .center--lobby .lobby-main-rank {
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-}

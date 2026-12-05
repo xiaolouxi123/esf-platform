@@ -25,11 +25,11 @@ import { rankOf } from '../lib/rankLadder';
 import RankMedal from './RankMedal';
 import RankTip from './RankTip';
 import PageStage from './PageStage';
+import DragonHeroBackdrop from './DragonHeroBackdrop';
 import Sheet from './Sheet';
 import { playSfx } from '../lib/sfx';
 import dragonBall from '../assets/dragon-ball.webp';
 import {
-  formatRelative,
   isStaff,
   loadFavoriteSet,
   saveFavoriteSet,
@@ -589,6 +589,11 @@ export default function Lobby({
     () => onlineServers.reduce((sum, server) => sum + Number(server.players || 0), 0),
     [onlineServers]
   );
+  const avgPing = useMemo(() => {
+    const pings = onlineServers.map((server) => Number(server.ping || 0)).filter((value) => value > 0);
+
+    return pings.length ? Math.round(pings.reduce((sum, value) => sum + value, 0) / pings.length) : null;
+  }, [onlineServers]);
   const visibleMaps = useMemo(() => {
     const keyword = mapKeyword.trim().toLowerCase();
 
@@ -1569,8 +1574,7 @@ export default function Lobby({
 
 
               <section className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
-                <span className="hero-stage-art" aria-hidden="true" />
-                <span className="hero-stage-shade" aria-hidden="true" />
+                <DragonHeroBackdrop />
 
                 <div className="hero-content">
                 <span className="eyebrow">
@@ -1591,7 +1595,7 @@ export default function Lobby({
                 <br />
                 变成一段<em>旅程</em>
                 </h1>
-                <p className="hero-sub">账号、房间、连服凭证一次打通，进服自动认身份。</p>
+                <p className="hero-sub">账号、房间、连服凭证一次打通；从平台进服，游戏里自动认身份。</p>
 
                 <div className="hero-tags">
                 <span className="tag tag--code">{selectedMap || '未选择'}</span>
@@ -1615,6 +1619,25 @@ export default function Lobby({
                 </div>
 
                 <div className="hero-foot">
+                <div className="hero-pulse">
+                <div>
+                <b>{onlineServers.length}</b>
+                <span>台在线</span>
+                </div>
+                <div>
+                <b>{onlinePlayers}</b>
+                <span>人在打</span>
+                </div>
+                <div>
+                <b>{avgPing === null ? '—' : avgPing}{avgPing === null ? null : <em>ms</em>}</b>
+                <span>平均延迟</span>
+                </div>
+                <div>
+                <b>{coins.toLocaleString()}</b>
+                <span>我的金币</span>
+                </div>
+                </div>
+
                 <div className="hero-actions">
                 <button
                 type="button"
@@ -1725,8 +1748,6 @@ export default function Lobby({
                 </section>
               )}
 
-              <div className={`lobby-main${rankedQueued || rankedMatched ? ' is-match' : ''}`}>
-              <div className="lobby-main-rank">
               {!(rankedQueued || rankedMatched) && (
                 <section className="quick-cards quick-cards--deck">
                 <div className="quick-card quick-card--ranked quick-card--deck">
@@ -1744,7 +1765,7 @@ export default function Lobby({
                         </ul>
                       </InfoPopover>
                       <button type="button" className="link" data-sfx="tab" onClick={() => setPage("ranked")}>
-                        战绩与排行 <Icon name="chevronRight" size={12} />
+                        详情 <Icon name="chevronRight" size={12} />
                       </button>
                     </span>
                   </div>
@@ -1782,54 +1803,33 @@ export default function Lobby({
                             ? `距 ${myRank.next.name} 还差 ${myRank.toNext} 分`
                             : '已达最高段位'}
                         </small>
+                        <div className="deck-form">
+                          <span>近 5 场</span>
+                          <div className="deck-form-pills">
+                            {recentRanked.length ? (
+                              recentRanked.slice(0, 5).map((row) => (
+                                <i
+                                  key={`${row.matchId}:${row.finishedAt || ''}`}
+                                  className={row.result === 'win' ? 'is-win' : 'is-loss'}
+                                  title={`${row.result === 'win' ? '胜' : '负'} ${row.mode || ''}`}
+                                >
+                                  {row.result === 'win' ? '胜' : '负'}
+                                </i>
+                              ))
+                            ) : (
+                              <em>还没打过</em>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
+                  <div className="deck-actions">
+                    <button type="button" className="btn btn-sm btn-ghost" data-sfx="tab" onClick={() => { playSfx('tab'); setPage('ranked'); }}>
+                      战绩与排行
+                    </button>
+                  </div>
 
-                  {recentRanked.length > 0 ? (
-                    <div className="deck-history">
-                      <div className="deck-history-head">
-                        <span>最近战绩</span>
-                        <button type="button" className="link" data-sfx="tab" onClick={() => setPage('ranked')}>
-                          全部 <Icon name="chevronRight" size={11} />
-                        </button>
-                      </div>
-                      <ul>
-                        {recentRanked.slice(0, 5).map((row) => {
-                          const delta = Number.isFinite(row.ratingDelta) ? row.ratingDelta : null;
-                          return (
-                            <li
-                              key={`${row.matchId}:${row.finishedAt || ''}`}
-                              className={row.result === 'win' ? 'is-win' : 'is-loss'}
-                            >
-                              <i className="dh-tag">{row.result === 'win' ? '胜' : '负'}</i>
-                              <span className="dh-mode">{row.mode ? `${row.mode} 排位` : '排位'}</span>
-                              <span className="dh-map">{row.map || row.server?.map || '随机地图'}</span>
-                              <span className="dh-time">{formatRelative(row.finishedAt) || '刚刚'}</span>
-                              <b className={delta !== null && delta >= 0 ? 'dh-up' : 'dh-down'}>
-                                {delta === null ? '—' : (delta > 0 ? '+' : '') + delta}
-                              </b>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ) : (
-                    <div className="deck-history deck-history--empty">
-                      <div className="deck-history-head">
-                        <span>最近战绩</span>
-                      </div>
-                      <p className="deck-empty">还没有排位记录，打完第一场会在这里显示胜负和加减分。</p>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost deck-empty-btn"
-                        data-sfx="tab"
-                        onClick={() => setPage('ranked')}
-                      >
-                        去排一场
-                      </button>
-                    </div>
-                  )}
                 </div>
 
                 <div className="quick-card quick-card--challenge quick-card--deck">
@@ -1842,6 +1842,7 @@ export default function Lobby({
                       <i>不计分</i>
                     </span>
                   </div>
+                  <p className="deck-copy">约熟人开一场，地图、人数、赛制都由你定。</p>
                   <div className="deck-challenge-row">
                     <InfoPopover text="怎么约战" title="约战三步" label="怎么约战">
                       <ol className="info-steps">
@@ -1850,18 +1851,15 @@ export default function Lobby({
                         <li><b>03</b><span>全员准备 3 秒进服，不计分</span></li>
                       </ol>
                     </InfoPopover>
-                    <p className="deck-copy">约熟人开一场，地图、人数、赛制都由你定</p>
-                    <button type="button" className="btn btn-sm btn-ghost deck-room-btn" data-sfx="tab" onClick={() => setPage("challenges")}>
-                      去开房 <Icon name="chevronRight" size={12} />
-                    </button>
+                    <span>发群就能进，不用报房号。</span>
                   </div>
+                  <button type="button" className="btn deck-room-btn" data-sfx="tab" onClick={() => setPage("challenges")}>
+                    去开房 <Icon name="chevronRight" size={13} />
+                  </button>
                 </div>
                 </section>
               )}
 
-              </div>
-
-              <div className="lobby-main-side">
               <section className="section">
                 <div className="section-head">
                   <h2>
@@ -1874,6 +1872,7 @@ export default function Lobby({
                   </h2>
 
                   <div className="section-head-actions">
+                    {onlineServers.length > 4 && <span className="rooms-more">还有 {onlineServers.length - 4} 间</span>}
                     <button
                       type="button"
                       className="icon-btn"
@@ -1909,10 +1908,12 @@ export default function Lobby({
                   )
                 ) : (
                   <LobbyRooms
-                    servers={[...onlineServers].sort((a, b) => {
-                      const weight = (s) => (s.isMatch ? 3 : (!s.isChallenge ? 2 : 1));
-                      return weight(b) - weight(a);
-                    })}
+                    servers={[...onlineServers]
+                      .sort((a, b) => {
+                        const weight = (s) => (s.isMatch ? 3 : (!s.isChallenge ? 2 : 1));
+                        return weight(b) - weight(a);
+                      })
+                      .slice(0, 4)}
                     onJoin={joinServer}
                     onSpectate={spectateServer}
                     onQueue={queueServer}
@@ -1922,22 +1923,10 @@ export default function Lobby({
                     currentUserId={user?.id}
                     onOpenRanked={() => setPage('ranked')}
                     onOpenChallenge={() => setPage('challenges')}
-                    dense={onlineServers.length > 3}
                   />
                 )}
-                {onlineServers.length > 0 && (
-                  <div className="rooms-foot">
-                    <span>共 {onlineServers.length} 间在线 · 每 15 秒自动刷新</span>
-                    <button type="button" className="link" data-sfx="tab" onClick={() => setPage('servers')}>
-                      服务器大厅 <Icon name="chevronRight" size={12} />
-                    </button>
-                  </div>
-                )}
+
               </section>
-
-
-              </div>
-              </div>
 
               <section className="feed feed--compact">
                 <div className="feed-col">

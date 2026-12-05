@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-05T15:40:00+08:00
+updated: 2026-12-05T18:50:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-05 · **天梯段位徽章改成实时 3D 金属勋章（客户端已接入、未发版）**：按用户「要立体、炫酷、带人物」的反馈，把纯 SVG 扁平徽章换成 three 0.187.0 实时渲染的金属勋章——正面是段位人物立绘（10 张 1024² JPEG 放 `src/components/assets/`，合计 3,419,948 B），边框取 `rankLadder.js` 的 `metal` / `color`，底部 5 颗立体星，平时左右摆动、鼠标悬停转一整圈、背面是龙珠，`.is-static-motion` 下冻结在固定角度。props 与 5 处调用尺寸都没变（88 / 96 / 148 / 124 / 96px）。`App.css` 里的旧 `rm-*` 奖章动效块与 `.app-root.is-static-motion .rm-*` 列表已删除，`rankLadder.js` 顶部注释同步改写，新增依赖 `three@^0.187.0`（electron-builder 的 `files` 清单不用改，three 由 Vite 打进 `dist`）。**没有使用任何官方素材文件，也没有出现神龙**：超级赛亚人 / 龟仙人 / 界王神三档的官方角色被图像模型安全过滤器拒绝（`err_code: 451`），按用户决定换成原创形象；破坏神那张形象与官方破坏神接近。`npm run lint` 0 error、`npm run build` 通过；`audit-capture.cjs --only=lobby,ranked,ranked-queue,ranked-history,ranked-result` 截图确认 lobby(88) / ranked(148) / ranked-result(124)，无战绩空状态(96) 与 RankTip(96) 用临时脚本 `design/rank-dragon-2026-12/verify-capture.cjs`（`?audit=lobby-newbie`）截图确认，canvas 96×96、`aria-label` 正确。控制台只有 2 条既有环境消息（audit mock stub、Electron CSP 警告）。**未验证**：`prefers-reduced-motion` 分支、真实对局里的结算弹窗。已知瑕疵：破坏神立绘被图像模型烤进「GOD OF DESTRUCTION / RANK」字样，未处理。详见 [[rank-medal]]。
 
 - 2026-12-05 · **服务端二次部署：大厅字段补齐（客户端未发版）**：按用户决定「先部署服务端、不发客户端」执行。`/api/servers` 房间顶层新增 `spectatorCount` / `spectatorLimit`（约战房与擂台两套并上来，公开服与空闲比赛服 `limit` 为 `null`）；约战房摘要补 `map` + `status`（`activeChallengesByServer()` 的 SQL 加列，`challenge_rooms` 本来就有这两列）；`/api/config` 新增 `noticeSource`（`admin` / `env` / `none`）与 `noticeUpdatedAt`（取 `platform_settings.updated_at`，管理员清空公告时保持 `none`、不回落 env）。**无数据库迁移**。部署包 193,474 B / 34 SQL / 21 路由、sha256 `6fff32a8…`，`check-versions` 12 PASS / 0 FAIL / 2 WARN；备份源码 + `.env` + 数据库后停 API、覆盖解压、`npm install`、`migrate.js`（无新迁移）、重启，`/api/health` `ok=true db=up`；线上 4 个改动文件哈希与本地一致，`/api/config` 实测 `noticeSource=admin`。服务端测试 156/156（补 4 处回归断言；中途一次「大厅频道」失败是并行测试文件共用库的竞态，单独跑 `api.test.js` 40/40）。客户端已消费（公告标签按来源、房间卡地图中文名 / 约战地图状态 / 顶层观战位），审核版已重出；**客户端仍未发版**。依据：远端哈希双校验、`/api/config` 实测、`server/test` 全绿。
 

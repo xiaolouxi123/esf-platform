@@ -1,6 +1,6 @@
 // 天梯段位阶梯：10 段 × 5 星，每段 250 分，每星 50 分。
-// 徽章造型参考 DOTA2 赛季奖章的信息层级（外翼 / 徽章主体 / 宝珠 / 星数 / 高段位光环），
-// 但图形与命名都是 ESF 自己的龙珠体系，不复制任何官方素材。
+// 徽章是实时 3D 金属勋章（WebGL）：正面段位人物立绘，边框取 metal / color，底部 5 颗立体星。
+// 立绘由图像模型生成，没有使用任何官方素材文件；命名沿用 ESF 自己的龙珠体系。
 export const STARS_PER_TIER = 5;
 export const POINTS_PER_TIER = 250;
 export const POINTS_PER_STAR = POINTS_PER_TIER / STARS_PER_TIER;
