@@ -16,8 +16,8 @@
 
 | # | 变更 | 影响面 |
 |---|---|---|
-| **B** | **排位结算统一到存储过程 `settle_ranked_match`**。管理员手动结算（`POST /api/ranked/finish`）以前走 JS 里写死的 `+25 / -20`，现在和插件结算走同一个过程：动态 Elo（K=40/24/16/8）、24 小时内重复对手惩罚（倍率 1.00/0.60/0.30/0.00）、AFK 规则（掉线判负 -30、被掉线方战胜 +10）。 | 所有**由管理员手动结算**的排位赛，分数与胜率都会变；插件自动结算的路不变（一直就是这个过程）。历史数据不动。 |
-| **C** | **约战每局重新计时**。`report_challenge_round` 在「本局没打满 BO3」时，除了 `round_no + 1`，还会把 `started_at` 重置为当前时间。`time_limit_sec`（默认 900 = 15 分钟）是**单局**上限；以前每局结束后 `started_at` 被置空/不刷新，BO3 的第 2、3 局可能还在打就被超时清理误关房间。 | 约战 BO3 的房间超时清理行为；插件路径同样生效（插件在 `amxx/test_ranked.sma:911` 调的就是这个过程）。 |
+| **B** | **排位结算统一到存储过程 `settle_ranked_match`**。管理员手动结算（`POST /api/ranked/finish`）以前走 JS 里写死的 `+25 / -20`，现在和插件结算走同一个过程：动态 Elo（K=40/24/16/8）、24 小时内重复对手惩罚（倍率 1.00/0.60/0.30/0.00）、AFK 规则（掉线判负 -30、被掉线方战胜 +10）。 | 所有**由管理员手动结算**的排位赛，分数与胜率都会变；插件结算的**打分公式不变**（一直就是这个过程），但插件路径的实际结果因为 0.2 那处缺陷修复，从「报错 / 半结算」变成**正常结算**。历史数据不动。 |
+| **C** | **约战每局重新计时**。`report_challenge_round` 在「本局没打满 BO3」时，除了 `round_no + 1`，还会把 `started_at` 重置为当前时间。`time_limit_sec`（默认 900 = 15 分钟）是**单局**上限；以前每局结束后 `started_at` 被置空/不刷新，BO3 的第 2、3 局可能还在打就被超时清理误关房间。 | 约战 BO3 的房间超时清理行为；插件路径同样生效（插件在 `amxx/test_ranked.sma:911` 调的就是这个过程）。**只有「本局没打满、还要继续下一局」时才重置**；打满收房的那一局不重置（见 C-7）。 |
 
 ### 0.2 一条已确认的线上缺陷（本次顺带修掉）
 
@@ -44,7 +44,9 @@ INSERT INTO coin_transactions (user_id, amount, reason)
 
 - 三个存储过程的**唯一权威副本**挪到 `server/sql/procedures/`，每次 `migrate` 都重建（DROP + CREATE），
   **不登记进 `schema_migrations`**。改结算口径只改这个目录；线上手工改过程会被下次 migrate 冲掉（刻意设计）。
-- `sql/036` / `037` / `039` / `042` 里的过程定义删除，只留注释 → 这 4 个文件的 checksum 变了，
+- `sql/036` / `037` / `039` / `042` 里的过程定义删除：`037` / `039` / `042` **只剩注释**，
+  而 **`036` 还留着必须执行的 `ALTER TABLE challenge_results MODIFY victory_type ENUM('kills','deaths','series')`**
+  （它改的是列类型，不能删）→ 这 4 个文件的 checksum 都变了，
   migrate 日志会出现「内容有变化，但已执行过，跳过」，**属预期噪音，不是迁移失败**。
 
 ---
@@ -132,13 +134,13 @@ SELECT COUNT(*) AS wallets, SUM(total_earned) AS sum_total_earned FROM esf_platf
 | # | 做什么 | 看什么 | 期望 |
 |---|---|---|---|
 | C-1 | 甲建 BO3 约战房，乙进服，双方准备 → 开赛 | HUD 比分 | 正常开赛，第 1 局。 |
-| C-2 | 第 1 局打完 | 平台房间的 `series.rounds` | 变成 **1 局**；房内 `round_no` 变成 **2**；`challenge_results` **还没有行**（没打满不算结束）。 |
+| C-2 | 第 1 局打完 | 平台房间的 `series.rounds` | 变成 **1 局**；房内 `round_no` 变成 **2**；`challenge_results` **还没有行**（没打满不算结束）。**这个时刻也是单局计时被重置的那一刻**（第 2 局从这时开始计 15 分钟，见 C-7）。 |
 | C-3 | 查库 | `SELECT round_no, winner, score_a, score_b FROM esf_platform.challenge_rounds WHERE room_id = ? ORDER BY round_no;` | 正好 **1 行**，`round_no=1`。 |
 | C-4 | **单局打满 15 分钟不被超时清理误关**（第 2 局故意打满 15 分钟，别提前结束） | 房间状态 | 打满 15 分钟时房间**仍然是 live**，不会被超时清理自动关掉。查库：`SELECT status, round_no, started_at, time_limit_sec, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed FROM esf_platform.challenge_rooms WHERE id = ?;` → `status='live'`、`elapsed ≈ 900`（< 1080 = 900+180 宽限）。<br>**旧版本这里会被误关**（第 2 局继承了第 1 局的开始时间）。<br>嫌 15 分钟太久可以临时把 `time_limit_sec` 调小（如 300）再打满 300 秒，验收完改回。 |
 | C-5 | 第 2 局打完（第 2 局 A 赢） | 结果弹窗 / 房间 | 2:0 → **房间自动关闭**（`status='closed'`、`closed_at` 有值）、结果页显示系列赛比分、rematch 按钮可用。 |
 | C-6 | 查库 | `SELECT * FROM esf_platform.challenge_results WHERE room_id = ?;` | 1 行：`winner='a'`、`score_a=2`、`score_b=0`、`victory_type='series'`、`victory_limit=2`。 |
-| C-7 | 第 2 局结束后立刻查 | `SELECT started_at, round_no FROM esf_platform.challenge_rooms WHERE id = ?;` | `started_at` 被刷新成「刚才那会儿」（单局计时重置生效），`round_no=2`。（旧版本 `started_at` 不会刷新。） |
-| C-8 | 事后查 C-4 那个超时房 | `SELECT status, closed_at FROM esf_platform.challenge_rooms WHERE id = ?;` | 房间是被**正常结算关掉**的（`closed_at` = 第 2 局结束时刻），不是被超时清理提前关的。 |
+| C-7 | **在第 1 局结束、第 2 局刚开始时立刻查**（就是 C-2 那个时刻，**不是**打完 BO3 之后） | `SELECT started_at, round_no, TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed FROM esf_platform.challenge_rooms WHERE id = ?;` | `started_at` 被刷新成**第 1 局结束那一刻**（`elapsed` 接近 0），`round_no=2` → 单局计时重置生效。<br>**打满 BO3 收房的那一局（达标分支）不刷新 `started_at`**，过程只写 `status='closed'` 与 `closed_at`；所以第 2 局打完之后再查，`started_at` 仍是第 2 局的开始时刻——**这是对的，不是没修好**。<br>旧版本这里不会刷新（第 2 局继承第 1 局的开始时间）。 |
+| C-8 | 事后查 C-4 那个打满 15 分钟的房 | `SELECT status, closed_at, started_at FROM esf_platform.challenge_rooms WHERE id = ?;` | 房间是被**正常结算关掉**的：`closed_at` 落在**第 2 局结束前后几秒**内，而不是「第 2 局开始 + 1080 秒」那么早（那才是被超时清理提前关掉的特征）。另外 `started_at` 仍是第 2 局的开始时刻（收房那一局不刷新，见 C-7）。 |
 
 > 说明：客户端目前**没有**调用 `POST /api/challenges/:id/rounds`（`esf-launcher/api.cjs` 里没有 rounds 请求），
 > 回合结果由 AMXX 插件直接调 `report_challenge_round`（`amxx/test_ranked.sma:911`）。
@@ -163,17 +165,35 @@ npm.cmd test
     未达标（写 1 行回合、`round_no` 递增、**单局计时重置**、不写最终结果）；BO3 达标（写 `challenge_results` + 关房）；
     同一局重复上报只保留一行；非成员 403；已结束房间 409；房间不存在 404；非法 winner 仍按 a（容错保持现状）。
 
-全新建库验证（过程重建机制）：
+全新建库验证（过程重建机制）——**先满足前置条件，否则 migrate 连不上**：
+
+- `server/.env` 里必须有 `DB_ROOT_SOCKET=ESFDevMySQL`。开发实例初始化时**只建了 `root@localhost`**，
+  而实例带 `--skip-name-resolve`，用 TCP 连过去匹配不到 localhost 账号 → 迁移脚本报
+  `Host '127.0.0.1' is not allowed to connect`（见 `server/README.md` 的排错表、
+  `server/scripts/dev-db.cjs` 里那段命名管道注释）。**迁移脚本的 root 连接必须走命名管道**。
+  `.env` 是 gitignore 的，新克隆的工作树要自己补上这一行，同时要有
+  `DB_HOST=127.0.0.1`、`DB_PORT=3307`、`DB_NAME=esf_platform`、`DB_USER=esf_app`、
+  `DB_ROOT_USER=root`、`DB_ROOT_PASSWORD=`（空）。
+- 需要本机装好 MySQL 8.0（`dev-db.cjs` 默认从 `C:\Program Files\MySQL\MySQL Server 8.0` 取 mysqld）。
 
 ```powershell
-node scripts/dev-db.cjs stop
-node scripts/dev-db.cjs start
-# 删库后重建（生产库不要做这步）
-node scripts/migrate.js
+node scripts/dev-db.cjs reset     # 删掉开发实例的数据目录重来（一次性初始化；会清空本地数据）
+node scripts/dev-db.cjs start     # 启动 127.0.0.1:3307
+node scripts/migrate.js           # 建库 + 建表 + 重建三个存储过程
 ```
 
 - 期望日志出现 `已重建存储过程 report_challenge_round.sql` / `settle_challenge_match.sql` / `settle_ranked_match.sql`，
   以及 `完成：57 张表`；`SHOW CREATE PROCEDURE` 与 `server/sql/procedures/*.sql` 逐字一致。
+- **`stop` / `start` 不会删库**：在已有库上跑 `migrate.js` 只会重建三个存储过程，不会重建表；
+  要「全新建库」必须用上面的 `reset`。
+- **跑全量测试前要补一行 `server_status`**：新库里没有监控写入的在线状态行，
+  `api.test.js` 的「连服 Token：比赛服已经开打时」会因为找不到 `fcx-1v1-1` 的 `server_status` 而失败
+  （它靠把 `players` 改成 3 来触发「只能观战」分支）：
+
+```sql
+INSERT INTO esf_platform.server_status (server_id, name, map, players, max_players, ping_ms, online)
+SELECT id, name, 'esf_cell', 0, 12, 10, 1 FROM esf_platform.servers WHERE server_key = 'fcx-1v1-1';
+```
 
 ---
 
