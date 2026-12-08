@@ -2,7 +2,7 @@
 title: 排位 / 约战业务规则
 category: decision
 tags: [ranked, challenge, lock, token]
-updated: 2026-11-08T04:35:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # 排位与约战
@@ -38,3 +38,34 @@ updated: 2026-11-08T04:35:00+08:00
 - 长期修法：启动器把 `+setinfo _platform_token …` 直接拼进 HL 命令行，不再依赖 cfg（随下一版启动器）。
 - 排位锁的 fail-open 行为：SQL 失败按 `ranked_fail_open` 处理（宁可放行，不误踢）。因此插件只能访问
   有授权的表/视图（见 [[amxx-plugins]] 的授权约束）。
+
+## 结算口径（发 2 起）
+
+- **排位结算只有一份实现**：存储过程 `settle_ranked_match`。唯一权威副本是
+  `server/sql/procedures/settle_ranked_match.sql`，每次 `migrate` 都重建（DROP + CREATE）、
+  **不登记进 `schema_migrations`**。管理员手动结算（`POST /api/ranked/finish`）、插件补交结算
+  （`POST /api/ranked/settle`）、掉线判负（`cancelMatch`）三条路都调它。
+- 动态 Elo：K = 40（本人 < 10 场）/ 24 / 16 / 8；24 小时内重复对手倍率 1.00 / 0.60 / 0.30 / 0.00；
+  AFK 判负 -30、被掉线方战胜 +10。**改结算口径只改 `server/sql/procedures/` 里的文件**；
+  线上手工改过程会被下一次 migrate 冲掉（刻意设计）。
+- `total_earned` 口径（2026-12-08 用户拍板）：统一后**管理员结算的场次不再累计 `total_earned`**
+  （过程只加 `coins`），钱包的「累计收益」展示因此偏小。**这是已知并接受的差异**，本次不改过程，
+  `total_earned` 口径统一留到以后单独评估。
+- 竞猜派彩：总池 = 全部未结算下注之和，赢家池 = 押中方的下注之和，赢家拿
+  `FLOOR(下注额 × 总池 × 0.95 ÷ 赢家池)`（5% 抽水）；没人押中时原路退回（`ranked_refund` 流水）。
+- ⚠️ `settle_ranked_match` 曾有一个真实缺陷（写 `ranked_win` 流水的 SQL 用了不存在的表别名 `b.`），
+  只要有人押中整场结算就失败；发 2 修掉，线上到底是不是错版要用 `SHOW CREATE PROCEDURE` 核对，
+  见 [[known-issues]] 第 12 条。
+
+## 约战回合口径（发 2 起）
+
+- 约战每局结果只有一个实现：存储过程 `report_challenge_round`（权威副本
+  `server/sql/procedures/report_challenge_round.sql`）。它写 `challenge_rounds`、统计胜局，
+  达标时写 `challenge_results`（`victory_type='series'`）并把房间置 `closed`，未达标时 `round_no + 1`
+  **并重置单局计时**（`started_at = NOW()`）。
+- `time_limit_sec`（默认 900 = 15 分钟）是**单局**上限，不是整场上限；超时清理按
+  `started_at < NOW() - (time_limit_sec + 180) 秒` 判定 `live` 房。
+- 约战最终结果仍以插件的 `settle_challenge_match` 为准（`challenge_results` 有两个写入者、后写覆盖）
+  ——既有行为，本次不改，但要知道。
+- HTTP `POST /api/challenges/:id/rounds` 目前**客户端没有调用**（`esf-launcher/api.cjs` 无 rounds 请求）；
+  插件在 `amxx/test_ranked.sma:911` 直接调过程。`winner` 仍容错为「非 b 即 a」，收紧留到以后。

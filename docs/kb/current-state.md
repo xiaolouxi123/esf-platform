@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-08T21:16:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -77,4 +77,6 @@ updated: 2026-12-08T21:16:00+08:00
 15. **发 1 待发版清单（2026-12-08，本地已完成，未上线）**：① 新增 `server/sql/053_ranked_match_players_user_index.sql`，给 `ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（幂等：先查 information_schema.statistics 再决定是否 ADD）。成员栏 `/api/members` 与 `/api/members/presence`（800ms 轮询）里「按 user_id 过滤」的相关子查询因此走覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。**更正一个常见误解**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，所以并不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（把 match_id 一起带进索引）以及索引不再依赖建表方式与外键历史。② 修掉全新建库的排序规则混用（见 [[known-issues]] 第 10 条）：migrate.js 内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4`，MySQL 8 下固定是 `utf8mb4_0900_ai_ci`，与建库时写的 `utf8mb4_unicode_ci` 不同 → `JOIN servers.server_key = ranked_matches.server_key` 报 `Illegal mix of collations`，`/api/servers` 直接 500，本地后端 10 个用例因此失败。内联建表现在显式写 `COLLATE utf8mb4_unicode_ci`；**已存在的表不会被改动，线上库零影响**（CREATE TABLE IF NOT EXISTS 是空操作）。
 
 16. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
+
+17. **发 2 待发版清单（2026-12-08，本地已完成，未上线）**：① 排位结算统一到存储过程 `settle_ranked_match`——管理员手动结算（`POST /api/ranked/finish`）原来走 JS 写死的 +25/-20，现在与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK 判负 -30 / 被掉线方战胜 +10）；插件自动结算的路不变，历史数据不追溯。② 约战回合统一到 `report_challenge_round`——HTTP `finishRound` 改成事务内 CALL（校验在事务内 `FOR UPDATE`），并且**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限）。③ 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`，每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。④ 顺带修掉 `settle_ranked_match` 写 `ranked_win` 金币流水那条 SQL 的**不存在的表别名 `b.`**——只要有人押中整场结算就 `ER_BAD_FIELD_ERROR`（见 [[known-issues]] 第 12 条）；意味着线上「押中了却没到账」的排位场次是可能的，上线前核查语句见 [[migration]] 同名小节与 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。⑤ `total_earned` 口径：用户拍板**接受差异**——统一后管理员结算的场次不再累计 `total_earned`，**不改存储过程**，只在发版说明与 KB 写清楚。**本地验证**：全新建库 57 张表 + 3 个过程且 `SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致，`npm test` 171/171 全绿；真人回归清单（排位 1 场 + 约战 BO3 1 场 + 单局打满 15 分钟不被误关）见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。**未发版、未打包、未连生产库、未 push、未合并主目录**。
 

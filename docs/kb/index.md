@@ -2,7 +2,7 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-12-05T18:50:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # ESF 平台知识库
@@ -48,6 +48,7 @@ updated: 2026-12-05T18:50:00+08:00
 ## 交接入口
 
 - [docs/README.md](../README.md)：文档总入口，按“必读 / 按需 / 归档”三档给出阅读路径。
+- [docs/FA2-ACCEPTANCE-RUNBOOK.md](../FA2-ACCEPTANCE-RUNBOOK.md)：**发 2（排位结算统一 + 约战回合统一）真人验收清单**与上线前生产库只读核查语句（本地已完成，未上线）。
 - [docs/HANDOFF-2026-12-05.md](../HANDOFF-2026-12-05.md)：**最新交接报告**（2026-12-05）——今天修好的问题、线上现状、验证命令、坑。
 - [docs/HANDOFF-REMAINING-2026-12-05.md](../HANDOFF-REMAINING-2026-12-05.md)：**剩余工作参考交接**（P0 发版前 → P1 设计系统收尾 → P2 其余页面 → P3 未拍板阶段）。
 - [docs/HANDOFF-2026-11-30.md](../HANDOFF-2026-11-30.md)：项目交接总览（架构、代码地图、环境与凭据位置、版本发布机制、当前线上快照、完成度/风险、待办与 UI 进度）。**新接手的人先读这份**，再按上面的索引进对应页面。

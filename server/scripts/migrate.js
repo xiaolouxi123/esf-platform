@@ -609,6 +609,13 @@ async function main() {
         continue;
       }
 
+      if (!hasExecutableStatement(raw)) {
+        // 只有说明文字、没有任何可执行语句（过程定义搬去 sql/procedures/ 之后的 037/039/042）：
+        // 没有东西要执行，直接登记，和 baseline 的处理保持一致。
+        await recordMigration(conn, file, checksum, false);
+        log(`已登记 ${file}（文件内无可执行语句，无需执行）`);
+        continue;
+      }
 
       await executeSqlFile(conn, raw);
       await recordMigration(conn, file, checksum, true);
@@ -649,6 +656,19 @@ async function main() {
         );
       }
       throw new Error(parts.join('\n\n'));
+    }
+
+    // 1.5 存储过程：唯一权威副本在 sql/procedures/，每次 migrate 都重建（DROP + CREATE），
+    //     不登记进 schema_migrations —— 改结算口径只改这个目录，线上一定与仓库一致。
+    //     手改线上过程会被下一次 migrate 冲掉，这是刻意设计。
+    const PROC_DIR = path.join(SQL_DIR, 'procedures');
+    if (fs.existsSync(PROC_DIR)) {
+      const procFiles = fs.readdirSync(PROC_DIR).filter((f) => f.endsWith('.sql')).sort();
+      for (const file of procFiles) {
+        const raw = fs.readFileSync(path.join(PROC_DIR, file), 'utf8');
+        await executeSqlFile(conn, raw);
+        log(`已重建存储过程 ${file}`);
+      }
     }
 
     // 2. 结构演进（给老库补列）
@@ -1085,233 +1105,8 @@ async function main() {
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
-    // AMXX 比赛结束直接调用存储过程结算：ELO、战绩、竞猜派彩一次完成
-    await conn.query('DROP PROCEDURE IF EXISTS settle_ranked_match');
-    await conn.query(`
-CREATE PROCEDURE settle_ranked_match(IN p_match_id BIGINT UNSIGNED, IN p_winner VARCHAR(1))
-BEGIN
-  DECLARE done INT DEFAULT 0;
-  DECLARE v_user BIGINT UNSIGNED;
-  DECLARE v_team VARCHAR(1);
-  DECLARE v_rating INT;
-  DECLARE v_after INT;
-  DECLARE v_afk TINYINT DEFAULT 0;
-  DECLARE v_status VARCHAR(16) DEFAULT '';
-  DECLARE v_opponent INT;
-  DECLARE v_opponent_rating INT;
-  DECLARE v_opponent_afk TINYINT DEFAULT 0;
-  DECLARE v_own_matches INT DEFAULT 0;
-  DECLARE v_pair_count INT DEFAULT 0;
-  DECLARE v_expected DECIMAL(8,6) DEFAULT 0.5;
-  DECLARE v_mult DECIMAL(4,2) DEFAULT 1.00;
-  DECLARE v_k INT DEFAULT 24;
-  DECLARE v_win TINYINT DEFAULT 0;
-  DECLARE v_delta INT DEFAULT 0;
-  DECLARE total_pool INT DEFAULT 0;
-  DECLARE winning_pool INT DEFAULT 0;
-  DECLARE cur CURSOR FOR
-    SELECT user_id, team, rating_before, afk FROM ranked_match_players WHERE match_id = p_match_id;
-  DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
-
-  SELECT status INTO v_status FROM ranked_matches WHERE id = p_match_id FOR UPDATE;
-  IF v_status IN ('waiting','live') THEN
-    UPDATE ranked_matches
-       SET status = 'finished', winner = p_winner, finished_at = NOW()
-     WHERE id = p_match_id AND status IN ('waiting','live');
-
-    OPEN cur;
-    player_loop: LOOP
-      FETCH cur INTO v_user, v_team, v_rating, v_afk;
-      IF done THEN LEAVE player_loop; END IF;
-
-      SET v_win = IF(v_team = p_winner, 1, 0);
-      SET v_opponent = 0;
-      SET v_opponent_rating = v_rating;
-      SET v_opponent_afk = 0;
-      SELECT user_id, rating_before, afk INTO v_opponent, v_opponent_rating, v_opponent_afk
-        FROM ranked_match_players
-       WHERE match_id = p_match_id AND user_id <> v_user
-       LIMIT 1;
-
-      SELECT COALESCE(matches, 0) INTO v_own_matches
-        FROM ranked_profiles WHERE user_id = v_user LIMIT 1;
-
-      SELECT COUNT(*) INTO v_pair_count
-        FROM ranked_matches m
-        JOIN ranked_match_players p2 ON p2.match_id = m.id AND p2.user_id = v_opponent
-       WHERE m.id <> p_match_id AND m.status = 'finished' AND m.winner IS NOT NULL
-         AND m.finished_at > (NOW() - INTERVAL 24 HOUR)
-         AND EXISTS (
-           SELECT 1 FROM ranked_match_players p1
-            WHERE p1.match_id = m.id AND p1.user_id = v_user
-         );
-
-      SET v_k = CASE
-        WHEN v_own_matches < 10 THEN 40
-        WHEN v_rating >= 2200 THEN 8
-        WHEN v_rating >= 1800 THEN 16
-        ELSE 24
-      END;
-      SET v_mult = CASE
-        WHEN v_pair_count = 0 THEN 1.00
-        WHEN v_pair_count = 1 THEN 0.60
-        WHEN v_pair_count = 2 THEN 0.30
-        ELSE 0.00
-      END;
-      SET v_expected = 1 / (1 + POW(10, (v_opponent_rating - v_rating) / 400));
-      SET v_delta = ROUND(v_k * (v_win - v_expected) * v_mult);
-
-      IF v_win = 1 THEN
-        SET v_delta = GREATEST(1, LEAST(40, v_delta));
-      ELSE
-        SET v_delta = LEAST(-1, GREATEST(-40, v_delta));
-      END IF;
-
-      IF v_afk = 1 AND v_win = 0 THEN
-        SET v_delta = -30;
-      ELSEIF v_opponent_afk = 1 AND v_win = 1 THEN
-        SET v_delta = 10;
-      END IF;
-
-      IF v_mult = 0 AND v_afk = 0 AND v_opponent_afk = 0 THEN
-        SET v_delta = 0;
-      END IF;
-
-      SET v_after = GREATEST(0, v_rating + v_delta);
-      UPDATE ranked_match_players SET rating_after = v_after
-       WHERE match_id = p_match_id AND user_id = v_user;
-      INSERT IGNORE INTO ranked_profiles (user_id, rating) VALUES (v_user, v_rating);
-      UPDATE ranked_profiles
-         SET rating = v_after,
-             wins = wins + v_win,
-             losses = losses + (1 - v_win),
-             matches = matches + 1
-       WHERE user_id = v_user;
-    END LOOP;
-    CLOSE cur;
-
-    SELECT COALESCE(SUM(amount), 0) INTO total_pool
-      FROM ranked_bets WHERE match_id = p_match_id AND settled = 0;
-    SELECT COALESCE(SUM(CASE WHEN team = p_winner THEN amount ELSE 0 END), 0) INTO winning_pool
-      FROM ranked_bets WHERE match_id = p_match_id AND settled = 0;
-
-    IF winning_pool = 0 THEN
-      INSERT IGNORE INTO wallets (user_id)
-        SELECT user_id FROM ranked_bets WHERE match_id = p_match_id AND settled = 0;
-      UPDATE wallets w JOIN ranked_bets b ON b.user_id = w.user_id
-         SET w.coins = w.coins + b.amount
-       WHERE b.match_id = p_match_id AND b.settled = 0;
-      INSERT INTO coin_transactions (user_id, amount, reason)
-        SELECT user_id, amount, 'ranked_refund'
-          FROM ranked_bets WHERE match_id = p_match_id AND settled = 0;
-      UPDATE ranked_bets SET settled = 1, payout = amount
-       WHERE match_id = p_match_id AND settled = 0;
-    ELSE
-      INSERT IGNORE INTO wallets (user_id)
-        SELECT user_id FROM ranked_bets WHERE match_id = p_match_id AND settled = 0;
-      UPDATE wallets w JOIN ranked_bets b ON b.user_id = w.user_id
-         SET w.coins = w.coins + FLOOR(b.amount * total_pool * 0.95 / winning_pool)
-       WHERE b.match_id = p_match_id AND b.settled = 0 AND b.team = p_winner;
-      INSERT INTO coin_transactions (user_id, amount, reason)
-        SELECT user_id, FLOOR(amount * total_pool * 0.95 / winning_pool), 'ranked_win'
-          FROM ranked_bets WHERE b.match_id = p_match_id AND b.settled = 0 AND b.team = p_winner;
-      UPDATE ranked_bets
-         SET settled = 1,
-             payout = IF(team = p_winner, FLOOR(amount * total_pool * 0.95 / winning_pool), 0)
-       WHERE match_id = p_match_id AND settled = 0;
-    END IF;
-  END IF;
-END
-    `);
     await conn.query("ALTER TABLE challenge_rooms MODIFY status ENUM('waiting','live','closed','cancelled') NOT NULL DEFAULT 'waiting'");
-    await conn.query('DROP PROCEDURE IF EXISTS settle_challenge_match');
-    await conn.query(`
-      CREATE PROCEDURE settle_challenge_match(
-        IN p_room_id BIGINT UNSIGNED,
-        IN p_winner VARCHAR(1),
-        IN p_score_a INT,
-        IN p_score_b INT,
-        IN p_victory_type VARCHAR(8),
-        IN p_limit INT
-      )
-      BEGIN
-        -- 0:0 只可能来自「对手没来/掉线/开赛后才进服」的自动结算。
-        -- 这种情况没有真正打过，不能记胜负，否则会白送一场胜利，直接作废房间。
-        IF IFNULL(p_score_a, 0) = 0 AND IFNULL(p_score_b, 0) = 0 THEN
-          UPDATE challenge_rooms
-             SET status = 'cancelled', closed_at = NOW()
-           WHERE id = p_room_id AND status IN ('waiting', 'live');
-        ELSE
-          INSERT INTO challenge_results
-            (room_id, winner, score_a, score_b, victory_type, victory_limit, ended_at)
-          VALUES (p_room_id, p_winner, p_score_a, p_score_b, p_victory_type, p_limit, NOW())
-          ON DUPLICATE KEY UPDATE
-            winner = VALUES(winner),
-            score_a = VALUES(score_a),
-            score_b = VALUES(score_b),
-            victory_type = VALUES(victory_type),
-            victory_limit = VALUES(victory_limit),
-            ended_at = VALUES(ended_at);
-          UPDATE challenge_rooms
-             SET status = 'closed', closed_at = NOW()
-           WHERE id = p_room_id AND status = 'live';
-        END IF;
-      END
-    `);
     await conn.query("ALTER TABLE challenge_results MODIFY victory_type ENUM('kills','deaths','series') NOT NULL");
-    await conn.query('DROP PROCEDURE IF EXISTS report_challenge_round');
-    await conn.query(`
-      CREATE PROCEDURE report_challenge_round(
-        IN p_room_id BIGINT UNSIGNED,
-        IN p_winner VARCHAR(1),
-        IN p_score_a INT,
-        IN p_score_b INT
-      )
-      BEGIN
-        DECLARE v_status VARCHAR(16) DEFAULT '';
-        DECLARE v_round INT UNSIGNED DEFAULT 1;
-        DECLARE v_best INT DEFAULT 3;
-        DECLARE v_target INT DEFAULT 2;
-        DECLARE v_wins_a INT DEFAULT 0;
-        DECLARE v_wins_b INT DEFAULT 0;
-        DECLARE v_final VARCHAR(1) DEFAULT 'a';
-
-        SELECT status, round_no, best_of INTO v_status, v_round, v_best
-          FROM challenge_rooms WHERE id = p_room_id;
-
-        SET v_best = IFNULL(v_best, 3);
-        SET v_target = IF(v_best <= 1, 1, 2);
-
-        IF v_status IS NULL OR v_status <> 'live' THEN
-          SELECT 0 AS finished, v_round AS round_no, 0 AS wins_a, 0 AS wins_b, NULL AS final_winner, v_best AS best_of;
-        ELSE
-          INSERT INTO challenge_rounds (room_id, round_no, winner, score_a, score_b)
-          VALUES (p_room_id, v_round, p_winner, p_score_a, p_score_b)
-          ON DUPLICATE KEY UPDATE
-            winner = VALUES(winner), score_a = VALUES(score_a), score_b = VALUES(score_b);
-
-          SELECT COUNT(*) INTO v_wins_a FROM challenge_rounds WHERE room_id = p_room_id AND winner = 'a';
-          SELECT COUNT(*) INTO v_wins_b FROM challenge_rounds WHERE room_id = p_room_id AND winner = 'b';
-
-          IF v_wins_a >= v_target OR v_wins_b >= v_target THEN
-            SET v_final = IF(v_wins_a > v_wins_b, 'a', 'b');
-            INSERT INTO challenge_results
-              (room_id, winner, score_a, score_b, victory_type, victory_limit, ended_at)
-            VALUES (p_room_id, v_final, v_wins_a, v_wins_b, 'series', v_target, NOW())
-            ON DUPLICATE KEY UPDATE
-              winner = VALUES(winner), score_a = VALUES(score_a), score_b = VALUES(score_b),
-              victory_type = VALUES(victory_type), victory_limit = VALUES(victory_limit),
-              ended_at = VALUES(ended_at);
-            UPDATE challenge_rooms SET status = 'closed', closed_at = NOW()
-             WHERE id = p_room_id AND status = 'live';
-            SELECT 1 AS finished, v_round AS round_no, v_wins_a AS wins_a, v_wins_b AS wins_b, v_final AS final_winner, v_best AS best_of;
-          ELSE
-            UPDATE challenge_rooms SET round_no = v_round + 1 WHERE id = p_room_id;
-            SELECT 0 AS finished, v_round AS round_no, v_wins_a AS wins_a, v_wins_b AS wins_b, NULL AS final_winner, v_best AS best_of;
-          END IF;
-        END IF;
-      END
-    `);
     await conn.query(
       `CREATE TABLE IF NOT EXISTS titles (
          id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -1227,22 +1227,66 @@ async function startRoom(user, roomId) {
 const MAX_ROUNDS = 3;
 
 async function finishRound(roomId, { winner, scoreA, scoreB, userId } = {}) {
-  const room = await one('SELECT * FROM challenge_rooms WHERE id = ?', [roomId]);
-  if (!room) throw notFound('房间不存在');
-  if (room.status !== 'live') throw conflict('房间不在比赛中');
-  const member = await one('SELECT user_id FROM challenge_room_players WHERE room_id = ? AND user_id = ?', [roomId, userId]);
-  if (!member) throw forbidden('只有参赛玩家可以提交本局结果');
-  const roundNo = Number(room.round_no || 1);
   const w = winner === 'b' ? 'b' : 'a';
-  await q(
-    `INSERT INTO challenge_rounds (room_id, round_no, winner, score_a, score_b)
-     VALUES (?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE winner = VALUES(winner), score_a = VALUES(score_a), score_b = VALUES(score_b)`,
-    [roomId, roundNo, w, Number(scoreA) || 0, Number(scoreB) || 0]
-  );
-  await q('UPDATE challenge_rooms SET started_at = NULL, updated_at = NOW() WHERE id = ?', [roomId]);
-  const maxRounds = Number(room.best_of || MAX_ROUNDS) === 1 ? 1 : MAX_ROUNDS;
-  return { roundNo, maxRounds, winner: w };
+  let roundNo = 1;
+  let bestOf = null;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[room]] = await conn.query(
+      'SELECT id, status, round_no, best_of FROM challenge_rooms WHERE id = ? FOR UPDATE',
+      [roomId]
+    );
+    if (!room) {
+      await conn.rollback();
+      throw notFound('房间不存在');
+    }
+    if (room.status !== 'live') {
+      await conn.rollback();
+      throw conflict('房间不在比赛中');
+    }
+    const [members] = await conn.query(
+      'SELECT user_id FROM challenge_room_players WHERE room_id = ? AND user_id = ? LIMIT 1',
+      [roomId, userId]
+    );
+    if (members.length === 0) {
+      await conn.rollback();
+      throw forbidden('只有参赛玩家可以提交本局结果');
+    }
+    roundNo = Number(room.round_no || 1);
+    bestOf = room.best_of;
+    // 回合结果只有一个权威实现：数据库里的 report_challenge_round
+    // （写 challenge_rounds、统计胜局、达标写 challenge_results 并关房、推进 round_no、重置单局计时）
+    await conn.query('CALL report_challenge_round(?, ?, ?, ?)', [
+      roomId,
+      w,
+      Number(scoreA) || 0,
+      Number(scoreB) || 0,
+    ]);
+    await conn.commit();
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  // 读回房间真实状态（不依赖驱动对 CALL 多结果集的返回形状）
+  const after = await one('SELECT status, round_no, best_of FROM challenge_rooms WHERE id = ?', [roomId]);
+  const result = await one('SELECT winner FROM challenge_results WHERE room_id = ?', [roomId]);
+  const maxRounds = Number(after?.best_of || bestOf || MAX_ROUNDS) === 1 ? 1 : MAX_ROUNDS;
+  return {
+    roundNo,
+    nextRoundNo: Number(after?.round_no || roundNo),
+    maxRounds,
+    winner: w,
+    finished: after?.status === 'closed',
+    finalWinner: result?.winner || null,
+  };
 }
 
 async function rematch(roomId, user) {

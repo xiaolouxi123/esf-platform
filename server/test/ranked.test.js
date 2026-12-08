@@ -151,5 +151,8 @@ test('竞猜扣币，全员准备后开赛，结算按奖池派彩', async () =>
   assert.equal(last.matchId, matchId);
   assert.equal(last.winner, 'a');
   assert.equal(last.result, last.myTeam === 'a' ? 'win' : 'loss');
-  assert.equal(last.ratingDelta, last.myTeam === 'a' ? 25 : -20);
+  // 发 2 起管理员结算与插件结算同口径：走 settle_ranked_match 的动态 Elo。
+  // 本用例两人都是 1000 分、0 场记录 → K=40、期望值 0.5、倍率 1.00 → 胜 +20 / 负 -20
+  // （不再是改前 JS 路径写死的 +25 / -20）。
+  assert.equal(last.ratingDelta, last.myTeam === 'a' ? 20 : -20);
 });

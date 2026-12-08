@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-08T21:16:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-08 · **发 2（排位结算统一 + 约战回合统一）本地完成，未发版**：① `server/src/services/ranked.js` 的 `finishMatch`（管理员 `POST /api/ranked/finish`）从 JS 写死的 +25/-20 改成事务内 `CALL settle_ranked_match(...)`，与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK -30/+10）；`server/src/services/challenges.js` 的 `finishRound` 改成事务内 `CALL report_challenge_round(...)`（校验放进事务内 `FOR UPDATE`，404/409/403 语义不变），并把过程的「未达标」分支改成**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限；插件 `amxx/test_ranked.sma:911` 调的就是这个过程，所以插件侧同样受影响）。② 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`（`settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`），`migrate.js` 每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 的过程定义删除只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。③ **顺带修掉一个真实缺陷**：`settle_ranked_match` 写 `ranked_win` 金币流水那条 INSERT 用了不存在的表别名 `b.`（从 `sql/042` 引入、migrate.js 内联副本沿用、它最后执行 → 线上生效的就是错版），只要有人押中就 `ER_BAD_FIELD_ERROR` 整场结算失败；插件 autocommit 下会留下「比赛已结束但金币没到账」的半结算场次（[[known-issues]] 第 12 条）。④ `total_earned`：用户拍板**接受差异**——统一后管理员结算不再累计 `total_earned`，**不改存储过程**，只写发版说明与 KB（[[ranked-challenge]]「结算口径」）。⑤ 新增 `server/test/ranked-settle.test.js`（7 项）与 `server/test/challenge-rounds.test.js`（8 项），已进 `package.json` 的 `test` 脚本。**验证**：全新建库 57 张表 + 3 个存储过程，`SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致；`npm test` **171/171** 全绿。**未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**；上线前只读核查语句与真人验收清单见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。
 
 - 2026-12-08 · **发 1（迁移 baseline 核对式 + 053 索引）本地完成，未发版**：① `server/scripts/migrate.js` 的 baseline 从「只登记不执行」改成核对式——从迁移文件文本推导应产出的对象（表 / 视图 / 存储过程 / `ADD COLUMN` 列 / `ADD [UNIQUE] KEY|INDEX` 索引 / `MODIFY COLUMN` 列类型 / `ADD CONSTRAINT` 外键），用 information_schema 逐个核对：齐全才登记、缺则执行该文件补建后再登记、推不出对象则不登记并报错中止（附人工登记 INSERT + checksum）；文件循环结束后做全量复核，已登记文件缺对象就报错中止并列出「文件 → 对象」。apply 与 `--force` 语义不变。仓库里只剩 `002_seed.sql`（纯种子 INSERT）推不出对象。② 新增 `server/sql/053_ranked_match_players_user_index.sql`：`ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（information_schema.statistics 判断后再 ADD，幂等）。**更正任务书里的一个前提**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。③ 顺带修掉全新建库的排序规则混用（[[known-issues]] 第 10 条）：内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4` → MySQL 8 固定 `utf8mb4_0900_ai_ci`，与建库的 `utf8mb4_unicode_ci` 混用会让 `/api/servers` 500、内联建表现在显式写 COLLATE（已存在的表不受影响，线上零影响）。**验证**：空库建起、重复跑不重复执行、缺对象补建、缺对象报错中止、053 索引 EXPLAIN 命中、baseline 人工确认流程，后端测试 156/156。**未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**；发 1 上线前的生产只读核查语句见 [[migration]] 同名小节。
 

@@ -2,7 +2,7 @@
 title: 服务器迁移（老 119 → 新 119.29.82.217）
 category: decision
 tags: [migration, infrastructure, mysql, https]
-updated: 2026-12-08T21:16:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # 服务器迁移
@@ -69,6 +69,22 @@ SELECT routine_name FROM information_schema.routines
  WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'
  ORDER BY routine_name;
 ```
+
+## 发 2 上线前：生产库只读核查（2026-12-08，**未执行**）
+
+发 2（排位结算统一 + 约战回合统一）上线前要在 217 上核对线上三个存储过程的实际定义，
+并查有没有「结算到一半」的排位场次。完整语句与判断分支见 `docs/FA2-ACCEPTANCE-RUNBOOK.md` 第 1 节，
+这里是最少必须执行的三条（**全部只读**）：
+
+```sql
+SHOW CREATE PROCEDURE esf_platform.settle_ranked_match;
+SHOW CREATE PROCEDURE esf_platform.settle_challenge_match;
+SHOW CREATE PROCEDURE esf_platform.report_challenge_round;
+```
+
+逐字比对仓库 `server/sql/procedures/*.sql`。重点看 `settle_ranked_match` 里写 `ranked_win` 流水那条
+INSERT 有没有多余的表别名 `b.`（线上若是错版，说明「有人押中就结算失败」这个缺陷在线上真实存在，
+见 [[known-issues]] 第 12 条）；线上若与仓库有别的差异，**以线上为准**，先抄回仓库再发。
 
 ## 风险与遗留
 

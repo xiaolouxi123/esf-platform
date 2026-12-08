@@ -2,7 +2,7 @@
 title: 已解决的问题与根因
 category: debugging
 tags: [troubleshooting, root-cause]
-updated: 2026-12-08T21:16:00+08:00
+updated: 2026-12-08T22:36:00+08:00
 ---
 
 # 已知问题
@@ -152,4 +152,40 @@ updated: 2026-12-08T21:16:00+08:00
   齐全才登记，缺就执行该文件补建后再登记，推不出对象的不登记并报错中止（附人工登记的
   INSERT 与 checksum）；文件循环结束后再做一次全量复核，缺对象就报错中止并列出「文件 → 对象」。
   apply 模式与 `--force` 语义不变。详见 [[current-state]] 待办 10。
+
+## 12. 排位结算过程写金币流水时用了不存在的表别名 → 有人押中就结算失败（2026-12-08 发 2 定位并修复，**待上线**）
+
+- 现象：`settle_ranked_match` 在「赢家池 > 0」（有人押中）时报
+  `ER_BAD_FIELD_ERROR: Unknown column 'b.match_id' in 'where clause'`；没人押中（走退款分支）时正常。
+- 根因：写 `ranked_win` 金币流水那条 INSERT 里写了 `FROM ranked_bets WHERE b.match_id = ...`，
+  但 `FROM ranked_bets` **没有起别名 b**。错误从 `sql/042_dynamic_elo.sql` 引入；`sql/039`
+  （更早的固定 +25/-20 版）写法是对的，而 `migrate.js` 的内联副本抄的是 042 的版本、它最后执行 →
+  **线上实际生效的就是这个错版**。
+- 影响：插件路径（`amxx/test_ranked.sma` 的 `CALL settle_ranked_match(...)`）在有押中时整场结算失败。
+  插件是 autocommit 调过程，**前面的语句可能已经落库**（比赛已置 `finished`、分数已改），
+  只有派彩与流水没写成 → 表现为「比赛结束了但金币没到账」。
+- 修复（发 2）：`server/sql/procedures/settle_ranked_match.sql` 里只删掉那三个多余别名，
+  其余与原内联版本逐字一致（写法与 `sql/039` 的正确版相同）。过程每次 migrate 都会重建，修复随之生效。
+- **待确认**：线上到底是不是这个错版，要用 `SHOW CREATE PROCEDURE esf_platform.settle_ranked_match`
+  核对（语句见 [[migration]] 与 `docs/FA2-ACCEPTANCE-RUNBOOK.md` 第 1 节）。
+- 验证：新增 `server/test/ranked-settle.test.js`（管理员 HTTP 路径与直接 CALL 逐字段一致、派彩金额、
+  幂等、`total_earned` 不累计），本地全绿。
+
+## 13. 约战回合不上报：局数不推进、单局计时不重置（2026-12-08 发 2 修复，**待上线**）
+
+- 现象：约战 BO3 的第 2/3 局仍会被「超时清理」关掉房间；`challenge_rounds` 只留一行；
+  打满 BO3 不自动写 `challenge_results`、房间不自动关。
+- 根因：HTTP 路径 `challenges.js` 的 `finishRound` 以前**只往 `challenge_rounds` 插一行**，
+  不统计胜局、不推进 `round_no`、不写 `challenge_results`、不关房；`started_at` 被置 `NULL`（停表），
+  而不是重新计时。存储过程 `report_challenge_round` 本身有完整逻辑（胜局统计、达标写结果并关房、
+  `round_no + 1`），但 HTTP 路径没调用它。
+- 修复（发 2）：`finishRound` 改为事务内 `CALL report_challenge_round(...)`（校验放进事务内 `FOR UPDATE`，
+  保持 404/409/403 语义），并把过程的「未达标」分支改成**每局重新计时**（`started_at = NOW()`）。
+  `time_limit_sec`（默认 900 秒）是**单局**上限，不重置的话 BO3 第 2 局可能还在打就被超时清理关掉。
+- 副作用（行为变更）：插件路径也走这个过程（`amxx/test_ranked.sma:911`），**插件侧同样受单局重新计时影响**；
+  约战最终结果仍以插件的 `settle_challenge_match` 为准（`challenge_results` 有两个写入者、后写覆盖，
+  既有行为本次不改）。
+- 已知限制：`POST /api/challenges/:id/rounds` 目前**客户端没有调用**（`esf-launcher/api.cjs` 无 rounds 请求）；
+  客户端重试同一局会被记成新一局（过程按 `room_id + round_no` 幂等，房间号已推进）。以后接客户端要带 `round_no` 再做幂等。
+- 验证：新增 `server/test/challenge-rounds.test.js`（8 项，含 HTTP 路径与直接 CALL 状态一致）。
 

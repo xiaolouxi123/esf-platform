@@ -7,7 +7,6 @@ const MODE_SIZE = { '1v1': 2, '2v2': 4 };
 const MODES = Object.keys(MODE_SIZE);
 const BET_MIN = 10;
 const BET_MAX = 5000;
-const RAKE = 0.05;
 
 function tierOf(rating) {
   if (rating >= 1900) return '王者';
@@ -632,68 +631,17 @@ async function finishMatch(matchId, winner) {
   try {
     await conn.beginTransaction();
     const [[match]] = await conn.query(
-      "SELECT id, status FROM ranked_matches WHERE id = ? AND status IN ('waiting','live') FOR UPDATE",
+      'SELECT id, status FROM ranked_matches WHERE id = ? FOR UPDATE',
       [matchId]
     );
-    if (!match) {
+    if (!match || !['waiting', 'live'].includes(match.status)) {
       await conn.rollback();
       throw new Error('比赛不存在或已结束');
     }
-
-    await conn.query("UPDATE ranked_matches SET status='finished', winner=?, finished_at=NOW() WHERE id=?", [
-      winner,
-      matchId,
-    ]);
-
-    const [players] = await conn.query(
-      'SELECT user_id, team, rating_before FROM ranked_match_players WHERE match_id = ?',
-      [matchId]
-    );
-    for (const player of players) {
-      const won = player.team === winner;
-      const delta = won ? 25 : -20;
-      const after = Math.max(0, Number(player.rating_before) + delta);
-      await conn.query(
-        'UPDATE ranked_match_players SET rating_after = ? WHERE match_id = ? AND user_id = ?',
-        [after, matchId, player.user_id]
-      );
-      await conn.query(
-        `UPDATE ranked_profiles
-            SET rating = ?, wins = wins + ?, losses = losses + ?, matches = matches + 1
-          WHERE user_id = ?`,
-        [after, won ? 1 : 0, won ? 0 : 1, player.user_id]
-      );
-    }
-
-    const [bets] = await conn.query('SELECT id, user_id, team, amount FROM ranked_bets WHERE match_id = ?', [
-      matchId,
-    ]);
-    const totalPool = bets.reduce((sum, bet) => sum + Number(bet.amount), 0);
-    const winningPool = bets
-      .filter((bet) => bet.team === winner)
-      .reduce((sum, bet) => sum + Number(bet.amount), 0);
-
-    for (const bet of bets) {
-      let payout = 0;
-      if (winningPool > 0 && bet.team === winner) {
-        payout = Math.floor((Number(bet.amount) * totalPool * (1 - RAKE)) / winningPool);
-      } else if (winningPool === 0) {
-        payout = Number(bet.amount); // 没人押中，原路退回
-      }
-      await conn.query('UPDATE ranked_bets SET settled = 1, payout = ? WHERE id = ?', [payout, bet.id]);
-      if (payout > 0) {
-        await conn.query('UPDATE wallets SET coins = coins + ?, total_earned = total_earned + ? WHERE user_id = ?', [
-          payout,
-          payout,
-          bet.user_id,
-        ]);
-        await conn.query(
-          'INSERT INTO coin_transactions (user_id, amount, reason) VALUES (?, ?, ?)',
-          [bet.user_id, payout, 'ranked_win']
-        );
-      }
-    }
-
+    // 结算数学只有一个权威实现：数据库里的 settle_ranked_match。
+    // 管理员手动结算与插件结算从此同口径（动态 Elo、24h 重复对手惩罚、AFK 规则），
+    // 过程定义在 sql/procedures/settle_ranked_match.sql，每次 migrate 重建。
+    await conn.query('CALL settle_ranked_match(?, ?)', [matchId, winner]);
     await conn.commit();
   } catch (err) {
     try {
