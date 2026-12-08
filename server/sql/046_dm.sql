@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS dm_conversations (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_dm_pair (user_low, user_high),
   KEY idx_dm_last (last_message_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊会话';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='私聊会话';
 
 CREATE TABLE IF NOT EXISTS dm_participants (
   conversation_id BIGINT UNSIGNED NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS dm_participants (
   PRIMARY KEY (conversation_id, user_id),
   KEY idx_dm_part_user (user_id),
   CONSTRAINT fk_dm_part_conv FOREIGN KEY (conversation_id) REFERENCES dm_conversations(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊参与者状态';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='私聊参与者状态';
 
 CREATE TABLE IF NOT EXISTS dm_messages (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS dm_messages (
   KEY idx_dm_msg_conv (conversation_id, id),
   KEY idx_dm_msg_created (created_at),
   CONSTRAINT fk_dm_msg_conv FOREIGN KEY (conversation_id) REFERENCES dm_conversations(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊消息，保留 180 天';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='私聊消息，保留 180 天';
 
 -- 举报快照：管理员只能通过举报工单看到这一条，不能读会话本身。
 CREATE TABLE IF NOT EXISTS dm_reports (
@@ -48,4 +48,4 @@ CREATE TABLE IF NOT EXISTS dm_reports (
   status VARCHAR(16) NOT NULL DEFAULT 'open',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_dm_report_status (status, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊举报快照';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='私聊举报快照';

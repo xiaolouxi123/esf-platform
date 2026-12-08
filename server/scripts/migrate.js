@@ -26,6 +26,430 @@ function log(...args) {
 }
 
 /**
+ * ------------------------------------------------------------------
+ * baseline 核对：从迁移文件文本推导它「应该产出」的对象
+ * ------------------------------------------------------------------
+ *
+ * 为什么要这层：老 baseline 只登记不执行，库里「登记了但对象没建」的坏状态
+ * 会被永久跳过，之后再也不会有人发现。这里改成核对式——
+ *   对象齐全     -> 登记
+ *   有缺失       -> 执行该文件（迁移文件本身是幂等的）再登记
+ *   推不出对象   -> 不登记，报错中止，要求人工确认
+ *
+ * 可核对的对象：表 / 视图 / 存储过程 / ALTER TABLE ADD COLUMN 的列 /
+ * ALTER TABLE ADD [UNIQUE] KEY|INDEX 的索引（053 起的新迁移要靠它核对）。
+ */
+
+const OBJECT_TABLE = 'table';
+const OBJECT_VIEW = 'view';
+const OBJECT_ROUTINE = 'routine';
+const OBJECT_COLUMN = 'column';
+const OBJECT_INDEX = 'index';
+const OBJECT_CONSTRAINT = 'constraint';
+
+const OBJECT_LABELS = {
+  [OBJECT_TABLE]: '表',
+  [OBJECT_VIEW]: '视图',
+  [OBJECT_ROUTINE]: '存储过程',
+  [OBJECT_COLUMN]: '列',
+  [OBJECT_INDEX]: '索引',
+  [OBJECT_CONSTRAINT]: '外键约束',
+};
+
+// ADD 后面必须跟类型才算「加列」，否则 ADD CONSTRAINT / ADD KEY 会被误判成列
+const COLUMN_TYPES = [
+  'BIGINT', 'INT', 'INTEGER', 'TINYINT', 'SMALLINT', 'MEDIUMINT',
+  'DECIMAL', 'NUMERIC', 'FLOAT', 'DOUBLE', 'BIT',
+  'CHAR', 'VARCHAR', 'BINARY', 'VARBINARY',
+  'TINYBLOB', 'BLOB', 'MEDIUMBLOB', 'LONGBLOB',
+  'TINYTEXT', 'TEXT', 'MEDIUMTEXT', 'LONGTEXT',
+  'ENUM', 'SET', 'JSON',
+  'DATE', 'DATETIME', 'TIMESTAMP', 'TIME', 'YEAR',
+];
+
+/**
+ * 去掉注释（-- / # / \/* *\/），但保留字符串字面量里的内容。
+ * 050 / 052 / 053 把 DDL 写在 SET @sql := '...' 字符串里，
+ * 字符串不能被当成注释吃掉，所以要按引号状态扫描。
+ */
+function stripSqlComments(sql) {
+  let out = '';
+  let i = 0;
+  let quote = null; // 当前所在字符串的引号字符
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && quote !== '`') {
+        out += sql[i + 1] || '';
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        if (sql[i + 1] === quote) {
+          out += sql[i + 1]; // SQL 里的转义引号 ''
+          i += 2;
+          continue;
+        }
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if ((ch === '-' && sql[i + 1] === '-') || ch === '#') {
+      while (i < sql.length && sql[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      i = end === -1 ? sql.length : end + 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * 文件里还有没有可执行语句。
+ * 038 / 041 / 043 只写了说明（内容由 scripts/migrate.js 负责），
+ * 这种文件没有可核对的对象，但也确实没有东西需要执行——直接登记即可。
+ */
+function hasExecutableStatement(sql) {
+  let text = stripSqlComments(sql);
+  text = text.replace(/\bUSE\s+[A-Za-z0-9_$`]+/gi, '');
+  text = text.replace(/[;#]/g, '');
+  return text.trim().length > 0;
+}
+
+// 列定义里，类型后面可能跟这些修饰词；碰到就算类型结束
+const TYPE_STOP_WORDS = [
+  'NOT NULL',
+  'NULL',
+  'DEFAULT',
+  'AUTO_INCREMENT',
+  'COMMENT',
+  'COLLATE',
+  'CHARACTER SET',
+  'UNIQUE',
+  'PRIMARY',
+  'KEY',
+  'REFERENCES',
+  'GENERATED',
+  'STORED',
+  'VIRTUAL',
+  'CHECK',
+  'FIRST',
+  'AFTER',
+];
+
+/**
+ * 从「列名后面剩下的部分」里截出声明的类型。
+ * 引号里的内容不当作修饰词（ENUM('a','b not null') 也得原样保留）。
+ */
+function takeDeclaredType(rest) {
+  const stopRe = new RegExp('\\b(?:' + TYPE_STOP_WORDS.join('|') + ')\\b', 'i');
+  let quote = null;
+  let depth = 0;
+  let i = 0;
+  while (i < rest.length) {
+    const ch = rest[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '(') {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === ')') {
+      depth -= 1;
+      i += 1;
+      continue;
+    }
+    if (depth === 0 && /\s/.test(ch)) {
+      // 空白之后如果跟的是修饰词，类型就在这里结束
+      let k = i;
+      while (k < rest.length && /\s/.test(rest[k])) k += 1;
+      const m = stopRe.exec(rest.slice(k));
+      if (m && m.index === 0) return rest.slice(0, i).trim();
+    }
+    i += 1;
+  }
+  return rest.trim();
+}
+
+/**
+ * 解析 ENUM('a','b') 的取值列表；不是 ENUM 返回 null。
+ */
+function parseEnumValues(type) {
+  const text = String(type || '').trim();
+  if (!/^enum\s*\(/i.test(text)) return null;
+  const open = text.indexOf('(');
+  const close = text.lastIndexOf(')');
+  if (open === -1 || close <= open) return null;
+  const body = text.slice(open + 1, close);
+  const values = [];
+  let quote = null;
+  let cur = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i];
+    if (quote) {
+      if (ch === '\\') {
+        cur += body[i + 1] === undefined ? '' : body[i + 1];
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        values.push(cur);
+        cur = '';
+        quote = null;
+        continue;
+      }
+      cur += ch;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      cur = '';
+      continue;
+    }
+  }
+  return values;
+}
+
+/**
+ * 声明的类型和库里的实际类型是否「这条迁移的效果已经在」。
+ *
+ * ENUM 用包含关系：迁移的意图是至少包含这些取值。
+ * 后面别的迁移把枚举扩宽了，不算这条迁移没生效（更不该反过来改窄）。
+ */
+function typeMatches(declared, actual) {
+  const declaredValues = parseEnumValues(declared);
+  const actualValues = parseEnumValues(actual);
+  if (declaredValues) {
+    if (!actualValues) return false;
+    return declaredValues.every((value) => actualValues.includes(value));
+  }
+  if (actualValues) return false;
+  const norm = (s) => String(s).toLowerCase().replace(/\s+/g, '');
+  return norm(declared) === norm(actual);
+}
+
+/**
+ * 从迁移文件文本推导它应该产出的对象列表。
+ * 返回 [{ kind, name, table }]，table 只对列/索引有意义。
+ */
+function deriveExpectedObjects(sql) {
+  const text = stripSqlComments(sql);
+  const objects = [];
+  const seen = new Set();
+
+  const push = (kind, name, table, extra) => {
+    if (!name) return;
+    const key = `${kind}|${table || ''}|${name}`;
+    if (seen.has(key)) {
+      // 同一个列既被 ADD 又被 MODIFY 过：保留更严格的那条（带类型声明的）。
+      const exist = objects.find((o) => `${o.kind}|${o.table || ''}|${o.name}` === key);
+      if (exist && !exist.type && extra && extra.type) exist.type = extra.type;
+      return;
+    }
+    seen.add(key);
+    objects.push({ kind, name, table: table || null, ...(extra || {}) });
+  };
+
+  const tableRe = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/gi;
+  for (const m of text.matchAll(tableRe)) push(OBJECT_TABLE, m[1]);
+
+  const viewRe =
+    /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\w+\s+)?(?:DEFINER\s*=\s*\S+\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/gi;
+  for (const m of text.matchAll(viewRe)) push(OBJECT_VIEW, m[1]);
+
+  const routineRe =
+    /\bCREATE\s+(?:DEFINER\s*=\s*\S+\s+)?PROCEDURE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/gi;
+  for (const m of text.matchAll(routineRe)) push(OBJECT_ROUTINE, m[1]);
+
+  const alterRe = /\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/gi;
+  // \x60 就是反引号：正则里要匹配反引号包起来的标识符，
+  // 但它不能出现在模板字符串里（会把模板串提前结束）。
+  const columnRe = new RegExp(
+    '\\bADD\\s+(?:COLUMN\\s+)?\\x60?([A-Za-z0-9_$]+)\\x60?\\s+(?:' +
+      COLUMN_TYPES.join('|') +
+      ')\\b',
+    'gi'
+  );
+  const indexRe = /\bADD\s+(?:UNIQUE\s+)?(?:KEY|INDEX)\s+`?([A-Za-z0-9_$]+)`?/gi;
+  const constraintRe =
+    /\bADD\s+CONSTRAINT\s+`?([A-Za-z0-9_$]+)`?\s+FOREIGN\s+KEY\b/gi;
+  const modifyRe =
+    /\bMODIFY\s+(?:COLUMN\s+)?`?([A-Za-z0-9_$]+)`?\s+([\s\S]+)/gi;
+  const changeRe =
+    /\bCHANGE\s+(?:COLUMN\s+)?`?([A-Za-z0-9_$]+)`?\s+`?([A-Za-z0-9_$]+)`?\s+([\s\S]+)/gi;
+  for (const m of text.matchAll(alterRe)) {
+    const table = m[1];
+    // 只看这条 ALTER 语句本身（到分号为止；字符串里的内容原样保留）
+    const rest = text.slice(m.index + m[0].length);
+    const semi = rest.indexOf(';');
+    const stmt = semi === -1 ? rest : rest.slice(0, semi);
+    for (const c of stmt.matchAll(columnRe)) push(OBJECT_COLUMN, c[1], table);
+    for (const i of stmt.matchAll(indexRe)) push(OBJECT_INDEX, i[1], table);
+    for (const k of stmt.matchAll(constraintRe)) push(OBJECT_CONSTRAINT, k[1], table);
+    // MODIFY / CHANGE 会改列的类型，光看「列在不在」不够：
+    // 类型没改到就等于这条迁移没生效（例如 ENUM 少一个取值）。
+    for (const d of stmt.matchAll(modifyRe)) {
+      push(OBJECT_COLUMN, d[1], table, { type: takeDeclaredType(d[2]) });
+    }
+    for (const d of stmt.matchAll(changeRe)) {
+      push(OBJECT_COLUMN, d[2], table, { type: takeDeclaredType(d[3]) });
+    }
+  }
+
+  return objects;
+}
+
+function formatObject(obj) {
+  const label = OBJECT_LABELS[obj.kind] || obj.kind;
+  return obj.table ? `${label} ${obj.table}.${obj.name}` : `${label} ${obj.name}`;
+}
+
+/**
+ * 对象在库里到底存不存在。全部走 information_schema，不猜。
+ *
+ * 返回三态：
+ *   'exists'  在
+ *   'missing' 不在（该建没建）
+ *   'skipped' 没法判断（列/索引挂在的表本身都不在，
+ *              这个对象随表一起建，先不计入缺失）
+ */
+async function objectStatus(conn, obj) {
+  if (obj.kind === OBJECT_TABLE) {
+    const [rows] = await conn.query(
+      `SELECT 1 FROM information_schema.tables
+        WHERE table_schema = ? AND table_name = ? AND table_type = 'BASE TABLE' LIMIT 1`,
+      [env.db.name, obj.name]
+    );
+    return rows.length > 0 ? 'exists' : 'missing';
+  }
+  if (obj.kind === OBJECT_VIEW) {
+    const [rows] = await conn.query(
+      `SELECT 1 FROM information_schema.views
+        WHERE table_schema = ? AND table_name = ? LIMIT 1`,
+      [env.db.name, obj.name]
+    );
+    return rows.length > 0 ? 'exists' : 'missing';
+  }
+  if (obj.kind === OBJECT_ROUTINE) {
+    const [rows] = await conn.query(
+      `SELECT 1 FROM information_schema.routines
+        WHERE routine_schema = ? AND routine_name = ? AND routine_type = 'PROCEDURE' LIMIT 1`,
+      [env.db.name, obj.name]
+    );
+    return rows.length > 0 ? 'exists' : 'missing';
+  }
+  // 列 / 索引：宿主表都不在时，这个对象随表一起建，算「暂时没法判断」
+  const [tableRows] = await conn.query(
+    `SELECT 1 FROM information_schema.tables
+      WHERE table_schema = ? AND table_name = ? LIMIT 1`,
+    [env.db.name, obj.table]
+  );
+  if (tableRows.length === 0) return 'skipped';
+  if (obj.kind === OBJECT_COLUMN) {
+    const [rows] = await conn.query(
+      // information_schema 的字段名默认是大写，必须显式取别名
+      `SELECT column_type AS declared_column_type FROM information_schema.columns
+        WHERE table_schema = ? AND table_name = ? AND column_name = ? LIMIT 1`,
+      [env.db.name, obj.table, obj.name]
+    );
+    if (rows.length === 0) return 'missing';
+    // 声明了类型就连类型一起核对：列在但类型没改到，等于这条迁移没生效
+    if (obj.type && !typeMatches(obj.type, rows[0].declared_column_type)) return 'missing';
+    return 'exists';
+  }
+  if (obj.kind === OBJECT_INDEX) {
+    const [rows] = await conn.query(
+      `SELECT 1 FROM information_schema.statistics
+        WHERE table_schema = ? AND table_name = ? AND index_name = ? LIMIT 1`,
+      [env.db.name, obj.table, obj.name]
+    );
+    return rows.length > 0 ? 'exists' : 'missing';
+  }
+  if (obj.kind === OBJECT_CONSTRAINT) {
+    const [rows] = await conn.query(
+      `SELECT 1 FROM information_schema.table_constraints
+        WHERE constraint_schema = ? AND table_name = ? AND constraint_name = ?
+          AND constraint_type = 'FOREIGN KEY' LIMIT 1`,
+      [env.db.name, obj.table, obj.name]
+    );
+    return rows.length > 0 ? 'exists' : 'missing';
+  }
+  return 'missing';
+}
+
+/**
+ * 执行一个迁移文件。DELIMITER 是 mysql 客户端的指令，驱动不接受；
+ * 存储过程本身可以用分号。
+ */
+async function executeSqlFile(conn, raw) {
+  let sql = raw;
+  if (/^\s*DELIMITER\b/im.test(sql)) {
+    sql = sql
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*DELIMITER\b/i.test(line))
+      .map((line) => line.replace(/\$\$\s*$/, ''))
+      .join('\n');
+  }
+  await conn.query(sql);
+}
+
+async function recordMigration(conn, file, checksum, touchAppliedAt) {
+  await conn.query(
+    `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE checksum = VALUES(checksum)${touchAppliedAt ? ', applied_at = NOW()' : ''}`,
+    [file, checksum]
+  );
+}
+
+/**
+ * 全量复核：schema_migrations 里登记过的文件，它声明的对象必须真的存在。
+ * 少了就是「登记了但对象没建」的坏状态，直接报错中止并列出缺失项。
+ */
+async function verifyRegisteredObjects(conn) {
+  const [rows] = await conn.query('SELECT filename FROM schema_migrations ORDER BY filename');
+  const missing = [];
+  for (const row of rows) {
+    const file = row.filename;
+    const filePath = path.join(SQL_DIR, file);
+    if (!fs.existsSync(filePath)) {
+      log(`提醒：${file} 已登记但 sql 目录里没有对应文件，跳过核对`);
+      continue;
+    }
+    const raw = fs.readFileSync(filePath, 'utf8');
+    for (const obj of deriveExpectedObjects(raw)) {
+      if ((await objectStatus(conn, obj)) === 'missing') missing.push({ file, obj });
+    }
+  }
+  return { total: rows.length, missing };
+}
+
+/**
  * 用 root 连开发实例。
  * 开发实例初始化时只创建了 root@localhost，而 TCP 连接匹配不到它，
  * 所以本地走命名管道（DB_ROOT_SOCKET）；生产环境不设置该变量，直接 TCP + 密码。
@@ -91,7 +515,7 @@ async function main() {
          filename VARCHAR(64) NOT NULL PRIMARY KEY,
          checksum CHAR(64) NOT NULL,
          applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     const [appliedRows] = await conn.query('SELECT filename, checksum FROM schema_migrations');
     const applied = new Map(appliedRows.map((row) => [row.filename, row.checksum]));
@@ -105,7 +529,10 @@ async function main() {
     if (BASELINE) mode = 'baseline';
     else if (!FORCE && applied.size === 0 && legacyTables > 0) {
       mode = 'baseline';
-      log('检测到已有数据库但没有迁移记录：本次只登记现有脚本，不执行（确认要重放请加 --force）');
+      log(
+        '检测到已有数据库但没有迁移记录：本次按对象核对登记，缺的对象会补执行' +
+          '（确认要整体重放请加 --force）'
+      );
     }
 
     // 1. 结构 + 初始数据
@@ -114,44 +541,124 @@ async function main() {
       .filter((f) => f.endsWith('.sql'))
       .sort();
 
+    // baseline 下推不出可核对对象的文件：只登记不执行是不允许的，
+    // 但也不该让整个流程半途失败而不给全貌，所以先记下来，循环结束后统一报错。
+    const unverifiable = [];
+
     for (const file of files) {
       const raw = fs.readFileSync(path.join(SQL_DIR, file), 'utf8');
       const checksum = crypto.createHash('sha256').update(raw).digest('hex');
       const recorded = applied.get(file);
 
       if (mode === 'baseline') {
-        await conn.query(
-          `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
-             ON DUPLICATE KEY UPDATE checksum = VALUES(checksum)`,
-          [file, checksum]
+        const expected = deriveExpectedObjects(raw);
+        if (expected.length === 0) {
+          if (!hasExecutableStatement(raw)) {
+            // 只有说明文字、没有任何可执行语句：没有可核对的对象，也没有东西要执行
+            await recordMigration(conn, file, checksum, false);
+            log(`已登记 ${file}（baseline：文件内无可执行语句，无需核对）`);
+            continue;
+          }
+          if (recorded) {
+            // 之前已经登记过（执行过或人工确认过），这次不重复打扰
+            log(`已登记 ${file}（此前已登记，文件内无可核对对象，跳过核对）`);
+            continue;
+          }
+          unverifiable.push({ file, checksum });
+          log(`无法核对 ${file}：文件里没有可核对的对象，暂不登记`);
+          continue;
+        }
+
+        const missing = [];
+        for (const obj of expected) {
+          if ((await objectStatus(conn, obj)) === 'missing') missing.push(obj);
+        }
+
+        if (missing.length === 0) {
+          // 对象齐全：直接登记，不用再跑一遍 SQL。
+          await recordMigration(conn, file, checksum, false);
+          log(`已登记 ${file}（baseline：${expected.length} 个对象都在）`);
+          continue;
+        }
+
+        // 有缺失：执行该文件补建（迁移文件本身是幂等的），核对通过后再登记。
+        log(
+          `baseline 核对 ${file}：缺 ${missing.map(formatObject).join('、')}，执行该文件补建`
         );
-        log(`已登记 ${file}（baseline）`);
+        try {
+          await executeSqlFile(conn, raw);
+        } catch (err) {
+          throw new Error(file + ' 补建失败：' + err.message);
+        }
+        const stillMissing = [];
+        for (const obj of expected) {
+          if ((await objectStatus(conn, obj)) === 'missing') stillMissing.push(obj);
+        }
+        if (stillMissing.length > 0) {
+          throw new Error(
+            `${file} 执行后仍缺少对象：${stillMissing.map(formatObject).join('、')}`
+          );
+        }
+        await recordMigration(conn, file, checksum, true);
+        log(`已执行并登记 ${file}`);
         continue;
       }
+
       if (recorded && !FORCE) {
         if (recorded !== checksum) log(`提醒：${file} 内容有变化，但已执行过，跳过`);
         continue;
       }
 
-      let sql = raw;
-      // DELIMITER 是 mysql 客户端的指令，驱动不接受；存储过程本身可以用分号。
-      if (/^\s*DELIMITER\b/im.test(sql)) {
-        sql = sql
-          .split(/\r?\n/)
-          .filter((line) => !/^\s*DELIMITER\b/i.test(line))
-          .map((line) => line.replace(/\$\$\s*$/, ''))
-          .join('\n');
-      }
-      await conn.query(sql);
-      await conn.query(
-        `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
-           ON DUPLICATE KEY UPDATE checksum = VALUES(checksum), applied_at = NOW()`,
-        [file, checksum]
-      );
+
+      await executeSqlFile(conn, raw);
+      await recordMigration(conn, file, checksum, true);
       log(`已执行 ${file}`);
     }
 
+    // 全量复核：登记过的文件，对象必须真的存在。
+    // 少一个就是「登记了但对象没建」的静默坏状态，必须报错中止并列出缺失项。
+    const { total: registeredCount, missing: missingObjects } = await verifyRegisteredObjects(conn);
+    if (missingObjects.length === 0) {
+      log(`全量复核通过：${registeredCount} 个已登记迁移的对象都在`);
+    }
+
+    // 推不出可核对对象的文件：宁可不登记，也不静默登记。
+    // 两者都是「中止」，但一次把清单给全，别让人来回试。
+    if (missingObjects.length > 0 || unverifiable.length > 0) {
+      const parts = [];
+      if (missingObjects.length > 0) {
+        parts.push(
+          `已登记迁移的对象在库里不存在（${missingObjects.length} 项）：\n  - ` +
+            missingObjects.map((m) => `${m.file} → ${formatObject(m.obj)}`).join('\n  - ') +
+            '\n请先补齐这些对象（或用 --force 重放对应迁移）再继续。'
+        );
+      }
+      if (unverifiable.length > 0) {
+        parts.push(
+          `以下迁移文件无法自动核对对象，未登记，需人工确认（${unverifiable.length} 个）：\n  - ` +
+            unverifiable.map((u) => `${u.file}  checksum=${u.checksum}`).join('\n  - ') +
+            '\n这些文件只含数据修补或纯 ALTER，无法从 information_schema 核对。' +
+            '人工确认它们在库里的效果已生效后，可执行：\n' +
+            unverifiable
+              .map(
+                (u) =>
+                  `INSERT INTO schema_migrations (filename, checksum) VALUES ('${u.file}', '${u.checksum}');`
+              )
+              .join('\n') +
+            '\n或用 --force 整体重放。'
+        );
+      }
+      throw new Error(parts.join('\n\n'));
+    }
+
     // 2. 结构演进（给老库补列）
+    //
+    // 注意：内联 CREATE TABLE 一律显式写 COLLATE utf8mb4_unicode_ci，
+    // 和上面建库时的 COLLATE 一致。MySQL 8 里 DEFAULT CHARSET=utf8mb4 固定对应
+    // utf8mb4_0900_ai_ci（与 collation-server 无关），而 sql/*.sql 建的表继承库默认，
+    // 两者不一致时 JOIN servers.server_key = ranked_matches.server_key 会报
+    // Illegal mix of collations，/api/servers 直接 500。
+    // 已存在的表不会被改动（CREATE TABLE IF NOT EXISTS 是空操作），线上无影响。
     await ensureColumn(
       conn,
       env.db.name,
@@ -400,7 +907,7 @@ async function main() {
          UNIQUE KEY uk_jti (jti),
          KEY idx_user (user_id, revoked_at),
          CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
     await conn.query(
@@ -412,7 +919,7 @@ async function main() {
          disabled TINYINT(1) NOT NULL DEFAULT 0,
          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
          KEY idx_created (created_at)
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
     const emailIndex = await conn.query(
@@ -434,7 +941,7 @@ async function main() {
          last_earned_at DATETIME NULL,
          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
          CONSTRAINT fk_wallet_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await conn.query(
       `CREATE TABLE IF NOT EXISTS coin_transactions (
@@ -445,7 +952,7 @@ async function main() {
          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
          INDEX idx_coin_user_time (user_id, created_at),
          CONSTRAINT fk_coin_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
     // 排位：档案、队列、比赛、座位、竞猜、观战
@@ -458,7 +965,7 @@ async function main() {
          matches INT NOT NULL DEFAULT 0,
          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
          CONSTRAINT fk_ranked_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_queue (
@@ -469,7 +976,7 @@ async function main() {
          joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
          matched_match_id BIGINT UNSIGNED NULL,
          INDEX idx_ranked_queue_mode (mode, matched_match_id, joined_at)
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_matches (
@@ -484,7 +991,7 @@ async function main() {
          started_at DATETIME NULL,
          finished_at DATETIME NULL,
          INDEX idx_ranked_match_server (server_key, status)
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_match_players (
@@ -500,8 +1007,25 @@ async function main() {
          UNIQUE KEY uk_ranked_seat (match_id, team, slot),
          CONSTRAINT fk_rmp_match FOREIGN KEY (match_id) REFERENCES ranked_matches(id) ON DELETE CASCADE,
          CONSTRAINT fk_rmp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
+    // 排位成员表按 user_id 过滤（成员栏 / presence 轮询）。
+    // 053_ranked_match_players_user_index.sql 会加 idx_rmp_user (user_id, match_id)，
+    // 但全新库时这个表是在下面才建的、迁移文件循环跑在更前面（那时表还不存在，
+    // 053 会安全跳过），所以这里补一次同样的检查，结构与线上保持一致。
+    const rmpUserIndex = await conn.query(
+      `SELECT 1 FROM information_schema.statistics
+        WHERE table_schema = ? AND table_name = 'ranked_match_players'
+          AND index_name = 'idx_rmp_user' LIMIT 1`,
+      [env.db.name]
+    );
+    if (rmpUserIndex[0].length === 0) {
+      await conn.query(
+        'ALTER TABLE ranked_match_players ADD KEY idx_rmp_user (user_id, match_id)'
+      );
+      log('已加索引: ranked_match_players.idx_rmp_user');
+    }
+
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_bets (
          id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -515,7 +1039,7 @@ async function main() {
          UNIQUE KEY uk_ranked_bet (match_id, user_id),
          CONSTRAINT fk_ranked_bet_match FOREIGN KEY (match_id) REFERENCES ranked_matches(id) ON DELETE CASCADE,
          CONSTRAINT fk_ranked_bet_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_spectators (
@@ -525,7 +1049,7 @@ async function main() {
          PRIMARY KEY (match_id, user_id),
          CONSTRAINT fk_spectate_match FOREIGN KEY (match_id) REFERENCES ranked_matches(id) ON DELETE CASCADE,
          CONSTRAINT fk_spectate_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
     await conn.query(
@@ -544,7 +1068,7 @@ async function main() {
          UNIQUE KEY uk_arena_ticket_token (token),
          KEY idx_arena_ticket_server (server_key, state, created_at),
          KEY idx_arena_ticket_user (user_id, state)
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     await ensureColumn(conn, env.db.name, 'arena_tickets', 'ready', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER state');
     await conn.query(
@@ -558,7 +1082,7 @@ async function main() {
          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
          KEY idx_ranked_flags_match (match_id),
          KEY idx_ranked_flags_user (user_id, created_at)
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
 
     // AMXX 比赛结束直接调用存储过程结算：ELO、战绩、竞猜派彩一次完成
@@ -795,7 +1319,7 @@ END
          color CHAR(7) NOT NULL DEFAULT '#94A0B8',
          sort_rank INT NOT NULL DEFAULT 0,
          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
     const seedTitles = [
       ['所有者', '#FF8A1F', 100, 'owner'],

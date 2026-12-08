@@ -2,7 +2,7 @@
 title: 服务器迁移（老 119 → 新 119.29.82.217）
 category: decision
 tags: [migration, infrastructure, mysql, https]
-updated: 2026-11-08T04:30:00+08:00
+updated: 2026-12-08T21:16:00+08:00
 ---
 
 # 服务器迁移
@@ -31,6 +31,44 @@ updated: 2026-11-08T04:30:00+08:00
 - `node scripts/migrate.js` 建表 39 张（含后续新增列/唯一键），数据恢复 30 张表、users 7 行。
 - 老机仍可访问（保留回滚能力），但已指向新库；两台 API 都健康（`/health` → `db=up`）。
 - 更新源统一为 `https://119.29.82.217/updates/`；客户端旧默认地址会在启动时自动迁移。
+
+## 发 1 上线前：生产库只读核查（2026-12-08，**未执行**）
+
+发 1（baseline 核对式 + `053_ranked_match_players_user_index.sql`）会让 `migrate.js` 第一次
+真正去核对库里的对象，**上线前必须先确认线上库的对象都在**，否则 migrate 会直接报错中止。
+下面全是只读语句，在 217 的 `esf_platform` 上执行即可（凭据见 [[accounts-secrets]]）：
+
+```sql
+-- 1) 迁移记录：线上登记了哪些文件（2026-12-05 时是 34 条，发 1 上线后应变成 35 条）
+SELECT filename, checksum, applied_at FROM schema_migrations ORDER BY filename;
+
+-- 2) 排位成员表现有索引（发 1 要补 idx_rmp_user (user_id, match_id)）
+SHOW INDEX FROM ranked_match_players;
+
+-- 3) 成员栏相关子查询的执行计划（发 1 前跑一次、发 1 后再跑一次，对比 key）
+EXPLAIN SELECT (SELECT rm.mode FROM ranked_match_players rmp
+                 JOIN ranked_matches rm ON rm.id = rmp.match_id
+                WHERE rmp.user_id = u.id AND rm.status IN ('waiting', 'live')
+                ORDER BY rm.id DESC LIMIT 1) AS ranked_match_mode
+  FROM users u;
+
+-- 4) 排序规则是否一致：混用会让 /api/servers 500（见 [[known-issues]] 第 10 条）
+SELECT table_name, column_name, collation_name
+  FROM information_schema.columns
+ WHERE table_schema = DATABASE()
+   AND column_name = 'server_key'
+ ORDER BY table_name;
+
+-- 5) baseline 会核对的私聊相关表（046）
+SELECT table_name FROM information_schema.tables
+ WHERE table_schema = DATABASE()
+   AND table_name IN ('dm_conversations', 'dm_participants', 'dm_messages', 'dm_reports');
+
+-- 6) 存储过程（036/037/039/042 建的）
+SELECT routine_name FROM information_schema.routines
+ WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'
+ ORDER BY routine_name;
+```
 
 ## 风险与遗留
 

@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS moderation_reports (
   CONSTRAINT fk_mr_target FOREIGN KEY (target_user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_mr_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_mr_handled FOREIGN KEY (handled_by) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS moderation_sanctions (
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -39,4 +39,4 @@ CREATE TABLE IF NOT EXISTS moderation_sanctions (
   CONSTRAINT fk_ms_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_ms_creator FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_ms_report FOREIGN KEY (report_id) REFERENCES moderation_reports (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

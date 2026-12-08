@@ -2,7 +2,7 @@
 title: 已解决的问题与根因
 category: debugging
 tags: [troubleshooting, root-cause]
-updated: 2026-11-11T06:50:00+08:00
+updated: 2026-12-08T21:16:00+08:00
 ---
 
 # 已知问题
@@ -107,3 +107,49 @@ updated: 2026-11-11T06:50:00+08:00
   0.54 包已本地打包但**未上传生产更新源**（生产 dedicated 不受此问题影响，
   留待下次常规发布一并上线）；生产 `.env` 仍显式 `AMXX_EXPECTED_*=0.53`，与线上 0.53 一致，
   不要因为仓库默认值升到 0.54 就误判为 drift。
+
+## 10. 全新建库的排序规则混用 → `/api/servers` 500（2026-12-08 定位并修复，**发 1 待上线**）
+
+- 现象：全新开发库上跑后端测试，10 个用例失败；直接打 `GET /api/servers` 返回 500，
+  报错 `Illegal mix of collations (utf8mb4_unicode_ci,IMPLICIT) and (utf8mb4_0900_ai_ci,IMPLICIT)`。
+- 根因：`migrate.js` 建库时写了 `DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`，
+  `sql/*.sql` 建的表继承这个库默认（`utf8mb4_unicode_ci`）；但 `migrate.js` 内联的
+  `CREATE TABLE ... DEFAULT CHARSET=utf8mb4` **不写 COLLATE**，MySQL 8 里这固定对应字符集
+  `utf8mb4` 的默认排序规则 `utf8mb4_0900_ai_ci`（与 `collation-server` 无关，改服务端默认值没用）。
+  两类表排序规则不同，`JOIN servers.server_key = ranked_matches.server_key` 这类比较直接报错。
+  影响面：任何**按现脚本新建**的库（新机、灾备重建、开发库）都会踩到；
+  线上库是 2026-11-08 建的、那时建库还没写显式 COLLATE，**线上没有这个混用**。
+- 修复分两步，**范围必须写准**：
+  1. 发 1（`server/scripts/migrate.js`）：只把 **migrate.js 内联建表**（14 处）显式写成
+     `COLLATE utf8mb4_unicode_ci`。这一步之后 `sql/*.sql` 里那 19 处仍然缺 COLLATE，
+     全新库实测仍有 **19 张表 / 39 列**停在 `utf8mb4_0900_ai_ci`（`040_arena_tickets`、
+     `015_challenge_limits`、`016_challenge_rounds`、`045_assets_v2`、`046/047/049` 等），
+     只是恰好不再触发上面那条 `server_key` JOIN。
+  2. 发 1 收尾（2026-12-08，用户决定）：给 `server/sql/*.sql` 里 **19 处**只写
+     `DEFAULT CHARSET=utf8mb4` 的建表语句补 `COLLATE=utf8mb4_unicode_ci`
+     （`015`×1、`016`×1、`040`×2、`045`×8、`046`×4、`047`×1、`049`×2；
+     `010`/`013`/`051` 本来就写了，未动）。**只改表选项，不动列级排序规则、不动数据语句**。
+- 验证（发 1 收尾后，全新库）：所有 `BASE TABLE` 的 `table_collation` 与所有字符串列的
+  `collation_name` 都是 `utf8mb4_unicode_ci`；跨表 `server_key` JOIN 不再报 Illegal mix；
+  后端测试 156/156 通过。
+- **未覆盖的边界**：① 生产库里**已存在的表不会被转换**——`CREATE TABLE IF NOT EXISTS`
+  是空操作，本次没有写任何 `ALTER TABLE ... CONVERT` 迁移，线上仍是它原来的排序规则；
+  ② 这次改的是「新建库」的一致性，线上若本来就有混用，需要单独核查后再决定是否转换；
+  ③ `server/sql/001_schema.sql` 里的 `CREATE DATABASE IF NOT EXISTS esf_platform
+  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci` 与 migrate.js 建库时写的
+  `utf8mb4_unicode_ci` 不一致——migrate.js 先建库，这条是空操作，所以不影响
+  「按 migrate.js 新建」的库；但**手工只跑 sql/ 目录**建库时会得到 0900 默认。本次未改
+  （超出「只补建表语句」的范围），记在这里备查。
+
+## 11. baseline 只登记不执行 → 「登记了但对象没建」永久沉默（2026-12-08 发 1 修复，**待上线**）
+
+- 现象：老 baseline 分支对每个 `sql/*.sql` 只往 `schema_migrations` 写一条记录，**从不执行**。
+  库里如果缺了某个迁移该建的对象（老库手工删过表、迁移脚本写错、某次迁移执行到一半失败），
+  记录照样在，后续再也不会有人发现，迁移也就永远补不上。
+- 修复（发 1）：baseline 改为核对式——从迁移文件文本推导它应该产出的对象
+  （表 / 视图 / 存储过程 / `ADD COLUMN` 的列 / `ADD [UNIQUE] KEY|INDEX` 的索引 /
+  `MODIFY COLUMN` 的列类型 / `ADD CONSTRAINT` 外键），逐个用 information_schema 核对：
+  齐全才登记，缺就执行该文件补建后再登记，推不出对象的不登记并报错中止（附人工登记的
+  INSERT 与 checksum）；文件循环结束后再做一次全量复核，缺对象就报错中止并列出「文件 → 对象」。
+  apply 模式与 `--force` 语义不变。详见 [[current-state]] 待办 10。
+

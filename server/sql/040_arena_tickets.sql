@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS arena_tickets (
   UNIQUE KEY uk_arena_ticket_token (token),
   KEY idx_arena_ticket_server (server_key, state, created_at),
   KEY idx_arena_ticket_user (user_id, state)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ranked_flags (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -25,4 +25,4 @@ CREATE TABLE IF NOT EXISTS ranked_flags (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_ranked_flags_match (match_id),
   KEY idx_ranked_flags_user (user_id, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

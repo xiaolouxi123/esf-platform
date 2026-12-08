@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-05T19:00:00+08:00
+updated: 2026-12-08T21:16:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -69,10 +69,12 @@ updated: 2026-12-05T19:00:00+08:00
 7. 文档入口已整理：新增 `docs/README.md` 单一入口，23 份历史交接/阶段设计/旧评估/旧发布清单移到 `docs/archive/`；`docs/RELEASE.md` 已改为 `scripts/release.ps1` 一键流程（`-Approved` 闸门、`-SkipServerDeploy` 不重启 API、老机下线、缓存与兜底）。
 8. UI 收尾见 `docs/HANDOFF-2026-11-30.md` 第 6.5 节。已完成（随 0.6.63/0.6.64 发布）：私聊、频道三栏（服务端已读）、设置分区折叠 + 吸底保存、地图库「本地开图」CTA、1366×768/1180×780 横向溢出回归、字号 token 收敛（新样式区 + `npm run check:fonts` 基线守门）、频道/私聊错误态与重试、频道与私聊轮询合并、版面基线 `npm run check:layout`（关键容器 ±2px）。剩余：整站字号 token（历史样式仍有 1165 处写死，靠基线只降不升）、视觉截图基线（动态内容噪声大，暂以版面基线代替）。
 9. **私聊与频道服务端已上线，客户端已随 0.6.64 交付**（2026-11-30 23:41）：`046/047` 已单独应用，生产 `/api/chat/state` 401 探针通过；用户已验收这几轮功能并同意发版。剩余真人验收项见第 2 条。
-10. **迁移已加记录表**：`schema_migrations` 只跑没执行过的 SQL；已有库首次运行自动进入 baseline（只登记不执行），`--baseline` 显式登记、`--force` 才重放。`006` 的 `assets.kind` 截断已修为超集枚举。生产下次部署会先自动登记，再正常跑增量。
+10. **迁移 baseline 已改成核对式（发 1，本地完成、**未上线**）**：`schema_migrations` 只跑没执行过的 SQL，`--force` 才整体重放；baseline 不再「只登记不执行」——`server/scripts/migrate.js` 从迁移文件文本推导它应该产出的对象（表 / 视图 / 存储过程 / `ALTER TABLE ADD COLUMN` 的列 / `ADD [UNIQUE] KEY|INDEX` 的索引 / `MODIFY COLUMN` 的列类型 / `ADD CONSTRAINT` 外键），逐个用 information_schema 核对：齐全才登记，缺哪个就执行该文件补建后再登记，推不出对象（纯数据修补）则不登记、报错中止并给出人工登记用的 INSERT 与 checksum；文件循环结束后再做一次全量复核，已登记文件的对象缺一个就报错中止并列出「文件 → 对象」。apply 模式与 `--force` 语义不变（已登记文件照旧跳过）。当前仓库里推不出对象的只剩 `002_seed.sql`（纯种子 INSERT）。生产库是 2026-11-08 那次迁移建的（当时建库还没写显式 COLLATE），**发 1 上线前必须先跑生产只读核查**（见 [[migration]]）。`006` 的 `assets.kind` 截断已修为超集枚举。
 11. **治理闭环与 0.6.65 已发布（2026-12-01 03:32）**：`049_moderation.sql`（举报工单 + 处罚表）；频道/私聊举报进同一队列；管理台「举报处理」支持警告/禁言/封禁/驳回，审计留痕；禁言拦截频道与私聊发送，永久封禁拦截登录与请求；管理员仍不能读私聊正文，只看被举报那条快照。同版本还带：上传多文件（≤8）与流式进度、资源下架（作者/管理员）、协作者动态（PR/推送，需仓库 secret `ESF_PULL_SECRET`）、成员抽屉加入/观战。
 12. **玩家意见两条修复（2026-12-05）**：服务端已部署、插件 0.70 已发布并在 114 生效，客户端已随 **0.6.66**（2026-12-05 18:58）发布。游戏内真正观战（排位 / 擂台 / 约战）仍需真人双开验收（`docs/GAME-ACCEPTANCE-RUNBOOK.md`）；服务端与插件就位不等于验过。
 13. **线上代码已可从仓库复现**：服务端与客户端改动已随 `v0.6.66` 提交并打 tag（`58b0738`），`package.json` = 0.6.66；`check-versions` 12 PASS。旧工作树未入库的问题已解决。
 14. **插件中心观测缺口**：`test_ranked` 与非 `fcx-1v1-1` 的服务器都没有心跳行（`missing`），`AMXX_EXPECTED_TEST_RANKED` 停在 0.53；要让插件中心对全部受管插件给出可信状态，需要补心跳或把它移出 `HEARTBEAT_PLUGINS`。
-15. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
+15. **发 1 待发版清单（2026-12-08，本地已完成，未上线）**：① 新增 `server/sql/053_ranked_match_players_user_index.sql`，给 `ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（幂等：先查 information_schema.statistics 再决定是否 ADD）。成员栏 `/api/members` 与 `/api/members/presence`（800ms 轮询）里「按 user_id 过滤」的相关子查询因此走覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。**更正一个常见误解**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，所以并不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（把 match_id 一起带进索引）以及索引不再依赖建表方式与外键历史。② 修掉全新建库的排序规则混用（见 [[known-issues]] 第 10 条）：migrate.js 内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4`，MySQL 8 下固定是 `utf8mb4_0900_ai_ci`，与建库时写的 `utf8mb4_unicode_ci` 不同 → `JOIN servers.server_key = ranked_matches.server_key` 报 `Illegal mix of collations`，`/api/servers` 直接 500，本地后端 10 个用例因此失败。内联建表现在显式写 `COLLATE utf8mb4_unicode_ci`；**已存在的表不会被改动，线上库零影响**（CREATE TABLE IF NOT EXISTS 是空操作）。
+
+16. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
 

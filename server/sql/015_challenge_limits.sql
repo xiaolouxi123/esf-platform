@@ -9,4 +9,4 @@ CREATE TABLE IF NOT EXISTS challenge_queue (
   UNIQUE KEY uk_queue_user (server_key, user_id),
   KEY idx_queue_server (server_key, created_at),
   CONSTRAINT fk_queue_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

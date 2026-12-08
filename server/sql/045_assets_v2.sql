@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS asset_files (
   UNIQUE KEY uk_asset_version_path (asset_id, version, relative_path),
   KEY idx_asset_version (asset_id, version),
   CONSTRAINT fk_asset_file_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源包内文件清单';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源包内文件清单';
 
 CREATE TABLE IF NOT EXISTS asset_versions (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS asset_versions (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_asset_version (asset_id, version),
   CONSTRAINT fk_asset_version_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源版本历史';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源版本历史';
 
 CREATE TABLE IF NOT EXISTS asset_ratings (
   asset_id BIGINT UNSIGNED NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS asset_ratings (
   KEY idx_rating_asset (asset_id),
   CONSTRAINT fk_rating_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE,
   CONSTRAINT fk_rating_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源评分 1-5 星';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源评分 1-5 星';
 
 CREATE TABLE IF NOT EXISTS asset_comments (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS asset_comments (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_comment_asset (asset_id, created_at),
   CONSTRAINT fk_comment_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源评论';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源评论';
 
 CREATE TABLE IF NOT EXISTS asset_reports (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS asset_reports (
   handled_at DATETIME NULL,
   KEY idx_report_status (status, created_at),
   CONSTRAINT fk_report_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源举报';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源举报';
 
 CREATE TABLE IF NOT EXISTS asset_collections (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS asset_collections (
   created_by BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_collection_slug (slug)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资源合集';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='资源合集';
 
 CREATE TABLE IF NOT EXISTS asset_collection_items (
   collection_id BIGINT UNSIGNED NOT NULL,
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS asset_collection_items (
   KEY idx_collection_asset (asset_id),
   CONSTRAINT fk_collection_item_collection FOREIGN KEY (collection_id) REFERENCES asset_collections(id) ON DELETE CASCADE,
   CONSTRAINT fk_collection_item_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='合集内容';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='合集内容';
 
 CREATE TABLE IF NOT EXISTS asset_downloads (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS asset_downloads (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_asset_day_dedupe (asset_id, day, dedupe_key),
   CONSTRAINT fk_download_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='下载去重（同一用户/同一天只计一次）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='下载去重（同一用户/同一天只计一次）';
 
 -- 旧资源回填：每个旧资源补一条版本记录与一条文件记录
 INSERT IGNORE INTO asset_versions (asset_id, version, changelog, total_size, file_count, created_by, created_at)

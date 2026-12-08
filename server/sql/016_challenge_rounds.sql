@@ -10,4 +10,4 @@ CREATE TABLE IF NOT EXISTS challenge_rounds (
   PRIMARY KEY (id),
   UNIQUE KEY uk_round (room_id, round_no),
   CONSTRAINT fk_round_room FOREIGN KEY (room_id) REFERENCES challenge_rooms (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

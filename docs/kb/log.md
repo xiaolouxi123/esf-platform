@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-05T19:00:00+08:00
+updated: 2026-12-08T21:16:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-08 · **发 1（迁移 baseline 核对式 + 053 索引）本地完成，未发版**：① `server/scripts/migrate.js` 的 baseline 从「只登记不执行」改成核对式——从迁移文件文本推导应产出的对象（表 / 视图 / 存储过程 / `ADD COLUMN` 列 / `ADD [UNIQUE] KEY|INDEX` 索引 / `MODIFY COLUMN` 列类型 / `ADD CONSTRAINT` 外键），用 information_schema 逐个核对：齐全才登记、缺则执行该文件补建后再登记、推不出对象则不登记并报错中止（附人工登记 INSERT + checksum）；文件循环结束后做全量复核，已登记文件缺对象就报错中止并列出「文件 → 对象」。apply 与 `--force` 语义不变。仓库里只剩 `002_seed.sql`（纯种子 INSERT）推不出对象。② 新增 `server/sql/053_ranked_match_players_user_index.sql`：`ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（information_schema.statistics 判断后再 ADD，幂等）。**更正任务书里的一个前提**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。③ 顺带修掉全新建库的排序规则混用（[[known-issues]] 第 10 条）：内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4` → MySQL 8 固定 `utf8mb4_0900_ai_ci`，与建库的 `utf8mb4_unicode_ci` 混用会让 `/api/servers` 500、内联建表现在显式写 COLLATE（已存在的表不受影响，线上零影响）。**验证**：空库建起、重复跑不重复执行、缺对象补建、缺对象报错中止、053 索引 EXPLAIN 命中、baseline 人工确认流程，后端测试 156/156。**未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**；发 1 上线前的生产只读核查语句见 [[migration]] 同名小节。
 
 - 2026-12-05 · **发布 0.6.66（3D 段位勋章 + 大厅正式版布局）**：release.ps1 -Version 0.6.66 -Approved 一次跑通——commit 58b0738 / tag v0.6.66 推送成功，GitHub Actions 产出 ESF-Platform-Setup-0.6.66.exe 134,486,540 B（blockmap 141,891 B），latest.yml sha512 与大小双校验一致；服务端 bundle 与线上一致（6fff32a8…，193,474 B），脚本判定未改服务端代码、API 未重启；发布设置写入 217（/api/config latest=0.6.66、公告 134 字符、health ok=true db=up），公网校验 latest.yml 200 len=356 version=0.6.66、安装包 HEAD 200、Range 206、3000 端口返回 0.6.66。本版内容：段位徽章换成 three 0.187 实时 3D 金属勋章（正面段位立绘、底部 5 星、悬停整圈、背面龙珠、WebGL 不可用退回静态图）；大厅保持正式版布局并把平台公告压成单行；此前累积的服务端登记 / 约战闸门、13 处系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一一并发布。
 
