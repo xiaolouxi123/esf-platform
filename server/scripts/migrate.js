@@ -500,6 +500,75 @@ async function ensureColumn(conn, dbName, table, column, definition) {
   return true;
 }
 
+/**
+ * 某些迁移文件必须先做前置检查才能执行。
+ * 查重不通过就报错中止 —— 绝不静默跳过（跳过等于没修，这个缺陷还在库里）。
+ */
+const MIGRATION_PRECHECKS = {
+  '054_users_game_name_unique.sql': checkGameNameDuplicates,
+};
+
+/**
+ * users.game_name 的重复昵称清单（唯一索引 uk_game_name 的前置条件）。
+ * 返回 [{ game_name, n, rows: [{ id, username, created_at }] }]
+ *
+ * 判定口径与唯一索引一致：NULL 不算重复（MySQL 唯一索引允许多个 NULL），
+ * 空串算重复（索引上 '' 只会留一条）。
+ */
+async function findDuplicateGameNames(conn) {
+  const [rows] = await conn.query(
+    `SELECT game_name, COUNT(*) AS n
+       FROM users
+      WHERE game_name IS NOT NULL
+      GROUP BY game_name
+     HAVING COUNT(*) > 1
+      ORDER BY n DESC, game_name`
+  );
+  const result = [];
+  for (const row of rows) {
+    const [members] = await conn.query(
+      `SELECT id, username, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at
+         FROM users
+        WHERE game_name = ?
+        ORDER BY id`,
+      [row.game_name]
+    );
+    result.push({ game_name: row.game_name, n: Number(row.n), rows: members });
+  }
+  return result;
+}
+
+/**
+ * 加 uk_game_name 之前必须先查重。
+ * 有重复昵称 → 明确报错中止，并把重复清单（昵称 + id/username/created_at）打出来，
+ * 让人能直接照着处理；本次迁移不会执行、也不会登记，不会留下半完成状态。
+ */
+async function checkGameNameDuplicates(conn) {
+  const duplicates = await findDuplicateGameNames(conn);
+  if (duplicates.length === 0) return;
+
+  const lines = [];
+  for (const item of duplicates) {
+    lines.push(`    「${item.game_name}」×${item.n}`);
+    for (const row of item.rows) {
+      lines.push(`      id=${row.id}  username=${row.username}  created_at=${row.created_at}`);
+    }
+  }
+  const message = [
+    'users.game_name 存在重复值，本次不加唯一索引 uk_game_name：',
+    ...lines,
+    '请人工处理重复昵称后重跑 migrate（去重策略见 docs/kb/decision/account-security.md）。',
+    '本次迁移没有执行、也没有登记，不会留下半完成状态。',
+  ].join('\n');
+  // 不在这里 log：抛出去后由 main().catch 统一打印，避免同一段话出现两遍。
+  throw new Error(message);
+}
+
+async function runPrecheck(conn, file) {
+  const check = MIGRATION_PRECHECKS[file];
+  if (check) await check(conn);
+}
+
 async function main() {
   const conn = await mysql.createConnection(rootConnectionOptions());
 
@@ -585,6 +654,7 @@ async function main() {
         log(
           `baseline 核对 ${file}：缺 ${missing.map(formatObject).join('、')}，执行该文件补建`
         );
+        await runPrecheck(conn, file);
         try {
           await executeSqlFile(conn, raw);
         } catch (err) {
@@ -617,6 +687,7 @@ async function main() {
         continue;
       }
 
+      await runPrecheck(conn, file);
       await executeSqlFile(conn, raw);
       await recordMigration(conn, file, checksum, true);
       log(`已执行 ${file}`);

@@ -65,11 +65,11 @@ before(async () => {
   const hash = bcrypt.hashSync(password, 4);
   const owner = await q(
     'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-    [ownerName, hash, '资源审核', 'owner']
+    [ownerName, hash, `资源审核_${stamp}`, 'owner']
   );
   const author = await q(
     'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-    [authorName, hash, '资源作者', 'user']
+    [authorName, hash, `资源作者_${stamp}`, 'user']
   );
   ownerId = owner.insertId;
   authorId = author.insertId;

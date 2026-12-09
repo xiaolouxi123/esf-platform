@@ -54,7 +54,7 @@ before(async () => {
   for (const role of ['owner', 'admin', 'ops', 'user']) {
     const result = await q(
       'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-      [names[role], hash, role, role]
+      [names[role], hash, `${role}_${stamp}`, role]
     );
     ids[role] = result.insertId;
   }

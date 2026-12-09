@@ -42,7 +42,7 @@ before(async () => {
   const hash = await bcrypt.hash('Ops!2026test', 4);
   const rows = await q(
     'INSERT INTO users (username, password_hash, game_name, role, status) VALUES (?, ?, ?, ?, ?)',
-    [`ops_${stamp}`, hash, '动态测试员', 'ops', 'active']
+    [`ops_${stamp}`, hash, `动态测试员_${stamp}`, 'ops', 'active']
   );
   staffId = rows.insertId;
   const login = await api('POST', '/api/auth/login', {
@@ -111,7 +111,7 @@ test('普通玩家看不到协作者动态', async () => {
   const hash = await bcrypt.hash('Player!2026test', 4);
   const rows = await q(
     'INSERT INTO users (username, password_hash, game_name, role, status) VALUES (?, ?, ?, ?, ?)',
-    [`ply_${stamp}`, hash, '普通玩家', 'user', 'active']
+    [`ply_${stamp}`, hash, `普通玩家_${stamp}`, 'user', 'active']
   );
   const login = await api('POST', '/api/auth/login', {
     body: { username: `ply_${stamp}`, password: 'Player!2026test' },

@@ -12,6 +12,8 @@ const { q, one, ping, close } = require('../src/db');
 const stamp = Date.now().toString(36);
 const password = 'ChallengePass_1';
 const names = Array.from({ length: 4 }, (_, i) => `t_ch_${i}_${stamp}`);
+// 游戏昵称也要全局唯一（uk_game_name 唯一索引）：带运行戳，不同轮次/不同文件都不撞名。
+const nickOf = (i) => `约战${i}_${stamp}`;
 const serverKey = `t_ch_${stamp}`;
 const adminKey = `t_adm_${stamp}`;
 // 0.5.23 起约战只开放「单挑 1」（见 src/services/challenges.js CHALLENGE_SERVER_KEY）
@@ -47,7 +49,7 @@ before(async () => {
   for (let i = 0; i < names.length; i++) {
     const result = await q(
       'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-      [names[i], hash, `约战${i}`, i === 0 ? 'owner' : 'user']
+      [names[i], hash, nickOf(i), i === 0 ? 'owner' : 'user']
     );
     ids.push(result.insertId);
   }
@@ -387,7 +389,7 @@ test('约战：进行中列表、观战位与个人战绩', async () => {
   assert.equal(item.won, true);
   assert.equal(item.scoreA, 2);
   assert.equal(item.scoreB, 1);
-  assert.equal(item.opponents, '约战2');
+  assert.equal(item.opponents, nickOf(2));
 
   const loserHistory = await api('GET', '/api/challenges/history?limit=5', { token: tokens[2] });
   const lost = loserHistory.body.data.items.find((row) => row.roomId === liveRoomId);
@@ -451,7 +453,7 @@ test('约战：房主再来一局会复制新房并带入原成员', async () =>
   assert.equal(partial.status, 200, JSON.stringify(partial.body));
   assert.equal(partial.body.data.room.playerCount, 1);
   assert.equal(partial.body.data.skipped.length, 1);
-  assert.equal(partial.body.data.skipped[0], '约战2');
+  assert.equal(partial.body.data.skipped[0], nickOf(2));
 
   await api('POST', `/api/challenges/${partial.body.data.room.id}/close`, { token: tokens[1] });
   await api('POST', `/api/challenges/${blockingRoomId}/close`, { token: tokens[2] });

@@ -2,7 +2,7 @@
 title: 账号安全（登录锁定 / 忘记密码 / 邮箱绑定）
 slug: account-security
 status: active
-updated: 2026-11-09
+updated: 2026-12-09
 tags: [security, auth, email, release]
 ---
 
@@ -73,7 +73,8 @@ QQ 邮箱授权码获取：QQ 邮箱网页 → 设置 → 账户 → POP3/IMAP/S
 
 - esf_app（API 连库）：已轮换；新密码只写在两台机 C:\esf\server\.env 的 DB_PASSWORD，以及新机 C:\esf\CREDENTIALS.txt（ACL 只留 SYSTEM/Administrators）。
 - esf_backup（备份账号）：已轮换；同步改写 C:\esf\backup\backup.cnf，手动跑 ackup-db.ps1 通过（size=184982，sha256=9fc58449…）。
-- esf_amxx（两服插件连库）：已轮换；两服 esf\addons\amxmodx\configs\amxx.cfg 的 platform_sql_pass/anked_sql_pass 已替换（备份 mxx.cfg.bak-rotate-20261109），杀 rehlds 后 HLSM 重启，mxx_builds 心跳 21:26:18 恢复、两服 A2S 在线。
+- esf_amxx（两服插件连库）：已轮换；两服 esf\addons\amxmodx\configs\amxx.cfg 的 platform_sql_pass/
+anked_sql_pass 已替换（备份 mxx.cfg.bak-rotate-20261109），杀 rehlds 后 HLSM 重启，mxx_builds 心跳 21:26:18 恢复、两服 A2S 在线。
 - 轮换后验证：两机 /api/health db=up；登录接口错误码正常（401）；server_status 两服 online=1。
 - 密码不再出现在聊天/文档/KB；查当前值只从 C:\esf\CREDENTIALS.txt 读。
 
@@ -103,3 +104,23 @@ QQ 邮箱授权码获取：QQ 邮箱网页 → 设置 → 账户 → POP3/IMAP/S
 - 注册校验：开启时必须命中未停用的码并 used_count+1；关闭时任何人可注册。旧 .env INVITE_CODE 停用。
 - 接口：GET/POST /api/admin/invites、POST /api/admin/invites/toggle、POST /api/admin/invites/disable；GET /api/config 暴露 inviteRequired。
 - 验证（2026-11-17）：开启后无码 403、错码 403、有效码 201 且 used_count=1；关闭后无码注册 201。
+
+## 游戏昵称唯一约束（发 3）
+
+- **问题**：注册（`POST /api/auth/register`）与改昵称（`PATCH /api/me`）都是「先 SELECT 查重，再 INSERT/UPDATE」。
+  两个并发请求可以同时通过检查，写出两个同名玩家（大厅里出现两个同名的人）。
+  应用层检查挡不住并发，只能由数据库的唯一索引兜底。
+- **做法**：新增迁移 `server/sql/054_users_game_name_unique.sql`，给 `users.game_name` 加
+  `UNIQUE KEY uk_game_name (game_name)`（`ALGORITHM=INPLACE, LOCK=NONE` 在线加，允许并发 DML）。
+  应用层查重**保留**：它负责友好提示，还管着「昵称不能与别人的**账号名**相同」这条规则（索引管不了这个）。
+- **迁移必须先查重**：migrate.js 执行 054 之前先查 `users.game_name` 的重复值，
+  有重复就**报错中止**并列出清单（昵称 + id/username/created_at），既不静默跳过也不登记迁移；
+  手工执行 054 时，有重复值会让 ALTER 直接失败（ERROR 1062）。两种情况都不会留下半完成状态。
+- **重复键 → 友好文案**：写库时抛 `ER_DUP_ENTRY`，由 `lib/errors.js` 的 `duplicateConflict()`
+  按唯一键名翻译成与应用层一致的文案（昵称冲突 →「游戏昵称已被使用，请换一个」）。
+  全局 `errorHandler.js` 的 `ER_DUP_ENTRY → 409 数据已存在` 兜底**保留不动**
+  （它还兜着 `uk_username`、`uk_email` 等其它唯一键）。
+- **去重策略（尚未拍板）**：生产库若查出重复昵称，需要用户决定怎么处理。
+  倾向方案是「保留最早注册的那个，其余改成 `原名_2` / `原名_3`」，
+  但这会改动真实玩家的游戏内昵称（插件会把 `game_name` 同步到游戏里），
+  **必须由用户拍板后再执行**。发 3 **不改任何历史数据、不做去重**。

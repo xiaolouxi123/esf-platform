@@ -2,7 +2,7 @@
 title: 服务器迁移（老 119 → 新 119.29.82.217）
 category: decision
 tags: [migration, infrastructure, mysql, https]
-updated: 2026-12-08T22:36:00+08:00
+updated: 2026-12-09T11:55:00+08:00
 ---
 
 # 服务器迁移
@@ -85,6 +85,36 @@ SHOW CREATE PROCEDURE esf_platform.report_challenge_round;
 逐字比对仓库 `server/sql/procedures/*.sql`。重点看 `settle_ranked_match` 里写 `ranked_win` 流水那条
 INSERT 有没有多余的表别名 `b.`（线上若是错版，说明「有人押中就结算失败」这个缺陷在线上真实存在，
 见 [[known-issues]] 第 12 条）；线上若与仓库有别的差异，**以线上为准**，先抄回仓库再发。
+
+## 发 3 上线前：生产库只读核查（2026-12-09，**未执行**）
+
+发 3（`users.game_name` 唯一索引）上线前必须先查生产库有没有重复昵称：
+**有重复时 migrate 会报错中止**（这是刻意设计，不是故障），要先处理重复再发。
+下面全是只读语句，在 217 的 `esf_platform` 库执行：
+
+```sql
+-- 1) 查重（关键）：有结果就不能直接发 3，要先定去重策略
+SELECT game_name, COUNT(*) AS n,
+       GROUP_CONCAT(CONCAT(id, ':', username, ':', DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s'))
+                    ORDER BY id SEPARATOR ' | ') AS detail
+  FROM esf_platform.users
+ WHERE game_name IS NOT NULL
+ GROUP BY game_name
+HAVING COUNT(*) > 1
+ ORDER BY n DESC, game_name;
+
+-- 2) 索引现状（发 3 前应没有 uk_game_name，发 3 后要有且 NON_UNIQUE=0）
+SHOW INDEX FROM esf_platform.users
+ WHERE Key_name IN ('uk_username', 'uk_game_name', 'uk_email');
+
+-- 3) 迁移记录（发 3 后应多出 054_users_game_name_unique.sql）
+SELECT filename, applied_at FROM esf_platform.schema_migrations
+ WHERE filename LIKE '05%' ORDER BY filename;
+```
+
+判定：第 1 条**返回空** → 可以直接发 3；**有结果** → 停下，按 [[account-security]] 里的口径
+由用户拍板去重策略（倾向保留最早注册、其余加序号），再决定是否继续。
+发 3 本身不改任何历史数据，也不做去重。
 
 ## 风险与遗留
 

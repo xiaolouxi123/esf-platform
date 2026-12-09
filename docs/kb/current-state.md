@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-08T22:36:00+08:00
+updated: 2026-12-09T11:55:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -79,4 +79,19 @@ updated: 2026-12-08T22:36:00+08:00
 16. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
 
 17. **发 2 待发版清单（2026-12-08，本地已完成，未上线）**：① 排位结算统一到存储过程 `settle_ranked_match`——管理员手动结算（`POST /api/ranked/finish`）原来走 JS 写死的 +25/-20，现在与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK 判负 -30 / 被掉线方战胜 +10）；插件自动结算的路不变，历史数据不追溯。② 约战回合统一到 `report_challenge_round`——HTTP `finishRound` 改成事务内 CALL（校验在事务内 `FOR UPDATE`），并且**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限）。③ 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`，每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。④ 顺带修掉 `settle_ranked_match` 写 `ranked_win` 金币流水那条 SQL 的**不存在的表别名 `b.`**——只要有人押中整场结算就 `ER_BAD_FIELD_ERROR`（见 [[known-issues]] 第 12 条）；意味着线上「押中了却没到账」的排位场次是可能的，上线前核查语句见 [[migration]] 同名小节与 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。⑤ `total_earned` 口径：用户拍板**接受差异**——统一后管理员结算的场次不再累计 `total_earned`，**不改存储过程**，只在发版说明与 KB 写清楚。**本地验证**：全新建库 57 张表 + 3 个过程且 `SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致，`npm test` 171/171 全绿；真人回归清单（排位 1 场 + 约战 BO3 1 场 + 单局打满 15 分钟不被误关）见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。**未发版、未打包、未连生产库、未 push、未合并主目录**。
+
+18. **发 3 待发版清单（2026-12-09，本地已完成，未上线）**：① 新增 `server/sql/054_users_game_name_unique.sql`：
+    给 `users.game_name` 加 `UNIQUE KEY uk_game_name (game_name)`（`ALGORITHM=INPLACE, LOCK=NONE`，在线加、允许并发 DML）；
+    应用层查重保留（友好提示 + 「昵称不能与别人账号名相同」）。② `migrate.js` 执行 054 前**先查重**：
+    `users.game_name` 有重复值就**报错中止**并列出清单（昵称 + id/username/created_at），
+    既不静默跳过也不登记迁移（不留半完成状态）；手工跑 054 时有重复值会直接 ERROR 1062。
+    ③ 注册（`routes/auth.js`）与改昵称（`routes/me.js`）捕获 `ER_DUP_ENTRY`，
+    由 `lib/errors.js` 的 `duplicateConflict()` 按唯一键名翻译成与应用层一致的 409 文案；
+    全局 `errorHandler.js` 的兜底保持不动（还兜着 `uk_username` 等）。
+    ④ 测试夹具的硬编码昵称全部改成带运行戳的全局唯一值（api / assets-package / byos-servers /
+    challenge-server-gate / challenges / dm / moderation / pull-events / ranked / ranks / titles 共 11 个文件），
+    否则加了唯一索引后夹具自己会撞名。**本地验证**：无重复时 migrate 建索引成功（全新库 57 表 + 36 条迁移），
+    有重复时 migrate 报错中止且清单正确（不登记、不建索引）；新增 `server/test/register-race.test.js`（4 项），
+    `npm test` **175/175** 全绿。**生产库查重语句见 [[migration]] 同名小节；若查到重复，去重策略待用户拍板，本次不改历史数据。**
+    **未发版、未打包、未连生产库、未 push、未合并主目录**。
 

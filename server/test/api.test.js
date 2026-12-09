@@ -64,10 +64,10 @@ before(async () => {
       role,
     ]);
 
-  ownerId = (await insertUser(ownerUsername, ownerPassword, '测试所有者', 'owner')).insertId;
-  adminId = (await insertUser(adminUsername, adminPassword, '测试管理员', 'admin')).insertId;
-  opsId = (await insertUser(opsUsername, opsPassword, '待升级运营', 'user')).insertId;
-  victimId = (await insertUser(victimUsername, victimPassword, '待封禁玩家', 'user')).insertId;
+  ownerId = (await insertUser(ownerUsername, ownerPassword, `测试所有者_${stamp}`, 'owner')).insertId;
+  adminId = (await insertUser(adminUsername, adminPassword, `测试管理员_${stamp}`, 'admin')).insertId;
+  opsId = (await insertUser(opsUsername, opsPassword, `待升级运营_${stamp}`, 'user')).insertId;
+  victimId = (await insertUser(victimUsername, victimPassword, `待封禁玩家_${stamp}`, 'user')).insertId;
 
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
@@ -105,11 +105,11 @@ test('注册：弱密码被 zod 拒绝', async () => {
 
 test('注册：成功返回 201', async () => {
   const res = await api('POST', '/api/auth/register', {
-    body: { username, password, gameName: '悟空' },
+    body: { username, password, gameName: `悟空_${stamp}` },
   });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   assert.equal(res.body.data.user.username, username);
-  assert.equal(res.body.data.user.gameName, '悟空');
+  assert.equal(res.body.data.user.gameName, `悟空_${stamp}`);
   assert.equal(res.body.data.user.role, 'user');
 });
 

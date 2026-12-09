@@ -7,7 +7,7 @@ const { z } = require('zod');
 const env = require('../env');
 const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { unauthorized, badRequest, conflict } = require('../lib/errors');
+const { unauthorized, badRequest, conflict, duplicateConflict } = require('../lib/errors');
 const { checkPassword } = require('../lib/password');
 const { getWallet } = require('../services/economy');
 const moderation = require('../services/moderation');
@@ -144,10 +144,19 @@ router.patch('/me', requireAuth, async (req, res, next) => {
         );
         if (taken) throw conflict('游戏昵称已被使用，请换一个');
 
-        await q('UPDATE users SET game_name = ?, game_name_updated_at = NOW() WHERE id = ?', [
-          body.gameName,
-          req.user.id,
-        ]);
+        try {
+          await q('UPDATE users SET game_name = ?, game_name_updated_at = NOW() WHERE id = ?', [
+            body.gameName,
+            req.user.id,
+          ]);
+        } catch (err) {
+          // 并发改昵称时两个请求可能同时通过上面的查重，由唯一索引 uk_game_name 兜底。
+          const dup = duplicateConflict(err, {
+            uk_game_name: '游戏昵称已被使用，请换一个',
+          });
+          if (dup) throw dup;
+          throw err;
+        }
       }
     }
 

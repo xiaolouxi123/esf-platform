@@ -19,7 +19,14 @@ const {
   forgotLimiter,
   emailCodeLimiter,
 } = require('../middleware/rateLimit');
-const { conflict, unauthorized, forbidden, badRequest, notFound } = require('../lib/errors');
+const {
+  conflict,
+  unauthorized,
+  forbidden,
+  badRequest,
+  notFound,
+  duplicateConflict,
+} = require('../lib/errors');
 const mail = require('../services/mail');
 const moderation = require('../services/moderation');
 const totp = require('../services/totp');
@@ -205,11 +212,24 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     }
 
     const hash = await bcrypt.hash(body.password, env.bcryptRounds);
-    const result = await q(
-      `INSERT INTO users (username, password_hash, game_name, role, email, email_verified_at)
-       VALUES (?, ?, ?, 'user', ?, ${body.email ? 'NOW()' : 'NULL'})`,
-      [body.username, hash, gameName, body.email || null]
-    );
+    let result;
+    try {
+      result = await q(
+        `INSERT INTO users (username, password_hash, game_name, role, email, email_verified_at)
+         VALUES (?, ?, ?, 'user', ?, ${body.email ? 'NOW()' : 'NULL'})`,
+        [body.username, hash, gameName, body.email || null]
+      );
+    } catch (err) {
+      // 并发注册时两个请求可能同时通过上面的存在性检查，由唯一索引 uk_game_name 兜底。
+      // 这里把数据库的重复键冲突翻译成和应用层检查一致的文案。
+      const dup = duplicateConflict(err, {
+        uk_game_name: '游戏昵称已被使用，请换一个',
+        uk_username: '账号已被注册',
+        uk_email: '邮箱已被其它账号绑定',
+      });
+      if (dup) throw dup;
+      throw err;
+    }
 
     const user = await one('SELECT * FROM users WHERE id = ? LIMIT 1', [result.insertId]);
     res.status(201).json({ ok: true, data: { user: publicUser(user) } });

@@ -58,8 +58,8 @@ before(async () => {
     });
   });
 
-  const alice = await makeUser('dm_a', '私聊甲');
-  const bob = await makeUser('dm_b', '私聊乙');
+  const alice = await makeUser('dm_a', `私聊甲_${stamp}`);
+  const bob = await makeUser('dm_b', `私聊乙_${stamp}`);
   aliceId = alice.id;
   bobId = bob.id;
   aliceToken = alice.token;
@@ -104,7 +104,7 @@ test('创建会话是幂等的，且对双方是同一个会话', async () => {
 });
 
 test('非成员读不到会话', async () => {
-  const stranger = await makeUser('dm_c', '路人');
+  const stranger = await makeUser('dm_c', `路人_${stamp}`);
   try {
     const res = await api('GET', `/api/dm/conversations/${conversationId}/messages`, {
       token: stranger.token,
@@ -276,7 +276,7 @@ test('保留策略：180 天前的消息会被清理', async () => {
 });
 
 test('删号：参与行随 users 级联清理', async () => {
-  const carol = await makeUser('dm_c', '私聊丙');
+  const carol = await makeUser('dm_c', `私聊丙_${stamp}`);
   const conv = await q(
     'INSERT INTO dm_conversations (user_low, user_high) VALUES (?, ?)',
     [Math.min(carol.id, bobId), Math.max(carol.id, bobId)]

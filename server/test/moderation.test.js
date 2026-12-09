@@ -64,9 +64,9 @@ before(async () => {
     });
   });
 
-  const admin = await makeUser('mod_admin', '治理管理员', 'admin');
-  const alice = await makeUser('mod_a', '举报人');
-  const bob = await makeUser('mod_b', '被举报人');
+  const admin = await makeUser('mod_admin', `治理管理员_${stamp}`, 'admin');
+  const alice = await makeUser('mod_a', `举报人_${stamp}`);
+  const bob = await makeUser('mod_b', `被举报人_${stamp}`);
   adminId = admin.id;
   adminToken = admin.token;
   aliceId = alice.id;

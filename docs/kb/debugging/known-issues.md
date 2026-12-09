@@ -2,7 +2,7 @@
 title: 已解决的问题与根因
 category: debugging
 tags: [troubleshooting, root-cause]
-updated: 2026-12-08T22:36:00+08:00
+updated: 2026-12-09T11:55:00+08:00
 ---
 
 # 已知问题
@@ -188,4 +188,20 @@ updated: 2026-12-08T22:36:00+08:00
 - 已知限制：`POST /api/challenges/:id/rounds` 目前**客户端没有调用**（`esf-launcher/api.cjs` 无 rounds 请求）；
   客户端重试同一局会被记成新一局（过程按 `room_id + round_no` 幂等，房间号已推进）。以后接客户端要带 `round_no` 再做幂等。
 - 验证：新增 `server/test/challenge-rounds.test.js`（8 项，含 HTTP 路径与直接 CALL 状态一致）。
+
+## 14. 并发注册/改昵称会写出同名玩家（2026-12-09 发 3 修复，**待上线**）
+
+- 现象：两个注册请求（或两个改昵称请求）同时到达时**两个都能成功**，
+  库里留下两个 `game_name` 相同的玩家，大厅里出现两个同名的人。
+- 根因：应用层是「先 SELECT 查重，再 INSERT/UPDATE」——两个请求都可能在对方写入之前查到「没人用这个昵称」。
+  当时 `users` 表只有 `UNIQUE KEY uk_username`，`game_name` 上没有任何唯一约束，数据库不拦。
+- 修复（发 3）：`server/sql/054_users_game_name_unique.sql` 给 `users.game_name` 加
+  `UNIQUE KEY uk_game_name (game_name)`（`ALGORITHM=INPLACE, LOCK=NONE`），由数据库兜底；
+  应用层查重保留（友好提示 + 「昵称不能与别人账号名相同」）。
+  写库遇到 `ER_DUP_ENTRY` 时由 `lib/errors.js` 的 `duplicateConflict()` 翻译成与应用层一致的 409 文案。
+- 迁移前置检查：migrate.js 执行 054 前先查重，**有重复就报错中止并列出重复清单**，
+  不静默跳过（跳过等于没修），也不登记迁移 → 没有半完成状态。
+- 验证：新增 `server/test/register-race.test.js`（4 项：索引存在且唯一；并发注册恰好 1 个 201 + 1 个 409
+  且 code=CONFLICT；并发直写只有一条成功；并发改昵称恰好 1 个 200 + 1 个 409）；本地 `npm test` 174/174 全绿。
+- **待办**：生产库若查出重复昵称，去重策略尚未拍板（见 [[account-security]]），本次不改历史数据。
 

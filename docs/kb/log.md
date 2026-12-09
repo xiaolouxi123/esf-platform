@@ -2,12 +2,28 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-08T22:36:00+08:00
+updated: 2026-12-09T11:55:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-09 · **发 3（昵称唯一索引 uk_game_name）本地完成，未发版**：① 新增 `server/sql/054_users_game_name_unique.sql`：
+  `users.game_name` 加 `UNIQUE KEY uk_game_name (game_name)`（`ALGORITHM=INPLACE, LOCK=NONE`，在线加、允许并发 DML）。
+  应用层查重保留（注册与改昵称都是「先查后写」，挡不住并发；而且昵称还不能与别人的**账号名**相同，索引管不了这条）。
+  ② `server/scripts/migrate.js` 执行 054 前**先查重**：有重复昵称就**报错中止**并列出清单
+  （昵称 + id/username/created_at），不静默跳过、不登记迁移（不留半完成状态）；手工跑 054 时有重复值直接 ERROR 1062。
+  ③ `server/src/lib/errors.js` 新增 `duplicateConflict(err, keyMap)`：按唯一键名把 `ER_DUP_ENTRY` 翻译成
+  与应用层一致的 409 文案（昵称冲突 →「游戏昵称已被使用，请换一个」），注册与改昵称两处接入；
+  全局 `errorHandler.js` 的 `ER_DUP_ENTRY → 409 数据已存在` 兜底**保持不动**（还兜着 `uk_username` 等其它唯一键）。
+  ④ 测试夹具的硬编码昵称全部改成带运行戳的全局唯一值（api / assets-package / byos-servers /
+  challenge-server-gate / challenges / dm / moderation / pull-events / ranked / ranks / titles 共 11 个文件）——
+  加了唯一索引后夹具自己会撞名；新增 `server/test/register-race.test.js`（4 项：索引存在且唯一、并发注册 1 个 201 + 1 个 409、并发直写只成功一条、并发改昵称 1 个 200 + 1 个 409）并进 `package.json` 的 `test` 脚本。
+  **验证**：全新建库 migrate 建索引成功（57 表 / 36 条迁移 / `uk_game_name` 存在且 unique）；
+  人工造 2 组重复昵称后 migrate **报错中止并打印完整清单**，且 `schema_migrations` 没登记 054、索引也没建（无半完成状态）；
+  `npm test` **175/175** 全绿。**未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**；
+  上线前只读查重语句见 [[migration]] 同名小节；**生产若查到重复昵称，去重策略待用户拍板，本次不改历史数据**。
 
 - 2026-12-08 · **发 2（排位结算统一 + 约战回合统一）本地完成，未发版**：① `server/src/services/ranked.js` 的 `finishMatch`（管理员 `POST /api/ranked/finish`）从 JS 写死的 +25/-20 改成事务内 `CALL settle_ranked_match(...)`，与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK -30/+10）；`server/src/services/challenges.js` 的 `finishRound` 改成事务内 `CALL report_challenge_round(...)`（校验放进事务内 `FOR UPDATE`，404/409/403 语义不变），并把过程的「未达标」分支改成**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限；插件 `amxx/test_ranked.sma:911` 调的就是这个过程，所以插件侧同样受影响）。② 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`（`settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`），`migrate.js` 每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 的过程定义删除只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。③ **顺带修掉一个真实缺陷**：`settle_ranked_match` 写 `ranked_win` 金币流水那条 INSERT 用了不存在的表别名 `b.`（从 `sql/042` 引入、migrate.js 内联副本沿用、它最后执行 → 线上生效的就是错版），只要有人押中就 `ER_BAD_FIELD_ERROR` 整场结算失败；插件 autocommit 下会留下「比赛已结束但金币没到账」的半结算场次（[[known-issues]] 第 12 条）。④ `total_earned`：用户拍板**接受差异**——统一后管理员结算不再累计 `total_earned`，**不改存储过程**，只写发版说明与 KB（[[ranked-challenge]]「结算口径」）。⑤ 新增 `server/test/ranked-settle.test.js`（7 项）与 `server/test/challenge-rounds.test.js`（8 项），已进 `package.json` 的 `test` 脚本。**验证**：全新建库 57 张表 + 3 个存储过程，`SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致；`npm test` **171/171** 全绿。**未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**；上线前只读核查语句与真人验收清单见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。
 

@@ -17,4 +17,33 @@ const forbidden = (message) => new ApiError(403, 'FORBIDDEN', message);
 const notFound = (message) => new ApiError(404, 'NOT_FOUND', message);
 const conflict = (message) => new ApiError(409, 'CONFLICT', message);
 
-module.exports = { ApiError, badRequest, unauthorized, forbidden, notFound, conflict };
+/**
+ * MySQL 唯一键冲突 → 与既有应用层检查一致的 409 文案。
+ *
+ * 应用层「先查后写」挡不住并发：两个请求可能同时通过存在性检查。
+ * 唯一索引（uk_game_name 等）兜底之后，写入会抛 ER_DUP_ENTRY，
+ * 这里把它翻译成用户看得懂的提示，而不是笼统的「数据已存在」。
+ *
+ * keyMap 形如 { uk_game_name: '游戏昵称已被使用，请换一个' }；
+ * 认不出是哪个键就返回 null，交给全局 errorHandler 的兜底（它还兜着其它唯一键）。
+ */
+function duplicateConflict(err, keyMap) {
+  if (!err || err.code !== 'ER_DUP_ENTRY') return null;
+  const message = String(err.sqlMessage || err.message || '');
+  const matched = /for key '([^']+)'/.exec(message);
+  const key = matched ? matched[1] : '';
+  for (const [name, text] of Object.entries(keyMap || {})) {
+    if (key.includes(name)) return conflict(text);
+  }
+  return null;
+}
+
+module.exports = {
+  ApiError,
+  badRequest,
+  unauthorized,
+  forbidden,
+  notFound,
+  conflict,
+  duplicateConflict,
+};

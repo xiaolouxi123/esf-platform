@@ -59,9 +59,9 @@ before(async () => {
     });
   });
 
-  const alice = await makeUser('byos_a', '服主甲');
-  const bob = await makeUser('byos_b', '玩家乙');
-  const ops = await makeUser('byos_ops', '运营丙', 'ops');
+  const alice = await makeUser('byos_a', `服主甲_${stamp}`);
+  const bob = await makeUser('byos_b', `玩家乙_${stamp}`);
+  const ops = await makeUser('byos_ops', `运营丙_${stamp}`, 'ops');
   aliceId = alice.id;
   aliceToken = alice.token;
   bobId = bob.id;

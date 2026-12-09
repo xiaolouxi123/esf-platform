@@ -69,7 +69,7 @@ async function freshUser(suffix) {
   const password = 'GatePassw0rd';
   const inserted = await q(
     'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-    [username, bcrypt.hashSync(password, 4), `闸门${suffix}`, 'user']
+    [username, bcrypt.hashSync(password, 4), `闸门${suffix}_${stamp}`, 'user']
   );
   const login = await api('POST', '/api/auth/login', { body: { username, password } });
   assert.equal(login.status, 200, `登录失败: ${JSON.stringify(login.body)}`);
@@ -100,7 +100,7 @@ before(async () => {
   const password = 'GatePassw0rd';
   const inserted = await q(
     'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-    [username, bcrypt.hashSync(password, 4), '闸门测试员', 'user']
+    [username, bcrypt.hashSync(password, 4), `闸门测试员_${stamp}`, 'user']
   );
   userId = inserted.insertId;
   const login = await api('POST', '/api/auth/login', { body: { username, password } });

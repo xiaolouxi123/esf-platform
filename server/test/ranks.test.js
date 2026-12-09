@@ -44,7 +44,7 @@ before(async () => {
   for (const [index, username] of [ownerName, playerName].entries()) {
     const result = await q(
       'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-      [username, hash, `等级${index}`, index === 0 ? 'owner' : 'user']
+      [username, hash, `等级${index}_${stamp}`, index === 0 ? 'owner' : 'user']
     );
     ids.push(result.insertId);
   }
