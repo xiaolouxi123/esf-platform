@@ -38,7 +38,7 @@ export default class ErrorBoundary extends Component {
           tone="error"
           title="这个界面没有加载成功"
           hint="刚才的操作没有完成，可以重试；如果一直出现，把下面这行发给管理员。"
-          detail={message.slice(0, 160) || '未知错误'}
+          detail={message.slice(0, 160) || '没有拿到错误详情'}
           action={(
             <button type="button" className="btn btn-primary" onClick={this.reset}>
               重试

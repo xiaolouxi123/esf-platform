@@ -4,6 +4,7 @@ import Icon from './Icon';
 import EmptyState from './EmptyState';
 import { formatRelative, roleLabel } from '../lib/format';
 import { askConfirm } from '../lib/dialog';
+import { errorText } from '../lib/errorText';
 
 const POLL_OPEN_MS = 4000;
 const POLL_LIST_MS = 12000;
@@ -41,7 +42,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
 
   const showError = useCallback(
     (err) => {
-      if (toast) toast(err?.message || '私聊加载失败', 'error');
+      if (toast) toast(errorText(err, '私聊加载失败，请稍后再试'), 'error');
     },
     [toast]
   );
@@ -54,7 +55,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
       setLoadError('');
       return list;
     } catch (err) {
-      setLoadError(err?.message || '私聊加载失败');
+      setLoadError(errorText(err, '私聊加载失败，请稍后再试'));
       showError(err);
       return [];
     } finally {
@@ -103,7 +104,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
           prev.map((item) => (item.id === conversationId ? { ...item, unread: 0 } : item))
         );
       } catch (err) {
-        setChatError(err?.message || '会话加载失败');
+        setChatError(errorText(err, '会话加载失败，请稍后再试'));
         showError(err);
       }
     },
@@ -245,7 +246,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     try {
       const result = await window.electronAPI.dm.block(conversationId, !blockedByMe);
       setBlockedByMe(Boolean(result?.blockedByMe));
-      if (toast) toast(result?.blockedByMe ? '已屏蔽对方' : '已解除屏蔽', 'success');
+      if (toast) toast(result?.blockedByMe ? '已屏蔽对方' : '已解除屏蔽', 'ok');
     } catch (err) {
       showError(err);
     }
@@ -269,7 +270,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     if (!ok) return;
     try {
       await window.electronAPI.dm.report(target.id, '用户在私聊中举报');
-      if (toast) toast('已提交，管理员会在 24 小时内处理', 'success');
+      if (toast) toast('已提交，管理员会在 24 小时内处理', 'ok');
     } catch (err) {
       showError(err);
     }

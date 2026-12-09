@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
+import { errorText } from '../lib/errorText';
 
 const KIND_LABEL = { match: '比赛服', challenge: '约战服', public: '公开服' };
 const KIND_GROUP = { match: '比赛服', challenge: '约战服', public: '公开服' };
@@ -86,7 +87,7 @@ export default function ServerRoomList({
       const data = await window.electronAPI.servers.detail({ serverKey: key });
       setDetails((prev) => ({ ...prev, [key]: { data, loading: false } }));
     } catch (err) {
-      setDetails((prev) => ({ ...prev, [key]: { loading: false, error: err.message } }));
+      setDetails((prev) => ({ ...prev, [key]: { loading: false, error: errorText(err, '操作没成功，请稍后再试') } }));
     }
   }, []);
 

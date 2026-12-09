@@ -3,12 +3,13 @@ import Avatar from './Avatar';
 import { roleLabel } from '../lib/format';
 
 const ROLE_RANK = { owner: 4, admin: 3, ops: 2, creator: 1, user: 0 };
+/* 角色色走 tokens.css 的 --role-*（与成员栏同一套角色身份色）。 */
 const ROLE_COLOR = {
-  owner: '#FF8A1F',
-  admin: '#FF5F6D',
-  ops: '#3FD0FF',
-  creator: '#A78BFA',
-  user: '#94A0B8',
+  owner: 'var(--role-owner)',
+  admin: 'var(--role-admin)',
+  ops: 'var(--role-ops)',
+  creator: 'var(--role-creator)',
+  user: 'var(--role-user)',
 };
 
 /**

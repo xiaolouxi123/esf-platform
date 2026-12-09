@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon';
+import { errorText } from '../lib/errorText';
 
 function formatBytes(value) {
   const size = Number(value);
@@ -54,7 +55,7 @@ export default function PluginsPage({ settings, toast }) {
           window.electronAPI.plugins.status(),
           window.electronAPI.plugins
             .observe(settings?.localServerKey)
-            .catch((err) => ({ serverError: err.message })),
+            .catch((err) => ({ serverError: errorText(err, '本地服务没连上，请检查后重试') })),
         ]);
         if (!alive) return;
         setPlugin(status);
@@ -76,13 +77,13 @@ export default function PluginsPage({ settings, toast }) {
         window.electronAPI.plugins.status(),
         window.electronAPI.plugins
           .observe(settings?.localServerKey)
-          .catch((err) => ({ serverError: err.message })),
+          .catch((err) => ({ serverError: errorText(err, '本地服务没连上，请检查后重试') })),
       ]);
       setPlugin(status);
       setObserve(observation);
       setLogPreview(null);
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setObserving(false);
     }
@@ -96,7 +97,7 @@ export default function PluginsPage({ settings, toast }) {
       setPlugin((prev) => ({ ...prev, enforce: next.enforce }));
       toast?.(next.enforce ? '已开启平台身份校验' : '已关闭平台身份校验，未登录也能进本地服', 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPluginBusy(false);
     }
@@ -106,7 +107,7 @@ export default function PluginsPage({ settings, toast }) {
     try {
       await window.electronAPI.plugins.openLogs();
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -114,7 +115,7 @@ export default function PluginsPage({ settings, toast }) {
     try {
       await window.electronAPI.plugins.openDir();
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -125,7 +126,7 @@ export default function PluginsPage({ settings, toast }) {
       setLogPreview(data);
       if (!data.found) toast?.('还没有 AMXX 日志，先进一次本地服', 'info');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setObserving(false);
     }
@@ -277,7 +278,7 @@ export default function PluginsPage({ settings, toast }) {
             {observe?.serverError ? (
               <p className="plugin-error">{observe.serverError}</p>
             ) : observe?.server?.heartbeatAvailable === false ? (
-              <p className="plugin-error">数据库还没有 amxx_builds 表，先跑 server/scripts/migrate.js。</p>
+              <p className="plugin-error">数据库还没有 amxx_builds 表，先跑 server/scripts/migrate.js</p>
             ) : activeServer ? (
               <>
                 <div className="plugins-server">

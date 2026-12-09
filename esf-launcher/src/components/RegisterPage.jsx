@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon';
 import stageRegister from '../assets/stage-register.webp';
 import coreMark from '../assets/mark-super.webp';
+import { errorText } from '../lib/errorText';
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 /** 与 server/src/lib/password.js 的策略保持一致，避免提交后才被后端打回。 */
@@ -74,7 +75,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
         inviteCode: form.inviteCode.trim() || undefined,
       });
     } catch (err) {
-      setError(err.message || '注册失败');
+      setError(errorText(err, '注册没成功，请稍后再试'));
     } finally {
       setBusy(false);
     }

@@ -5,6 +5,10 @@ export const STARS_PER_TIER = 5;
 export const POINTS_PER_TIER = 250;
 export const POINTS_PER_STAR = POINTS_PER_TIER / STARS_PER_TIER;
 
+/* 天梯段位色 / 金属色同属「数据色」：
+   既要作为 CSS 内联色（style={{ color: tier.color }}），
+   又要被 RankMedal 的 canvas / WebGL 绘制消费——canvas 不解析 CSS 变量。
+   因此这两个字段保留 hex 字面量。 */
 export const RANK_TIERS = [
   {
     key: 'villager',

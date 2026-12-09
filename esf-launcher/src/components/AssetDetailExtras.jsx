@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { formatBytes, formatRelative, isStaff } from '../lib/format';
+import { errorText } from '../lib/errorText';
 
 function Stars({ value, count, onRate, disabled }) {
   const [hover, setHover] = useState(0);
@@ -74,7 +75,7 @@ export default function AssetDetailExtras({ asset, user, toast, onChanged }) {
       toast('已评 ' + stars + ' 星', 'ok');
       onChanged?.({ rating: data.rating });
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }
@@ -90,7 +91,7 @@ export default function AssetDetailExtras({ asset, user, toast, onChanged }) {
       await loadComments();
       onChanged?.({ commentDelta: 1 });
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }
@@ -102,7 +103,7 @@ export default function AssetDetailExtras({ asset, user, toast, onChanged }) {
       await loadComments();
       onChanged?.({ commentDelta: -1 });
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -115,7 +116,7 @@ export default function AssetDetailExtras({ asset, user, toast, onChanged }) {
       setReportText('');
       toast('已提交举报，管理员会处理', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }

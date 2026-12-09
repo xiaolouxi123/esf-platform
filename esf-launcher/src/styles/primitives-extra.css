@@ -7,7 +7,7 @@
   inset: 0;
   z-index: 120;
   border: 0;
-  background: rgba(3, 5, 10, 0.25);
+  background: var(--shade-50-250);
   cursor: default;
 }
 
@@ -20,7 +20,7 @@
   padding: 8px;
   border-radius: 12px;
   border: 1px solid var(--w-140);
-  background: var(--pal-151a26);
+  background: var(--cobalt-100);
   box-shadow: 0 24px 60px var(--k-650);
 }
 
@@ -31,6 +31,6 @@
   padding: 12px;
   border-radius: 14px;
   border: 1px solid var(--line-strong);
-  background: rgba(18, 22, 32, 0.98);
+  background: var(--shade-770-980);
   box-shadow: 0 24px 60px var(--k-600);
 }

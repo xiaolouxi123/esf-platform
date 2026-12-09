@@ -10,6 +10,7 @@ import Pager from './Pager';
 import { Sheet } from './Overlay';
 import { RANK_TIERS, rankOf } from '../lib/rankLadder';
 import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
+import { errorText } from '../lib/errorText';
 
 const MODE_META = {
   '1v1': { label: '1v1', sub: '单排', desc: '单人匹配，纯个人实力', slots: 1 },
@@ -694,7 +695,11 @@ export default function RankedPage({ user, toast, servers = [] }) {
       if (data?.match?.mode) setMode(data.match.mode);
       await consumeResult(data?.lastResult);
     } catch (err) {
-      setState((prev) => ({ ...prev, state: prev.state === 'loading' ? 'error' : prev.state, error: err.message }));
+      setState((prev) => ({
+        ...prev,
+        state: prev.state === 'loading' ? 'error' : prev.state,
+        error: errorText(err, '排位数据加载失败，请稍后再试'),
+      }));
     }
   }, [consumeResult]);
 
@@ -755,7 +760,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
         });
         toast?.('已进入排位比赛，平台已收进托盘', 'ok');
       } catch (err) {
-        toast?.(err.message, 'error');
+        toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
       }
     },
     [toast]
@@ -790,7 +795,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       if (okMessage) toast?.(okMessage, 'ok');
       await loadLeaderboard();
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy('');
     }

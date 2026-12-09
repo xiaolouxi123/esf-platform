@@ -34,6 +34,7 @@ import {
   loadFavoriteSet,
   saveFavoriteSet,
 } from '../lib/format';
+import { errorText } from '../lib/errorText';
 
 const FAV_SERVERS = 'esf:favServers';
 const FAV_MAPS = 'esf:favMaps';
@@ -123,7 +124,7 @@ export default function Lobby({
       } catch (err) {
         // 静默刷新失败时保留上一份列表，只提示手动刷新
         if (!silent) {
-          toast(err.message, 'error');
+          toast(errorText(err, '操作没成功，请稍后再试'), 'error');
           setServers([]);
         }
       } finally {
@@ -231,7 +232,7 @@ export default function Lobby({
         'ok'
       );
     } catch (err) {
-      toast(err?.message || '再来一局失败，请稍后重试', 'error');
+      toast(errorText(err, '再来一局失败，请稍后再试'), 'error');
     } finally {
       setRematchBusy(false);
     }
@@ -330,7 +331,7 @@ export default function Lobby({
         }
       })
       .catch((err) => {
-        if (alive) toast(err.message, 'error');
+        if (alive) toast(errorText(err, '操作没成功，请稍后再试'), 'error');
       })
       .finally(() => {
         if (alive) setServersLoading(false);
@@ -396,7 +397,7 @@ export default function Lobby({
       await window.electronAPI.shell.openExternal(releaseNotice.downloadUrl);
       dismissReleaseNotice();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -655,7 +656,7 @@ export default function Lobby({
     window.electronAPI.favorites
       ?.set([...next])
       ?.catch((err) => {
-        toast(`收藏同步失败：${err.message}`, 'error');
+        toast(`收藏同步失败：${errorText(err, '操作没成功，请稍后再试')}`, 'error');
       });
   };
   const toggleMapFav = toggleFavorite(setFavMaps, FAV_MAPS);
@@ -718,7 +719,7 @@ export default function Lobby({
       window.electronAPI.presence.ping().catch(() => {});
       refreshStats();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLocalBusy(false);
     }
@@ -760,7 +761,7 @@ export default function Lobby({
       setTimeout(() => refreshServers({ silent: true }), 4000);
       setTimeout(() => refreshServers({ silent: true }), 12000);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setJoinBusyKey('');
     }
@@ -789,7 +790,7 @@ export default function Lobby({
       window.electronAPI.presence.ping().catch(() => {});
       setTimeout(() => refreshServers({ silent: true }), 5000);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setJoinBusyKey('');
     }
@@ -808,7 +809,7 @@ export default function Lobby({
         'ok'
       );
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setJoinBusyKey('');
     }
@@ -898,7 +899,7 @@ export default function Lobby({
         'ok'
       );
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setQueueBusy('');
     }
@@ -912,7 +913,7 @@ export default function Lobby({
       applyRanked(await window.electronAPI.ranked.cancel(rankedMatched ? rankedMatch.id : undefined));
       toast(live ? '已退出对局，按判负结算' : rankedMatched ? '已取消对局' : '已取消匹配', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setQueueBusy('');
     }
@@ -925,7 +926,7 @@ export default function Lobby({
       applyRanked(await window.electronAPI.ranked.ready());
       toast('已准备，等待对手', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setQueueBusy('');
     }
@@ -943,7 +944,7 @@ export default function Lobby({
       });
       toast('已进入排位比赛，平台已收进托盘', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setQueueBusy('');
     }
@@ -1330,7 +1331,7 @@ export default function Lobby({
                     onClick={() => {
                       window.electronAPI
                         .update.install()
-                        .catch((err) => toast(err.message || '更新启动失败，请手动下载安装包', 'error'));
+                        .catch((err) => toast(errorText(err, '更新启动失败，请手动下载安装包'), 'error'));
                     }}
                   >
                     立即重启安装

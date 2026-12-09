@@ -11,6 +11,7 @@ import { askConfirm } from './lib/dialog';
 import { bindUiSfx, playSfx, setSoundEnabled } from './lib/sfx';
 import { applyUiPrefs, readUiPrefs } from './lib/uiPrefs';
 import './App.css';
+import { errorText } from './lib/errorText';
 
 function Splash({ message }) {
   return (
@@ -101,7 +102,7 @@ export default function App() {
       setInviteRequired(Boolean(config.inviteRequired));
       return true;
     } catch (err) {
-      setBackend({ ok: false, message: err.message });
+      setBackend({ ok: false, message: errorText(err, '操作没成功，请稍后再试') });
       return false;
     }
   }, []);
@@ -136,7 +137,7 @@ export default function App() {
         setAppInfo(info);
       } catch (err) {
         if (!alive) return;
-        setBackend({ ok: false, message: err.message });
+        setBackend({ ok: false, message: errorText(err, '操作没成功，请稍后再试') });
       }
 
       await checkBackend();
@@ -199,7 +200,7 @@ export default function App() {
       await handleLogout();
     } catch (err) {
       setForcePwd({ ...forcePwd, busy: false });
-      showToast(err.message || '修改失败', 'error');
+      showToast(errorText(err, '修改没成功，请稍后再试'), 'error');
     }
   };
 
@@ -208,7 +209,7 @@ export default function App() {
       const result = await window.electronAPI.launch.guest();
       showToast(result.switched ? '已重启游戏，平台已收进托盘' : '已启动游戏，平台已收进托盘', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -248,7 +249,7 @@ export default function App() {
       setUser(result.user);
       showToast(avatar ? `头像已换成 ${avatar}` : '头像已改回昵称首字', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -258,7 +259,7 @@ export default function App() {
       setUser(result.user);
       showToast(avatarData ? '自定义头像已更新' : '头像已恢复为文字', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 

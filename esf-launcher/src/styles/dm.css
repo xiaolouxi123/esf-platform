@@ -105,7 +105,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--pal-ff4d5e);
+  background: var(--crimson-30);
   color: var(--white);
   font-size: var(--fs-2xs);
   display: grid;
@@ -176,7 +176,7 @@
   padding: 6px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: var(--pal-1a1f2b);
+  background: var(--cobalt-150);
   box-shadow: 0 12px 30px var(--k-450);
 }
 
@@ -237,7 +237,7 @@
 }
 
 .dm-bubble.is-failed {
-  border-color: var(--pal-ff4d5e);
+  border-color: var(--crimson-30);
   opacity: 0.75;
 }
 

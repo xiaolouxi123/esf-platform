@@ -3,6 +3,7 @@ import Icon from './Icon';
 import { Modal } from './Overlay';
 import { isStaff } from '../lib/format';
 import { FONT_SCALES, readUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
+import { errorText } from '../lib/errorText';
 
 /**
  * 右侧滑出的设置抽屉：平台地址、本地服务器标识、游戏目录、账号。
@@ -221,7 +222,7 @@ export default function SettingsDrawer({
       }));
     } catch (err) {
       setTotp((prev) => ({ ...prev, busy: false }));
-      toast?.(err.message || '生成密钥失败', 'error');
+      toast?.(errorText(err, '生成密钥失败，请稍后再试'), 'error');
     }
   };
 
@@ -239,11 +240,11 @@ export default function SettingsDrawer({
         code: '',
         backupCodes: data.backupCodes || [],
       }));
-      toast?.('两步验证已开启', 'success');
+      toast?.('两步验证已开启', 'ok');
       loadSessions();
     } catch (err) {
       setTotp((prev) => ({ ...prev, busy: false }));
-      toast?.(err.message || '开启失败', 'error');
+      toast?.(errorText(err, '开启没成功，请稍后再试'), 'error');
     }
   };
 
@@ -259,10 +260,10 @@ export default function SettingsDrawer({
         password: '',
         backupCodes: [],
       }));
-      toast?.('两步验证已关闭', 'success');
+      toast?.('两步验证已关闭', 'ok');
     } catch (err) {
       setTotp((prev) => ({ ...prev, busy: false }));
-      toast?.(err.message || '关闭失败', 'error');
+      toast?.(errorText(err, '关闭没成功，请稍后再试'), 'error');
     }
   };
 
@@ -272,9 +273,9 @@ export default function SettingsDrawer({
     try {
       await window.electronAPI.auth.revokeSession(id);
       await loadSessions();
-      toast?.('该设备已退出登录', 'success');
+      toast?.('该设备已退出登录', 'ok');
     } catch (err) {
-      toast?.(err.message || '操作失败', 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setSessBusy(false);
     }
@@ -286,9 +287,9 @@ export default function SettingsDrawer({
     try {
       await window.electronAPI.auth.revokeOtherSessions();
       await loadSessions();
-      toast?.('其它设备已全部退出', 'success');
+      toast?.('其它设备已全部退出', 'ok');
     } catch (err) {
-      toast?.(err.message || '操作失败', 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setSessBusy(false);
     }
@@ -302,10 +303,10 @@ export default function SettingsDrawer({
     try {
       await window.electronAPI.auth.updateProfile({ oldPassword: pwd.old, newPassword: pwd.next });
       setPwd({ old: '', next: '', confirm: '' });
-      toast?.('密码已修改，请重新登录', 'success');
+      toast?.('密码已修改，请重新登录', 'ok');
       onLogout?.();
     } catch (err) {
-      toast?.(err.message || '修改失败', 'error');
+      toast?.(errorText(err, '修改没成功，请稍后再试'), 'error');
     } finally {
       setPwdBusy(false);
     }
@@ -320,9 +321,9 @@ export default function SettingsDrawer({
     try {
       await window.electronAPI.auth.bindEmailCode(mail.email.trim());
       setCodeSent(true);
-      toast?.('验证码已发送，请查收邮件（含垃圾箱）', 'success');
+      toast?.('验证码已发送，请查收邮件（含垃圾箱）', 'ok');
     } catch (err) {
-      toast?.(err.message || '发送失败', 'error');
+      toast?.(errorText(err, '发送失败，请稍后再试'), 'error');
     } finally {
       setMailBusy(false);
     }
@@ -337,9 +338,9 @@ export default function SettingsDrawer({
       setBoundEmail(mail.email.trim());
       setMail({ email: mail.email.trim(), code: '' });
       setCodeSent(false);
-      toast?.('邮箱绑定成功', 'success');
+      toast?.('邮箱绑定成功', 'ok');
     } catch (err) {
-      toast?.(err.message || '绑定失败', 'error');
+      toast?.(errorText(err, '绑定失败，请稍后再试'), 'error');
     } finally {
       setMailBusy(false);
     }
@@ -354,7 +355,7 @@ export default function SettingsDrawer({
       const dataUrl = await fileToAvatar(file);
       await onAvatarData?.(dataUrl);
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setUploadingAvatar(false);
     }
@@ -369,7 +370,7 @@ export default function SettingsDrawer({
       await onGameNameChange?.(next);
       setNameDraft(next);
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setSavingName(false);
     }
@@ -396,7 +397,7 @@ export default function SettingsDrawer({
       const picked = await onPickGameDir();
       setDraft((prev) => ({ ...prev, hlPath: picked.hlPath, esfModDir: picked.modDir }));
     } catch (err) {
-      if (err.code !== 'CANCELED') toast(err.message, 'error');
+      if (err.code !== 'CANCELED') toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }
@@ -417,7 +418,7 @@ export default function SettingsDrawer({
         found.modDir ? 'ok' : 'error'
       );
     } catch (err) {
-      toast(err.message || '自动寻找失败，请手动选择目录', 'error');
+      toast(errorText(err, '自动寻找失败，请手动选择目录'), 'error');
     } finally {
       setBusy(false);
     }
@@ -433,7 +434,7 @@ export default function SettingsDrawer({
       toast('设置已保存', 'ok');
       requestClose();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }
@@ -706,7 +707,7 @@ export default function SettingsDrawer({
                   if (result?.canceled) return;
                   toast(`诊断包已导出：${result?.path || ''}`, 'ok');
                 } catch (err) {
-                  toast(err.message || '导出失败', 'error');
+                  toast(errorText(err, '导出失败，请稍后再试'), 'error');
                 }
               }}
             >
@@ -1123,7 +1124,7 @@ export default function SettingsDrawer({
                     toast(auto.message || '检查更新失败', 'error');
                   }
                 } catch (err) {
-                  toast(err.message, 'error');
+                  toast(errorText(err, '操作没成功，请稍后再试'), 'error');
                 } finally {
                   setChecking(false);
                 }
@@ -1168,7 +1169,7 @@ export default function SettingsDrawer({
                   try {
                     await window.electronAPI.shell.openExternal(updateInfo.downloadUrl);
                   } catch (err) {
-                    toast(err.message, 'error');
+                    toast(errorText(err, '操作没成功，请稍后再试'), 'error');
                   }
                 }}
               >
@@ -1185,7 +1186,7 @@ export default function SettingsDrawer({
                   try {
                     await window.electronAPI.shell.openDataDir();
                   } catch (err) {
-                    toast(err.message, 'error');
+                    toast(errorText(err, '操作没成功，请稍后再试'), 'error');
                   }
                 }}
               >

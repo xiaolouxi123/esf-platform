@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
 import { Sheet } from './Overlay';
 import { formatRelative, roleLabel } from '../lib/format';
+import { errorText } from '../lib/errorText';
 
 const FILTERS = [
   { value: 'open', label: '待处理' },
@@ -47,7 +48,7 @@ export default function AdminReports({ toast, user, onChanged }) {
         const result = await window.electronAPI.admin.reports({ status, limit: 50 });
         setData(result);
       } catch (err) {
-        toast(err.message, 'error');
+        toast(errorText(err, '操作没成功，请稍后再试'), 'error');
       } finally {
         setLoading(false);
       }
@@ -62,7 +63,7 @@ export default function AdminReports({ toast, user, onChanged }) {
         const result = await window.electronAPI.admin.reports({ status: filter, limit: 50 });
         if (alive) setData(result);
       } catch (err) {
-        if (alive) toast(err.message, 'error');
+        if (alive) toast(errorText(err, '操作没成功，请稍后再试'), 'error');
       }
     })();
     return () => {
@@ -81,7 +82,7 @@ export default function AdminReports({ toast, user, onChanged }) {
       const result = await window.electronAPI.admin.report(report.id);
       setDetail(result);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setDetailLoading(false);
     }
@@ -102,7 +103,7 @@ export default function AdminReports({ toast, user, onChanged }) {
       await load(filter);
       if (onChanged) onChanged();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }
@@ -117,7 +118,7 @@ export default function AdminReports({ toast, user, onChanged }) {
         setDetail(fresh);
       }
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 

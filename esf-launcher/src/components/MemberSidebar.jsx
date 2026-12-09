@@ -6,14 +6,16 @@ import { Pop } from './Overlay';
 import { roleLabel, formatDuration, formatRelative } from '../lib/format';
 import { DEFAULT_RANKS, normalizeRanks, rankFor } from '../lib/ranks';
 import { playSfx } from '../lib/sfx';
+import { errorText } from '../lib/errorText';
 
 const ROLE_RANK = { owner: 5, admin: 4, ops: 3, creator: 2, user: 1 };
+/* 角色色走 tokens.css 的 --role-*（角色身份色，不参与「行动色唯一」）。 */
 const ROLE_COLOR = {
-  owner: '#FF8A1F',
-  admin: '#FF5F6D',
-  ops: '#3FD0FF',
-  creator: '#A78BFA',
-  user: '#94A0B8',
+  owner: 'var(--role-owner)',
+  admin: 'var(--role-admin)',
+  ops: 'var(--role-ops)',
+  creator: 'var(--role-creator)',
+  user: 'var(--role-user)',
 };
 const ROLE_ORDER = ['owner', 'admin', 'ops', 'creator', 'user'];
 const CARD_WIDTH = 360;
@@ -109,7 +111,7 @@ export default function MemberSidebar({
       setEditingStatus(false);
       toast?.('状态已更新', 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setStatusSaving(false);
     }
@@ -242,7 +244,7 @@ export default function MemberSidebar({
       await reloadMembers();
       toast?.('头衔已更新', 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -255,7 +257,7 @@ export default function MemberSidebar({
       await reloadMembers();
       toast?.(`已把 ${member.gameName} 设为${roleLabel(role)}`, 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -269,7 +271,7 @@ export default function MemberSidebar({
       const rankName = rankFor(rankList, level).name;
       toast?.(`已把 ${member.gameName} 的格斗等级设为 ${Number(level) === 0 ? '未定级' : rankName}`, 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -894,7 +896,7 @@ export default function MemberSidebar({
               style={{
                 left: profileAnchor?.left ?? 12,
                 top: profileAnchor?.top ?? 90,
-                '--member-color': profileMeta?.color || '#FF8A1F',
+                '--member-color': profileMeta?.color || ROLE_COLOR.owner,
               }}
               onMouseDown={(event) => event.stopPropagation()}
             >
@@ -1188,7 +1190,7 @@ export default function MemberSidebar({
                           >
                             <span
                               className="member-menu-dot"
-                              style={{ background: rank.level === 0 ? '#7C879E' : rank.color }}
+                              style={{ background: rank.level === 0 ? DEFAULT_RANKS[0].color : rank.color }}
                             />
                             {rank.name}
                             <em>排序 {rank.sortOrder}</em>

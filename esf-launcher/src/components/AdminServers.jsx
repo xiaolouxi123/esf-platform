@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
+import { errorText } from '../lib/errorText';
 
 const EMPTY_FORM = {
   serverKey: '',
@@ -38,7 +39,7 @@ export default function AdminServers({ toast }) {
       const data = await window.electronAPI.admin.servers();
       setServers(Array.isArray(data?.servers) ? data.servers : []);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
@@ -108,7 +109,7 @@ export default function AdminServers({ toast }) {
       cancel();
       await load();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy('');
     }
@@ -121,7 +122,7 @@ export default function AdminServers({ toast }) {
       toast(server.enabled ? '服务器已下架' : '服务器已启用', 'ok');
       await load();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy('');
     }

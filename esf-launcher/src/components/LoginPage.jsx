@@ -3,6 +3,7 @@ import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
 import stageLogin from '../assets/stage-login.webp';
 import coreMark from '../assets/mark-super.webp';
+import { errorText } from '../lib/errorText';
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
 const passwordClasses = (value) =>
@@ -66,7 +67,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         setForgotInfo('密码已重置，请用新密码登录');
       }
     } catch (err) {
-      setForgotError(err.message || '操作失败');
+      setForgotError(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setForgotBusy(false);
     }
@@ -90,7 +91,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         setTwo({ challengeToken: result.challengeToken, code: '', busy: false, error: '' });
       }
     } catch (err) {
-      setError(err.message || '登录失败');
+      setError(errorText(err, '登录没成功，请稍后再试'));
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
       await onLogin({ challengeToken: two.challengeToken, code: two.code });
       setTwo(null);
     } catch (err) {
-      setTwo({ ...two, busy: false, error: err.message || '验证失败' });
+      setTwo({ ...two, busy: false, error: errorText(err, '验证没通过，请重新试一次') });
     }
   };
 

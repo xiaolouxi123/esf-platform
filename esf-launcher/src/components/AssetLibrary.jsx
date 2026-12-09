@@ -9,6 +9,7 @@ import { Sheet } from './Overlay';
 import Pager from './Pager';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
 import { askConfirm, askText } from '../lib/dialog';
+import { errorText } from '../lib/errorText';
 
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
@@ -157,7 +158,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         preview: `data:${picked.mime};base64,${picked.base64}`,
       });
     } catch (err) {
-      if (err.code !== 'CANCELED') toast(err.message, 'error');
+      if (err.code !== 'CANCELED') toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -196,12 +197,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setStats(data.stats || null);
       await loadReceipts();
     } catch (err) {
-      const message = String(err.message || '');
-      setLoadError(
-        /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|网络|连接/i.test(message)
-          ? '连接平台服务失败，请检查网络后重试。'
-          : message || '资源加载失败'
-      );
+      setLoadError(errorText(err, '资源加载失败，请稍后再试'));
       setAssets([]);
       setPageTotal(0);
       setStats(null);
@@ -228,7 +224,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal(list.length);
       setActiveId(list[0]?.id ?? null);
     } catch (err) {
-      setLoadError(err.message || '读取已安装资源失败');
+      setLoadError(errorText(err, '读取已安装资源失败，请稍后再试'));
       setAssets([]);
       setPageTotal(0);
     } finally {
@@ -248,7 +244,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal(Number(data.total) || assets.length);
       if (data.stats) setStats(data.stats);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoadingMore(false);
     }
@@ -288,7 +284,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         setPageTotal((data.assets || []).length);
         setActiveId(data.assets?.[0]?.id ?? null);
       } catch (err) {
-        setLoadError(err.message || '加载我的投稿失败');
+        setLoadError(errorText(err, '加载我的投稿失败，请稍后再试'));
         setAssets([]);
       } finally {
         setLoading(false);
@@ -313,7 +309,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal((data.assets || []).length);
       setActiveId(data.assets?.[0]?.id ?? null);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
@@ -548,7 +544,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       );
       await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInstallingId(null);
     }
@@ -580,7 +576,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const data = await window.electronAPI.assets.author(asset.authorId);
       setAuthorModal(data);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -601,7 +597,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       toast('说明已更新', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -615,7 +611,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'installed') await loadInstalled();
       else await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setUninstallingId(null);
     }
@@ -634,7 +630,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'mine') await switchView('mine');
       else await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -655,7 +651,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'mine') await switchView('mine');
       else await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -669,7 +665,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'installed') await loadInstalled();
       else await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setRestoringId(null);
     }
@@ -696,7 +692,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const items = await window.electronAPI.assets.pick(form.kind);
       mergePicked(items);
     } catch (err) {
-      if (err.code !== 'CANCELED') toast(err.message, 'error');
+      if (err.code !== 'CANCELED') toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPicking(false);
     }
@@ -720,7 +716,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const items = await window.electronAPI.assets.addDropped(paths, form.kind);
       mergePicked(items);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPicking(false);
     }
@@ -802,7 +798,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       await refresh();
     } catch (err) {
       if (err.code === 'CANCELED') toast('已取消选择文件');
-      else toast(err.message, 'error');
+      else toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setUploading(false);
     }

@@ -15,6 +15,11 @@ import {
   isStaff,
   roleLabel,
 } from '../lib/format';
+import { errorText } from '../lib/errorText';
+
+/* 头衔色是「数据色」：颜色值由 <input type="color"> 选、随管理台落库，
+   浏览器只接受真实 hex 字面量，所以这里不进设计令牌，只在本地定义一次。 */
+const DEFAULT_TITLE_COLOR = '#FF8A1F';
 
 const ROLE_OPTIONS = [
   { value: 'user', label: '玩家' },
@@ -114,7 +119,7 @@ export default function AdminPanel({
   const [platform, setPlatform] = useState(null);
   const [platformForm, setPlatformForm] = useState({ notice: '', maintenance: false, maintenanceText: '' });
   const [platformSaving, setPlatformSaving] = useState(false);
-  const [titleForm, setTitleForm] = useState({ name: '', color: '#FF8A1F', rank: 0 });
+  const [titleForm, setTitleForm] = useState({ name: '', color: DEFAULT_TITLE_COLOR, rank: 0 });
   const [titleBusy, setTitleBusy] = useState(false);
 
   const [transferId, setTransferId] = useState('');
@@ -166,7 +171,7 @@ export default function AdminPanel({
       setAdminCollections(collections.collections || []);
       setHiddenAssets(hidden.assets || []);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
@@ -184,7 +189,7 @@ export default function AdminPanel({
       const data = await window.electronAPI.admin.pullEvents();
       setOpsEvents(data.events || []);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setOpsLoading(false);
     }
@@ -215,7 +220,7 @@ export default function AdminPanel({
       });
       setAudit(data);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setAuditLoading(false);
     }
@@ -233,7 +238,7 @@ export default function AdminPanel({
       const data = await window.electronAPI.admin.occupancy();
       setOccupancy(data);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setOccupancyLoading(false);
     }
@@ -256,7 +261,7 @@ export default function AdminPanel({
       const data = await window.electronAPI.admin.invites();
       setInvites({ required: Boolean(data.required), codes: data.codes || [] });
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInvitesLoading(false);
     }
@@ -276,7 +281,7 @@ export default function AdminPanel({
       setInvites((prev) => ({ ...prev, required: Boolean(data.required) }));
       toast(data.required ? '已开启邀请注册' : '已关闭邀请注册', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInviteBusy(false);
     }
@@ -290,7 +295,7 @@ export default function AdminPanel({
       toast(`已生成 ${data.codes?.length || 0} 个邀请码`, 'ok');
       await loadInvites();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInviteBusy(false);
     }
@@ -304,7 +309,7 @@ export default function AdminPanel({
       toast(`邀请码 ${code} 已停用`, 'ok');
       await loadInvites();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInviteBusy(false);
     }
@@ -349,7 +354,7 @@ export default function AdminPanel({
       await refresh();
       if (canSeeAudit) await loadAudit();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -383,11 +388,11 @@ export default function AdminPanel({
         color: titleForm.color,
         rank: Number(titleForm.rank) || 0,
       });
-      setTitleForm({ name: '', color: '#FF8A1F', rank: 0 });
+      setTitleForm({ name: '', color: DEFAULT_TITLE_COLOR, rank: 0 });
       await onTitlesChanged?.();
       toast(`头衔「${name}」已创建`, 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setTitleBusy(false);
     }
@@ -405,7 +410,7 @@ export default function AdminPanel({
       });
       await onTitlesChanged?.();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -416,7 +421,7 @@ export default function AdminPanel({
       await onTitlesChanged?.();
       toast(`头衔「${title.name}」已删除`, 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setTitleBusy(false);
     }
@@ -446,7 +451,7 @@ export default function AdminPanel({
       await refresh();
       if (canSeeAudit) await loadAudit();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -477,7 +482,7 @@ export default function AdminPanel({
       await refresh();
       if (canSeeAudit) await loadAudit();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -518,7 +523,7 @@ export default function AdminPanel({
       toast('合集已创建', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -536,7 +541,7 @@ export default function AdminPanel({
       toast('已加入合集', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -552,7 +557,7 @@ export default function AdminPanel({
       toast('合集已删除', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -570,7 +575,7 @@ export default function AdminPanel({
       toast('已加入精选', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -604,7 +609,7 @@ export default function AdminPanel({
       toast('运营设置已保存，玩家端 1 分钟内生效', 'ok');
       if (canSeeAudit) await loadAudit();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPlatformSaving(false);
     }
@@ -626,7 +631,7 @@ export default function AdminPanel({
       toast(`所有权已转让给 ${target.gameName}，请重新登录`, 'ok');
       setTimeout(() => onLogout?.(), 1200);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setTransferring(false);
     }
@@ -1635,7 +1640,7 @@ export default function AdminPanel({
                   try {
                     await window.electronAPI.shell.openGameDir();
                   } catch (err) {
-                    toast(err.message, 'error');
+                    toast(errorText(err, '操作没成功，请稍后再试'), 'error');
                   }
                 }}
               >

@@ -6,6 +6,7 @@ import Avatar from './Avatar';
 import SelectMenu from './SelectMenu';
 import { askConfirm } from '../lib/dialog';
 import { DEFAULT_RANKS, rankFor } from '../lib/ranks';
+import { errorText } from '../lib/errorText';
 
 const MODE_META = {
   '1v1': { label: '1v1', slots: 1, note: '单挑 · 2 人' },
@@ -214,8 +215,8 @@ export default function ChallengePage({
         setLastUpdated(Date.now());
       } catch (err) {
         if (seq !== refreshSeq.current) return;
-        setPollError(err?.message || '约战数据刷新失败');
-        if (!silent) toast(err.message, 'error');
+        setPollError(errorText(err, '约战数据刷新失败，请稍后再试'));
+        if (!silent) toast(errorText(err, '操作没成功，请稍后再试'), 'error');
       } finally {
         if (seq === refreshSeq.current && !silent) setLoading(false);
       }
@@ -326,7 +327,7 @@ export default function ChallengePage({
       const data = await window.electronAPI.members.list();
       setMembers(Array.isArray(data?.members) ? data.members : []);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setMembersLoading(false);
     }
@@ -369,7 +370,7 @@ export default function ChallengePage({
       window.dispatchEvent(new Event('esf:presence'));
       if (success) toast(success, 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy('');
     }
@@ -434,7 +435,7 @@ export default function ChallengePage({
       toast('已加入房间', 'ok');
       closeJoinDialog();
     } catch (err) {
-      setJoinError(err?.message || '加入房间失败，请重试');
+      setJoinError(errorText(err, '加入房间失败，请重试'));
     } finally {
       setBusy('');
     }
@@ -506,7 +507,7 @@ export default function ChallengePage({
       });
       toast(mine ? `已登记候场，当前第 ${mine.position} 位` : '已取消候场', 'ok');
     } catch (err) {
-      toast(err?.message || (queued ? '取消排队失败，请重试' : '排队失败，请重试'), 'error');
+      toast(errorText(err, (queued ? '取消排队失败，请重试' : '排队失败，请重试')), 'error');
     } finally {
       setQueueBusy('');
     }
@@ -525,7 +526,7 @@ export default function ChallengePage({
     try {
       await onSpectateServer({ ...room.server, challenge: { id: room.id } });
     } catch (err) {
-      toast(err?.message || '观战启动失败，请重试', 'error');
+      toast(errorText(err, '观战启动失败，请重试'), 'error');
     } finally {
       setBusy('');
     }
@@ -551,7 +552,7 @@ export default function ChallengePage({
         limit: Number(data?.limit) || 20,
       });
     } catch (err) {
-      setHistoryError(err?.message || '战绩加载失败，请重试');
+      setHistoryError(errorText(err, '战绩加载失败，请重试'));
     } finally {
       setHistoryLoading(false);
     }

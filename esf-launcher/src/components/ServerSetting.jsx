@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon';
+import { errorText } from '../lib/errorText';
 
 /**
  * 登录/注册页的「服务器设置」。
@@ -60,7 +61,7 @@ export default function ServerSetting({ onChanged }) {
       setMessage(`已连接 · v${config.version || '?'}${config.db === 'up' ? ' · 数据库正常' : ''}`);
       await onChanged?.();
     } catch (err) {
-      setMessage(`地址已保存，但连接失败：${err.message}`);
+      setMessage(`地址已保存，但连接失败：${errorText(err, '操作没成功，请稍后再试')}`);
     } finally {
       setBusy(false);
     }
