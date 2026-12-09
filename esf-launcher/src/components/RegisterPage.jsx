@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon';
-import loginBg from '../assets/login-bg.jpg';
+import stageRegister from '../assets/stage-register.webp';
 import dragonBall from '../assets/dragon-ball.webp';
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -87,13 +87,12 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
 
   return (
     <div className="auth auth--cinematic auth--register">
-      {/* 02 §4：注册用 login-bg 64% 62%，比登录页更亮一档 */}
+      {/* 2026-12-09 新素材：注册页专用舞台（对称光柱 + 低处核心），与登录页、大厅 hero 各一套独立构图 */}
       <div
         className="auth-bg"
         style={{
-          backgroundImage: `url(${loginBg})`,
-          backgroundPosition: '64% 62%',
-          filter: 'brightness(1.55) saturate(1.08)',
+          backgroundImage: `url(${stageRegister})`,
+          backgroundPosition: 'center center',
         }}
         aria-hidden="true"
       />

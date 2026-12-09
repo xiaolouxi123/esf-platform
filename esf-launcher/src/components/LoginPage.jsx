@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
-import dragonArt from '../assets/hero-dragon.webp';
+import stageLogin from '../assets/stage-login.webp';
 import dragonBall from '../assets/dragon-ball.webp';
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
@@ -114,10 +114,10 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
 
   return (
     <div className="auth auth--cinematic auth--login">
-      {/* 02 §4：登录用龙图 72% 42%，与注册页的 login-bg 区分开 */}
+      {/* 2026-12-09 新素材：登录页专用舞台（体积光 + 能量核心），与注册页、大厅 hero 各一套独立构图 */}
       <div
         className="auth-bg"
-        style={{ backgroundImage: `url(${dragonArt})`, backgroundPosition: '72% 42%' }}
+        style={{ backgroundImage: `url(${stageLogin})`, backgroundPosition: 'center 46%' }}
         aria-hidden="true"
       />
       <div className="auth-veil" aria-hidden="true" />

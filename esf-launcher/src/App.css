@@ -4144,7 +4144,8 @@ select:focus {
   background-size: cover;
   background-position: center 62%;
   transform: scale(1.02);
-  filter: brightness(1.22) saturate(1.08);
+  /* 2026-12-09：新素材本身已是暗调舞台，压暗只留一层，避免把光束压死 */
+  filter: brightness(1.12) saturate(1.08);
   animation: authDrift 44s var(--ease-in-out) infinite alternate;
   will-change: transform;
 }
@@ -17422,7 +17423,7 @@ select:focus {
 .ranked-page .rank-history-row:hover { transform: none; }
 .ranked-page .rank-board-pos { font-size: var(--fs-micro); }
 
-/* Hero dragon backdrop — accepted Live Mode variant 1 (motion: slow) */
+/* Hero 舞台底图（2026-12-09 新素材：大厅 hero 专用的光束横幅，与登录/注册各一套构图） */
 @keyframes dragonHeroPan {
   from { transform: scale(1.02) translate3d(0, 0, 0); }
   to { transform: scale(1.085) translate3d(-1.6%, -1.1%, 0); }
@@ -17449,21 +17450,23 @@ select:focus {
 .hero--dragon .hero-art {
   display: block;
   inset: -7%;
-  background-image: url('./assets/hero-dragon.webp');
-  background-size: 128% auto;
-  background-position: 64% 46%;
+  /* 新素材：大厅 hero 专用横幅。光束与能量核心在画面右侧，左侧留给标题 */
+  background-image: url('./assets/stage-lobby-hero.webp');
+  background-size: cover;
+  background-position: 78% 50%;
   background-repeat: no-repeat;
-  filter: saturate(1.24) brightness(.64) contrast(1.08);
-  transform-origin: 64% 48%;
+  filter: saturate(1.06) brightness(.92) contrast(1.05);
+  transform-origin: 78% 50%;
   animation: dragonHeroPan 26s var(--ease-in-out) infinite alternate;
   will-change: transform;
 }
 .hero--dragon .hero-mask {
   z-index: 2;
+  /* 左侧压暗保文字可读，右侧少压一点让光束透出来 */
   background:
-    linear-gradient(90deg, rgba(6, 9, 14, .97) 0%, rgba(6, 9, 14, .9) 34%, rgba(6, 9, 14, .34) 62%, rgba(6, 9, 14, .48) 100%),
-    linear-gradient(0deg, rgba(6, 9, 14, .94) 0%, rgba(6, 9, 14, .08) 48%, transparent 74%),
-    radial-gradient(520px 260px at 70% 40%, rgba(255, 138, 31, .15), transparent 70%);
+    linear-gradient(90deg, rgba(6, 9, 14, .95) 0%, rgba(6, 9, 14, .86) 32%, rgba(6, 9, 14, .34) 58%, rgba(6, 9, 14, .12) 100%),
+    linear-gradient(0deg, rgba(6, 9, 14, .88) 0%, rgba(6, 9, 14, .06) 46%, transparent 72%),
+    radial-gradient(520px 260px at 74% 42%, rgba(255, 138, 31, .14), transparent 70%);
 }
 .hero--dragon .hero-glow {
   position: absolute;
