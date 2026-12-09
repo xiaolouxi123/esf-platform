@@ -7,6 +7,7 @@
 
 const { Query } = require('goldsrc-query');
 const { q } = require('../db');
+const { expireStaleRooms } = require('./challenges');
 
 const POLL_INTERVAL_MS = 15_000;
 const QUERY_TIMEOUT_MS = 3_000;
@@ -57,6 +58,22 @@ async function pollServer(server) {
   }
 }
 
+/**
+ * 约战房过期回收（A2）。
+ *
+ * 以前这个回收是由读接口（GET /api/challenges）顺手触发的：
+ * 客户端 5s 轮询一次 → 每 5 秒 3 条 UPDATE，读接口变成了写接口。
+ * 现在读接口只做「读时判定过期」（查询里带状态谓词），真正的回收交给
+ * 这个已有的 15s 定时器 —— 没有人访问大厅时房也会被回收。
+ */
+async function expireChallenges() {
+  try {
+    await expireStaleRooms();
+  } catch (err) {
+    console.warn('[poller] 约战房过期回收失败:', err.message);
+  }
+}
+
 async function pollOnce() {
   // 上一轮还没结束就跳过：服务器卡住时 15 秒定时器会不断叠加连接，
   // 反而把 A2S 查询和事件循环拖慢。
@@ -66,6 +83,8 @@ async function pollOnce() {
     const servers = await q('SELECT id, server_key, ip, port FROM servers WHERE enabled = 1');
     // 四台服务器并行查询；单台超时 3 秒，最坏一轮 3 秒，而不是 12 秒。
     await Promise.allSettled(servers.map((server) => pollServer(server)));
+    // 约战房过期回收：跟 A2S 轮询同一个 15s 定时器，不新增第二套定时器
+    await expireChallenges();
   } finally {
     inFlight = false;
   }
@@ -95,4 +114,4 @@ function stopPoller() {
   timer = null;
 }
 
-module.exports = { startPoller, stopPoller, pollOnce };
+module.exports = { startPoller, stopPoller, pollOnce, expireChallenges };

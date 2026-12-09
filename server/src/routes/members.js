@@ -9,12 +9,55 @@ const express = require('express');
 
 const { q } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { membersLimiter, membersPresenceLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const ONLINE_WINDOW_SECONDS = 75;
 
-router.get('/members', requireAuth, async (req, res, next) => {
+/** 游标分页：默认每页 200 条，上限 500 条（不允许无限拉） */
+const DEFAULT_PAGE_SIZE = 200;
+const MAX_PAGE_SIZE = 500;
+
+/**
+ * 解析 ?cursor=&limit=。
+ * cursor 是上一页最后一条的 user id，0 表示从头开始；
+ * limit 超过上限时夹到 MAX_PAGE_SIZE。
+ * 两个值都验证过是正整数，可以安全地拼进 SQL 字面量。
+ */
+function readPaging(req) {
+  const rawLimit = Number(req.query && req.query.limit);
+  let limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : DEFAULT_PAGE_SIZE;
+  if (limit > MAX_PAGE_SIZE) limit = MAX_PAGE_SIZE;
+  const rawCursor = Number(req.query && req.query.cursor);
+  const cursor = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+  return { limit, cursor };
+}
+
+/** 名册总人数（符合条件的活跃账号） */
+async function countActiveMembers() {
+  const rows = await q("SELECT COUNT(*) AS total FROM users WHERE status = 'active'");
+  return Number((rows[0] && rows[0].total) || 0);
+}
+
+/**
+ * 组装分页信封：多取一条来判断还有没有下一页。
+ * nextCursor 是下一页的游标（没有下一页时为 null）。
+ */
+function pageEnvelope(rows, limit, total) {
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = page[page.length - 1];
+  return {
+    page,
+    hasMore,
+    total,
+    nextCursor: hasMore && last ? Number(last.id) : null,
+  };
+}
+
+router.get('/members', requireAuth, membersLimiter, async (req, res, next) => {
   try {
+    const { limit, cursor } = readPaging(req);
     const rows = await q(
       `SELECT u.id, u.username, u.game_name, u.avatar, u.avatar_url, u.title_id, u.role,
               u.combat_level, u.status_text, p.state, p.server_key, p.updated_at,
@@ -47,15 +90,18 @@ router.get('/members', requireAuth, async (req, res, next) => {
          LEFT JOIN challenge_room_players cp
            ON cp.room_id = cr.id AND cp.user_id = u.id
         WHERE u.status = 'active'
+          AND u.id > ${cursor}
         ORDER BY u.id ASC
-        LIMIT 500`,
+        LIMIT ${limit + 1}`,
       [ONLINE_WINDOW_SECONDS]
     );
+    const total = await countActiveMembers();
+    const { page, hasMore, nextCursor } = pageEnvelope(rows, limit, total);
 
     res.json({
       ok: true,
       data: {
-        members: rows.map((row) => ({
+        members: page.map((row) => ({
           id: Number(row.id),
           username: row.username,
           gameName: row.game_name,
@@ -87,6 +133,9 @@ router.get('/members', requireAuth, async (req, res, next) => {
             : null,
           updatedAt: row.updated_at || null,
         })),
+        nextCursor,
+        hasMore,
+        total,
       },
     });
   } catch (err) {
@@ -149,8 +198,9 @@ router.patch('/members/:id/combat-level', requireAuth, async (req, res, next) =>
  * 轻量在线状态：成员栏 1 秒轮询用，只回状态字段，不带头像与资料。
  * 完整名单仍走 GET /members（15 秒一次，负责新上线成员与改名）。
  */
-router.get('/members/presence', requireAuth, async (req, res, next) => {
+router.get('/members/presence', requireAuth, membersPresenceLimiter, async (req, res, next) => {
   try {
+    const { limit, cursor } = readPaging(req);
     const rows = await q(
       `SELECT u.id, p.state, p.server_key, p.updated_at,
               s.name AS server_name, st.map AS server_map,
@@ -181,15 +231,18 @@ router.get('/members/presence', requireAuth, async (req, res, next) => {
          LEFT JOIN challenge_room_players cp
            ON cp.room_id = cr.id AND cp.user_id = u.id
         WHERE u.status = 'active'
+          AND u.id > ${cursor}
         ORDER BY u.id ASC
-        LIMIT 500`,
+        LIMIT ${limit + 1}`,
       [ONLINE_WINDOW_SECONDS]
     );
+    const total = await countActiveMembers();
+    const { page, hasMore, nextCursor } = pageEnvelope(rows, limit, total);
 
     res.json({
       ok: true,
       data: {
-        members: rows.map((row) => ({
+        members: page.map((row) => ({
           id: Number(row.id),
           online: Boolean(row.updated_at),
           state: row.updated_at ? row.state : 'offline',
@@ -211,6 +264,9 @@ router.get('/members/presence', requireAuth, async (req, res, next) => {
             : null,
           updatedAt: row.updated_at || null,
         })),
+        nextCursor,
+        hasMore,
+        total,
       },
     });
   } catch (err) {

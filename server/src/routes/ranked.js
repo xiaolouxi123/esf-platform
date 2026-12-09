@@ -3,6 +3,7 @@
 const express = require('express');
 
 const { requireAuth } = require('../middleware/auth');
+const { rankedStateLimiter } = require('../middleware/rateLimit');
 const { badRequest, forbidden } = require('../lib/errors');
 const ranked = require('../services/ranked');
 
@@ -12,7 +13,8 @@ function fail(err, next) {
   next(err.status ? err : badRequest(err.message));
 }
 
-router.get('/ranked/state', requireAuth, async (req, res, next) => {
+// 客户端 2.5s 轮询一次（24 次/分），限流阈值 120 次/分，留足余量
+router.get('/ranked/state', requireAuth, rankedStateLimiter, async (req, res, next) => {
   try {
     res.json({ ok: true, data: await ranked.getState(req.user.id) });
   } catch (err) {

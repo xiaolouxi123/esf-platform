@@ -1,7 +1,8 @@
 'use strict';
 
-const { pool, q, one } = require('../db');
+const { q, one, getConnection } = require('../db');
 const { getWallet } = require('./economy');
+const { bumpRoomState } = require('./roomState');
 
 const MODE_SIZE = { '1v1': 2, '2v2': 4 };
 const MODES = Object.keys(MODE_SIZE);
@@ -21,16 +22,59 @@ async function ensureProfile(userId) {
   await q('INSERT IGNORE INTO ranked_profiles (user_id) VALUES (?)', [userId]);
 }
 
+/**
+ * 名次统计（A3）。
+ *
+ * 原来的写法是 `WHERE matches > 0 AND (rating > ? OR (rating = ? AND wins > ?))`：
+ * 谓词里没有可直接用的范围，ranked_profiles 又没有二级索引 → 每次全表扫。
+ * /api/ranked/state 2.5s 一次，这个 COUNT 每 2.5 秒就全表扫一次。
+ *
+ * 现在：
+ *   1) 谓词改写成等价的范围形式 rating >= ? AND (rating > ? OR wins > ?)
+ *      （rating > ? 的进、rating = ? 且 wins > ? 的进、rating < ? 的不进，语义与原来一致）
+ *      可以走 (rating, wins) 索引的范围扫描；
+ *   2) 再叠一层 5s 短缓存：名次变化频率低（一场排位才动一次），
+ *      RANKED_RANK_CACHE_MS=0 可即时关闭。
+ */
+const rankCache = new Map();
+
+function rankCacheTtlMs() {
+  const raw = process.env.RANKED_RANK_CACHE_MS;
+  if (raw === undefined || raw === '') return 5000;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return 5000;
+  return value;
+}
+
+async function rankOf(userId, rating, wins) {
+  const ttl = rankCacheTtlMs();
+  const key = `${userId}|${rating}|${wins}`;
+  const now = Date.now();
+  if (ttl > 0) {
+    const hit = rankCache.get(key);
+    if (hit && hit.expiresAt > now) return hit.rank;
+  }
+  const rankRow = await one(
+    `SELECT COUNT(*) AS higher
+       FROM ranked_profiles
+      WHERE matches > 0 AND rating >= ? AND (rating > ? OR wins > ?)`,
+    [rating, rating, wins]
+  );
+  const rank = Number(rankRow?.higher || 0) + 1;
+  if (ttl > 0) {
+    if (rankCache.size > 5000) rankCache.clear();
+    rankCache.set(key, { rank, expiresAt: now + ttl });
+  }
+  return rank;
+}
+
 async function getProfile(userId) {
   await ensureProfile(userId);
   const row = await one(
-    'SELECT rating, wins, losses, matches FROM ranked_profiles WHERE user_id = ? LIMIT 1',
+    'SELECT user_id, rating, wins, losses, matches FROM ranked_profiles WHERE user_id = ? LIMIT 1',
     [userId]
   );
-  const rankRow = await one(
-    'SELECT COUNT(*) AS higher FROM ranked_profiles WHERE matches > 0 AND (rating > ? OR (rating = ? AND wins > ?))',
-    [row.rating, row.rating, row.wins]
-  );
+  const rank = await rankOf(userId, row.rating, row.wins);
   const wallet = await getWallet(userId);
   const total = Number(row.wins || 0) + Number(row.losses || 0);
   return {
@@ -40,7 +84,7 @@ async function getProfile(userId) {
     losses: Number(row.losses || 0),
     matches: Number(row.matches || 0),
     winRate: total > 0 ? Math.round((Number(row.wins) / total) * 100) : 0,
-    rank: total > 0 ? Number(rankRow?.higher || 0) + 1 : 0,
+    rank: total > 0 ? rank : 0,
     coins: wallet.coins,
   };
 }
@@ -319,7 +363,7 @@ async function tryMatch(mode) {
   const size = MODE_SIZE[mode];
   if (!size) return null;
 
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [entries] = await conn.query(
@@ -481,7 +525,7 @@ async function placeBet(userId, matchId, team, amount) {
   ]);
   if (existing) throw new Error('本场已经下过注');
 
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [deduct] = await conn.query(
@@ -530,7 +574,7 @@ async function cancelMatch(userId) {
   // “对局已找到”状态永远清不掉。等待中的对局仍然整场取消并退竞猜。
   if (active.status === 'live') {
     const winner = active.team === 'a' ? 'b' : 'a';
-    const conn = await pool.getConnection();
+    const conn = await getConnection();
     try {
       await conn.beginTransaction();
       const [[match]] = await conn.query(
@@ -568,7 +612,7 @@ async function cancelMatch(userId) {
     return getState(userId);
   }
 
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     await conn.query("UPDATE ranked_matches SET status='cancelled', finished_at=NOW() WHERE id=?", [
@@ -627,7 +671,7 @@ async function spectate(userId, matchId) {  const match = await one("SELECT id F
 
 async function finishMatch(matchId, winner) {
   if (!['a', 'b'].includes(winner)) throw new Error('获胜方不合法');
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [[match]] = await conn.query(
@@ -659,7 +703,7 @@ async function finishMatch(matchId, winner) {
 
 async function settleFromClient(matchId, winner, players, callerId) {
   if (!['a', 'b'].includes(winner)) throw new Error('获胜方不合法');
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [[match]] = await conn.query(
@@ -747,6 +791,33 @@ async function leaderboard(limit = 20) {
   }));
 }
 
+/**
+ * 一次取回多场比赛的选手行（A1）。
+ *
+ * 原来 activeMatchesByServer 是「每场比赛跑一次 playerRows」，
+ * 4 台服各一场对局就是 1 + 4 条查询；这里改成一条 IN 查询取回所有局的选手。
+ */
+async function playerRowsByMatch(matchIds) {
+  const map = new Map();
+  const ids = (matchIds || []).map(Number).filter(Boolean);
+  if (!ids.length) return map;
+  const rows = await q(
+    `SELECT p.match_id, p.team, p.slot, p.ready, p.rating_before, p.rating_after, p.afk,
+            u.id, u.username, u.game_name, u.avatar, u.avatar_url, u.role
+       FROM ranked_match_players p
+       JOIN users u ON u.id = p.user_id
+      WHERE p.match_id IN (?)
+      ORDER BY p.match_id ASC, p.team ASC, p.slot ASC`,
+    [ids]
+  );
+  for (const row of rows) {
+    const matchId = Number(row.match_id);
+    if (!map.has(matchId)) map.set(matchId, []);
+    map.get(matchId).push(mapPlayerRow(row));
+  }
+  return map;
+}
+
 /** 服务器列表用：server_key -> 当前比赛摘要 */
 async function activeMatchesByServer() {
   const rows = await q(
@@ -758,10 +829,20 @@ async function activeMatchesByServer() {
       WHERE m.status IN ('waiting','live')
       ORDER BY m.id DESC`
   );
-  const map = new Map();
+  // 每台服只取最新的一局（ORDER BY m.id DESC 后先遇到的即最新）
+  const targets = [];
+  const seen = new Set();
   for (const row of rows) {
-    if (map.has(row.server_key)) continue;
-    const players = await playerRows(row.id);
+    if (seen.has(row.server_key)) continue;
+    seen.add(row.server_key);
+    targets.push(row);
+  }
+  // 所有局的选手一次取回，不再每局一条查询
+  const playersByMatch = await playerRowsByMatch(targets.map((row) => Number(row.id)));
+
+  const map = new Map();
+  for (const row of targets) {
+    const players = playersByMatch.get(Number(row.id)) || [];
     map.set(row.server_key, {
       id: Number(row.id),
       mode: row.mode,

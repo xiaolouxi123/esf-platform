@@ -17,6 +17,30 @@ const ROLE_COLOR = {
 const ROLE_ORDER = ['owner', 'admin', 'ops', 'creator', 'user'];
 const CARD_WIDTH = 360;
 
+/** 成员名册分页：与服务端约定一致，默认每页 200 条 */
+const PAGE_SIZE = 200;
+/** 在线状态一次最多拉 500 条（服务端上限） */
+const PRESENCE_PAGE_SIZE = 500;
+
+/**
+ * 把新一页并进现有列表：同 id 的用新数据覆盖（刷新），
+ * 新 id 的追加到末尾（滚动加载下一页，不重建整棵树）。
+ */
+const mergeMembers = (prev, list) => {
+  if (!Array.isArray(list) || !list.length) return prev;
+  if (!prev.length) return [...list];
+  const incoming = new Map(list.map((item) => [Number(item.id), item]));
+  const known = new Set(prev.map((item) => Number(item.id)));
+  const merged = prev.map((item) => {
+    const next = incoming.get(Number(item.id));
+    return next ? { ...item, ...next } : item;
+  });
+  const added = list
+    .filter((item) => !known.has(Number(item.id)))
+    .sort((a, b) => Number(a.id) - Number(b.id));
+  return [...merged, ...added];
+};
+
 const activityWeight = (member) => {
   if (!member.online) return 9;
   if (member.challenge?.status === 'live') return 2;
@@ -47,6 +71,9 @@ export default function MemberSidebar({
   onToggleCollapse,
 }) {
   const [members, setMembers] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [memberTotal, setMemberTotal] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [menu, setMenu] = useState(null);
   const [roleConfirm, setRoleConfirm] = useState(null);
@@ -65,14 +92,75 @@ export default function MemberSidebar({
   const menuRef = useRef(null);
   const returnFocusRef = useRef(null);
   const profileReqRef = useRef(0);
+  // 分页游标：服务端返回的 nextCursor（下一页起点）
+  const cursorRef = useRef(null);
+  const hasMoreRef = useRef(false);
+  const loadedPagesRef = useRef(0);
+  // 已加载成员里的最大 user id：presence 轮询只要覆盖到它
+  const maxLoadedIdRef = useRef(0);
 
+  /** 拉一页成员；cursor 为空表示第一页 */
+  const fetchMemberPage = async (cursor) => {
+    const data = await window.electronAPI.members.list({
+      limit: PAGE_SIZE,
+      ...(cursor === null || cursor === undefined ? {} : { cursor }),
+    });
+    return {
+      list: Array.isArray(data?.members) ? data.members : [],
+      nextCursor: data?.nextCursor ?? null,
+      hasMore: Boolean(data?.hasMore),
+      total: typeof data?.total === 'number' ? data.total : null,
+    };
+  };
+
+  /**
+   * 重新拉取已经加载过的那些页（页数不变），整体替换。
+   * 改名 / 改职级 / 改格斗等级之后要立刻看到效果。
+   */
   const reloadMembers = async () => {
     try {
-      const data = await window.electronAPI.members.list();
-      setMembers(Array.isArray(data?.members) ? data.members : []);
+      const wanted = Math.max(1, loadedPagesRef.current);
+      const collected = [];
+      let cursor = null;
+      let more = false;
+      let total = null;
+      for (let i = 0; i < wanted; i += 1) {
+        const page = await fetchMemberPage(cursor);
+        collected.push(...page.list);
+        cursor = page.nextCursor;
+        more = page.hasMore;
+        if (page.total !== null) total = page.total;
+        if (!page.hasMore || page.nextCursor === null) break;
+      }
+      setMembers(collected);
+      setHasMore(more);
+      cursorRef.current = cursor;
+      hasMoreRef.current = more;
+      if (total !== null) setMemberTotal(total);
       setLoadError(false);
     } catch {
       setLoadError(true);
+    }
+  };
+
+  /** 滚到底部：追加下一页（保留已加载的页） */
+  const loadMore = async () => {
+    if (loadingMore || !hasMoreRef.current) return;
+    const cursor = cursorRef.current;
+    if (cursor === null || cursor === undefined) return;
+    setLoadingMore(true);
+    try {
+      const page = await fetchMemberPage(cursor);
+      setMembers((prev) => mergeMembers(prev, page.list));
+      setHasMore(page.hasMore);
+      cursorRef.current = page.nextCursor;
+      hasMoreRef.current = page.hasMore;
+      loadedPagesRef.current += 1;
+      if (page.total !== null) setMemberTotal(page.total);
+    } catch {
+      /* 拉取失败就保留已加载的页 */
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -285,15 +373,23 @@ export default function MemberSidebar({
     let alive = true;
     let presenceBusy = false;
 
+    // 首屏 / 定时刷新：只拉第一页并并入已有列表（后面加载过的页保留）。
     const load = async () => {
       try {
-        const data = await window.electronAPI.members.list();
+        const page = await fetchMemberPage(null);
         if (!alive) return;
-        const list = Array.isArray(data?.members) ? data.members : [];
-        setMembers(list);
+        setMembers((prev) => mergeMembers(prev, page.list));
+        if (loadedPagesRef.current === 0) {
+          // 首次：初始化分页游标
+          setHasMore(page.hasMore);
+          cursorRef.current = page.nextCursor;
+          hasMoreRef.current = page.hasMore;
+          loadedPagesRef.current = 1;
+        }
+        if (page.total !== null) setMemberTotal(page.total);
         setProfile((prev) => {
           if (!prev) return prev;
-          const next = list.find((member) => Number(member.id) === Number(prev.id));
+          const next = page.list.find((member) => Number(member.id) === Number(prev.id));
           return next ? { ...prev, ...next } : prev;
         });
         setLoadError(false);
@@ -307,9 +403,24 @@ export default function MemberSidebar({
       if (presenceBusy) return;
       presenceBusy = true;
       try {
-        const data = await window.electronAPI.members.presence();
+        // 只关心已经加载出来的成员：从头按页拉到「已加载的最大 id」为止。
+        const maxId = maxLoadedIdRef.current;
+        if (!maxId) return;
+        const rows = [];
+        let cursor = null;
+        for (;;) {
+          const data = await window.electronAPI.members.presence({
+            limit: PRESENCE_PAGE_SIZE,
+            ...(cursor === null ? {} : { cursor }),
+          });
+          const page = Array.isArray(data?.members) ? data.members : [];
+          rows.push(...page);
+          const next = data?.nextCursor;
+          if (!data?.hasMore || next === null || next === undefined) break;
+          if (Number(next) >= maxId) break;
+          cursor = Number(next);
+        }
         if (!alive) return;
-        const rows = Array.isArray(data?.members) ? data.members : [];
         if (rows.length === 0) {
           setMembers((prev) => prev.map((member) => ({ ...member, online: false, state: 'offline', ranked: null, challenge: null })));
           setProfile((prev) => (prev
@@ -384,6 +495,14 @@ export default function MemberSidebar({
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
+
+  // 已加载成员里的最大 id：presence 轮询只要覆盖到它为止
+  useEffect(() => {
+    maxLoadedIdRef.current = members.reduce(
+      (acc, item) => Math.max(acc, Number(item.id) || 0),
+      0
+    );
+  }, [members]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -701,7 +820,7 @@ export default function MemberSidebar({
           <em>
             {searching
               ? `个结果${searchOffline ? ' · 含离线' : ''}`
-              : `在线 · ${members.length} 位`}
+              : `在线 · ${memberTotal || members.length} 位`}
           </em>
         </span>
         {staff ? (
@@ -805,7 +924,16 @@ export default function MemberSidebar({
         ) : null}
       </div>
 
-      <div className="member-scroll member-scroll--v2" onScroll={() => profile && closeProfile()}>
+      <div
+        className="member-scroll member-scroll--v2"
+        onScroll={(event) => {
+          if (profile) closeProfile();
+          const el = event.currentTarget;
+          if (!el) return;
+          // 滚到底部就追加下一页（已加载的页保留，不重建整棵树）
+          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 240) loadMore();
+        }}
+      >
         {loadError ? (
           <div className="member-empty">
             <span className="member-empty-icon"><Icon name="alert" size={20} /></span>
@@ -870,6 +998,19 @@ export default function MemberSidebar({
               </button>
               {offlineExpanded && offlineList.map((member) => renderRow(member, { scope: 'offline', compact: true }))}
             </section>
+
+            {hasMore ? (
+              <div className="member-empty member-empty--compact">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  disabled={loadingMore}
+                  onClick={() => loadMore()}
+                >
+                  {loadingMore ? '加载中…' : '加载更多成员'}
+                </button>
+              </div>
+            ) : null}
           </>
         )}
       </div>

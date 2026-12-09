@@ -1516,9 +1516,11 @@ handle('presence:ping', async () => {
 
 handle('presence:list', async () => apiCall(api.presenceList, getSettings(), requireToken()));
 
-handle('members:list', async () => apiCall(api.membersList, getSettings(), requireToken()));
+handle('members:list', async ({ cursor, limit } = {}) =>
+  apiCall(api.membersList, getSettings(), requireToken(), { cursor, limit }));
 
-handle('members:presence', async () => apiCall(api.membersPresence, getSettings(), requireToken()));
+handle('members:presence', async ({ cursor, limit } = {}) =>
+  apiCall(api.membersPresence, getSettings(), requireToken(), { cursor, limit }));
 
 handle('members:detail', async ({ id } = {}) =>
   apiCall(api.memberDetail, getSettings(), requireToken(), id)

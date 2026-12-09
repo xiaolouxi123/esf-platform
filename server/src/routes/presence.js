@@ -5,6 +5,7 @@ const { z } = require('zod');
 
 const { q } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { presenceLimiter } = require('../middleware/rateLimit');
 const { awardPresenceCoins } = require('../services/economy');
 
 const router = express.Router();
@@ -17,7 +18,7 @@ const pingSchema = z.object({
 });
 
 /** 心跳：客户端每 20 秒调一次，带上当前状态（大厅 / 游戏中） */
-router.post('/presence', requireAuth, async (req, res, next) => {
+router.post('/presence', requireAuth, presenceLimiter, async (req, res, next) => {
   try {
     const body = pingSchema.parse(req.body || {});
 
@@ -40,7 +41,7 @@ router.post('/presence', requireAuth, async (req, res, next) => {
 });
 
 /** 在线列表：75 秒内有心跳的账号 */
-router.get('/presence', requireAuth, async (req, res, next) => {
+router.get('/presence', requireAuth, presenceLimiter, async (req, res, next) => {
   try {
     const rows = await q(
       `SELECT u.id, u.username, u.game_name, u.avatar, u.avatar_url, u.title_id, u.role,

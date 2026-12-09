@@ -10,13 +10,15 @@ const { requireAuth } = require('../middleware/auth');
 const { requireAtLeast } = require('../middleware/roles');
 const { badRequest, notFound, forbidden, conflict } = require('../lib/errors');
 const { activeMatchesByServer } = require('../services/ranked');
-const { getArenaState } = require('../services/arena');
+const { getArenaStatesForUser } = require('../services/arena');
 const {
   activeChallengesByServer,
-  challengeAccess,
-  spectatorCount,
+  challengeAccessForUser,
+  spectatorCountsByRoom,
   SPECTATOR_LIMIT,
 } = require('../services/challenges');
+const serversCache = require('../services/serversCache');
+const { serversLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const QUERY_TIMEOUT_MS = 3000;
@@ -28,8 +30,16 @@ function withTimeout(promise, ms) {
   ]);
 }
 
-router.get('/servers', requireAuth, async (req, res, next) => {
+router.get('/servers', requireAuth, serversLimiter, async (req, res, next) => {
   try {
+    // A1：5s 短缓存（按用户分）。房态一变（写操作）缓存立刻失效，
+    // 所以不会出现「服务端已经锁服，客户端还能点加入」的陈旧窗口。
+    const cached = serversCache.get(req.user.id);
+    if (cached) {
+      res.json({ ok: true, data: { servers: cached } });
+      return;
+    }
+
     const rows = await q(
       `SELECT s.server_key, s.name AS display_name, s.mode, s.is_match, s.is_challenge, s.ip, s.port,
               COALESCE(st.online, 0)      AS online,
@@ -47,24 +57,34 @@ router.get('/servers', requireAuth, async (req, res, next) => {
 
     const activeRanked = await activeMatchesByServer();
     const activeChallenges = await activeChallengesByServer();
-    const servers = await Promise.all(
-      rows.map(async (row) => {
+
+    // 预取：把原来「每台服务器各查几条」的 N+1 压成每类一条批量查询
+    const challengeRoomIds = [];
+    for (const challenge of activeChallenges.values()) challengeRoomIds.push(Number(challenge.id));
+    const accessByRoom = await challengeAccessForUser(req.user.id, challengeRoomIds);
+    const spectatorCounts = await spectatorCountsByRoom(challengeRoomIds);
+    const arenaStates = await getArenaStatesForUser(
+      req.user.id,
+      rows.filter((row) => Number(row.is_match)).map((row) => row.server_key)
+    );
+
+    const servers = rows.map((row) => {
         const ranked = activeRanked.get(row.server_key) || null;
         const challenge = activeChallenges.get(row.server_key) || null;
         let challengeInfo = null;
         if (challenge) {
-          const access = await challengeAccess(req.user.id, row.server_key);
-          const spectators = await spectatorCount(challenge.id);
+          const access = accessByRoom.get(Number(challenge.id)) || null;
+          const spectators = spectatorCounts.get(Number(challenge.id)) || 0;
           challengeInfo = {
             ...challenge,
-            participant: access.participant,
-            team: access.team || null,
+            participant: Boolean(access && access.participant),
+            team: (access && access.team) || null,
             spectatorCount: spectators,
             spectatorLimit: SPECTATOR_LIMIT,
             spectatorAllowed: Boolean(Number(row.online)) && spectators < SPECTATOR_LIMIT,
           };
         }
-        const arena = Number(row.is_match) ? await getArenaState(req.user.id, row.server_key) : null;
+        const arena = Number(row.is_match) ? arenaStates.get(row.server_key) || null : null;
         // 房间顶层观战位：约战房与擂台各有一套，这里并成一层；公开服与空闲比赛服没有平台观战位概念（limit 给 null）。
         // 排位对局的观战人数在 /api/ranked/state 的 ranked.match.spectatorCount，不在这里合并。
         const roomSpectators = challengeInfo
@@ -111,10 +131,10 @@ router.get('/servers', requireAuth, async (req, res, next) => {
               (Number(row.is_match) && Number(row.players) >= 2)
           ),
         };
-      })
-    );
+      });
 
     res.json({ ok: true, data: { servers } });
+    serversCache.set(req.user.id, servers);
   } catch (err) {
     next(err);
   }

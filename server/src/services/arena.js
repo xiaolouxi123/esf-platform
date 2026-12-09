@@ -1,6 +1,7 @@
 'use strict';
 
-const { pool, q, one } = require('../db');
+const { q, one, getConnection } = require('../db');
+const { bumpRoomState } = require('./roomState');
 
 const ARENA_SERVER_KEY = 'fcx-1v1-1';
 const SPECTATOR_LIMIT = 4;
@@ -35,11 +36,13 @@ async function ensureTicket(userId, serverKey, token, purpose = 'join', ip = nul
     [token, userId, serverKey, purpose, state, matchId, ip]
   );
   if (!active) await maybeCreateArenaMatch(serverKey);
+  // 票据状态变了（观战/排队/入座），服务器列表里的擂台态要立刻重算
+  bumpRoomState();
   return Number(result.insertId);
 }
 
 async function maybeCreateArenaMatch(serverKey) {
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [active] = await conn.query(
@@ -167,6 +170,94 @@ async function getArenaState(userId, serverKey) {
   };
 }
 
+/**
+ * 批量取擂台（A1）状态：一次拿回多台服的擂台态。
+ *
+ * 原来 getArenaState(userId, serverKey) 是每台服 4 条查询
+ * （activeMatch + 观战人数 + 排队人数 + 我的票据），比赛服一台就是 4 条。
+ * 现在合并成两条：
+ *   1) 各服的进行中对局；
+ *   2) 各服的票据（用窗口函数一次算出每个状态的条数，顺带取我自己的票据）。
+ * 返回 Map: serverKey -> 与 getArenaState 同构的对象。
+ */
+async function getArenaStatesForUser(userId, serverKeys) {
+  const states = new Map();
+  const keys = (serverKeys || []).filter(Boolean);
+  if (!keys.length) return states;
+
+  const matchRows = await q(
+    `SELECT id, server_key, status
+       FROM ranked_matches
+      WHERE server_key IN (?)
+        AND status IN ('waiting','live')
+      ORDER BY id DESC`,
+    [keys]
+  );
+  const matchByServer = new Map();
+  for (const row of matchRows) {
+    if (matchByServer.has(row.server_key)) continue;
+    matchByServer.set(row.server_key, row);
+  }
+
+  const ticketRows = await q(
+    `SELECT server_key, state, id, user_id, match_id,
+            COUNT(*) OVER (PARTITION BY server_key, state) AS state_count
+       FROM arena_tickets
+      WHERE server_key IN (?)
+        AND state IN ('waiting','in_server','queued','spectating','matched')`,
+    [keys]
+  );
+
+  const perServer = new Map();
+  for (const key of keys) {
+    perServer.set(key, { spectatorCount: 0, queueLength: 0, myTicket: null });
+  }
+  for (const row of ticketRows) {
+    const bucket = perServer.get(row.server_key);
+    if (!bucket) continue;
+    const count = Number(row.state_count || 0);
+    if (row.state === 'spectating') bucket.spectatorCount += count;
+    if (row.state === 'queued') bucket.queueLength += count;
+    if (userId && Number(row.user_id) === Number(userId)) {
+      // 「我的票据」取最新一张（与原来 ORDER BY id DESC LIMIT 1 一致）
+      if (!bucket.myTicket || Number(row.id) > Number(bucket.myTicket.id)) {
+        bucket.myTicket = { id: Number(row.id), state: row.state, matchId: Number(row.match_id || 0) };
+      }
+    }
+  }
+
+  for (const key of keys) {
+    const bucket = perServer.get(key);
+    const match = matchByServer.get(key) || null;
+    const spectatorCount = bucket.spectatorCount;
+    const queueLength = bucket.queueLength;
+    const ticket = bucket.myTicket;
+    const participant = Boolean(match && ticket && ticket.matchId === Number(match.id));
+    states.set(key, {
+      key,
+      phase: match ? (match.status === 'live' ? 'live' : 'waiting') : 'idle',
+      matchId: match ? Number(match.id) : null,
+      queueLength,
+      queueLimit: QUEUE_LIMIT,
+      spectatorCount,
+      spectatorLimit: SPECTATOR_LIMIT,
+      participant,
+      queued: ticket?.state === 'queued',
+      spectating: ticket?.state === 'spectating',
+      joinMode: !match
+        ? 'join'
+        : participant
+          ? 'join'
+          : spectatorCount < SPECTATOR_LIMIT
+            ? 'spectate'
+            : queueLength < QUEUE_LIMIT
+              ? 'queue'
+              : 'locked',
+    });
+  }
+  return states;
+}
+
 async function activeArenaByServer() {
   const rows = await q(
     `SELECT id, server_key, status
@@ -185,5 +276,6 @@ module.exports = {
   ensureTicket,
   maybeCreateArenaMatch,
   getArenaState,
+  getArenaStatesForUser,
   activeArenaByServer,
 };

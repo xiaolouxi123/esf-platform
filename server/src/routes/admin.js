@@ -23,7 +23,7 @@ const { pipeline } = require('stream/promises');
 const { z } = require('zod');
 
 const env = require('../env');
-const { q, one, pool } = require('../db');
+const { q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole, isAdmin, ROLES } = require('../middleware/roles');
 const { badRequest, notFound, forbidden, conflict } = require('../lib/errors');
@@ -297,7 +297,7 @@ router.get('/admin/ranks', requireRole('admin', 'owner'), async (req, res, next)
 });
 
 router.put('/admin/ranks', requireRole('admin', 'owner'), async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     const ranks = z.array(rankSchema).length(7).parse(req.body?.ranks);
     const levels = new Set(ranks.map((rank) => rank.level));
