@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
+import { Sheet } from './Overlay';
 import { formatRelative, roleLabel } from '../lib/format';
 
 const FILTERS = [
@@ -176,28 +177,39 @@ export default function AdminReports({ toast, user, onChanged }) {
       </div>
 
       {active ? (
-        <div className="admin-report-modal" role="dialog" aria-modal="true">
-          <div className="admin-report-card">
-            <header className="admin-report-card-head">
-              <div>
-                <h4>
-                  <span className={`admin-report-kind is-${active.kind}`}>
-                    {KIND_LABELS[active.kind] || active.kind}
-                  </span>
-                  {active.target.name}
-                  <span className="admin-report-role">{roleLabel(active.target.role)}</span>
-                </h4>
-                <p>
-                  举报人 {active.reporter.name} · {formatRelative(active.createdAt)} · 原因「
-                  {active.reason || '未填写'}」
-                </p>
-              </div>
-              <button type="button" className="admin-report-close" onClick={closeDetail} aria-label="关闭">
-                <Icon name="close" size={15} />
+        <Sheet
+          open
+          size="md"
+          className="admin-report-card"
+          eyebrow={
+            <>
+              <span className={`admin-report-kind is-${active.kind}`}>
+                {KIND_LABELS[active.kind] || active.kind}
+              </span>
+              <span className="admin-report-role">{roleLabel(active.target.role)}</span>
+            </>
+          }
+          title={active.target.name}
+          subtitle={`举报人 ${active.reporter.name} · ${formatRelative(active.createdAt)} · 原因「${active.reason || '未填写'}」`}
+          onClose={closeDetail}
+          actions={
+            <>
+              <button type="button" className="btn" onClick={closeDetail}>
+                关闭
               </button>
-            </header>
-
-            <div className="admin-report-body">
+              {active.status === 'open' ? (
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => submit(action)}>
+                  {busy
+                    ? '提交中…'
+                    : action === 'dismiss'
+                      ? '确认驳回'
+                      : `确认${ACTIONS.find((a) => a.key === action)?.label || ''}`}
+                </button>
+              ) : null}
+            </>
+          }
+        >
+          <div className="admin-report-body">
               <blockquote className="admin-report-quote">{active.body}</blockquote>
               {active.kind === 'dm' ? (
                 <p className="admin-report-hint">只展示被举报的这一条，管理员不能查看完整私聊。</p>
@@ -286,23 +298,7 @@ export default function AdminReports({ toast, user, onChanged }) {
                 </p>
               )}
             </div>
-
-            <footer className="admin-report-card-foot">
-              <button type="button" className="btn" onClick={closeDetail}>
-                关闭
-              </button>
-              {active.status === 'open' ? (
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => submit(action)}>
-                  {busy
-                    ? '提交中…'
-                    : action === 'dismiss'
-                      ? '确认驳回'
-                      : `确认${ACTIONS.find((a) => a.key === action)?.label || ''}`}
-                </button>
-              ) : null}
-            </footer>
-          </div>
-        </div>
+        </Sheet>
       ) : null}
     </div>
   );

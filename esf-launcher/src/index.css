@@ -1,27 +1,4 @@
-:root {
-  --bg-0: #080b12;
-  --bg-1: #10141e;
-  --panel: rgba(28, 33, 46, 0.88);
-  --panel-solid: #1a1f2c;
-  --line: rgba(255, 255, 255, 0.11);
-  --line-strong: rgba(255, 255, 255, 0.14);
-
-  --text: #eef1f7;
-  --muted: #a4adc2;
-  --dim: #7a8399;
-
-  --accent: #ff8a1f;
-  --accent-2: #ff5d1f;
-  --accent-soft: rgba(255, 138, 31, 0.14);
-  --cyan: #3fd0ff;
-  --green: #3ddc97;
-  --red: #ff5f6d;
-  --yellow: #ffc861;
-
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
-
+:root {
   font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: var(--fs-body);
   line-height: 1.5;
@@ -88,7 +65,7 @@ svg {
 }
 
 ::selection {
-  background: rgba(255, 138, 31, 0.35);
+  background: var(--amber-350);
 }
 
 ::-webkit-scrollbar {
@@ -97,12 +74,12 @@ svg {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--w-140);
   border-radius: 99px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--w-240);
 }
 
 ::-webkit-scrollbar-track {

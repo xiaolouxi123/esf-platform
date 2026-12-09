@@ -6,6 +6,7 @@
  */
 
 const { Query } = require('goldsrc-query');
+const env = require('../env');
 const { q } = require('../db');
 
 const POLL_INTERVAL_MS = 15_000;
@@ -84,6 +85,13 @@ function scheduleNext() {
 }
 
 function startPoller() {
+  // 开发实例的服务器地址是 RFC 5737 文档地址，A2S 必然查不通，
+  // 轮询只会把 server_status 刷成「离线」，演示数据就没了。
+  // 需要真实轮询时不要设置 DISABLE_SERVER_POLLER（生产默认开启）。
+  if (env.nodeEnv === 'development' && process.env.DISABLE_SERVER_POLLER === '1') {
+    console.log('[poller] DISABLE_SERVER_POLLER=1，开发模式已跳过 A2S 轮询');
+    return null;
+  }
   if (timer) return timer;
   pollOnce().catch((err) => console.warn('[poller] 首轮轮询失败:', err.message));
   scheduleNext();

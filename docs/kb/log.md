@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-05T19:00:00+08:00
+updated: 2026-12-09T16:25:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-09 · **设计语言收口（方向 A 第一步，未发版）**：工作树 `feat-auto-20261209-043a2bbb`。把盘点里「界面层问题 = 执行层没收口」真正执行到位：①设计令牌接管——写死 `font-size` 37 处 → **0**（11 种写死像素值 → 0），写死 hex（使用点）784 → **79**，rgba 1581 → **618**（口径：文件集含未跟踪新文件、排除 tokens.css 令牌定义），tokens.css 现有 **631 条**令牌定义，字号统一成 6 档 + 3 档展示例外（11/12/14/16/20/28 + 36/44/hero），`--fs-2xs` 由 10px 提到 11px（全站 212 处引用）→ 真实渲染下 **< 11px 文字占比全站 0%**（改前 0%~2.25%）、每页字号种类 **6~9 → 5~6**；`scripts/tokenize-css.cjs` 可重跑且不会重定义已有令牌名，`scripts/count-hardcode.cjs` 可复算。②行动色唯一——琥珀是唯一行动色；**真正改色的**是：大厅房间「加入」三态（比赛服红 / 约战服紫 / 公开服青蓝 → 琥珀）、房间「排队·排位」紫→琥珀、大厅 hero 与本地对局模式切换圆点、约战/排位 1v1 切换选中态、排位 2v2 圆点、排位页与资源库 eyebrow 圆点、队伍标签、约战「我」标签、约战房间 1v1 标签、大厅房间类别标签与色条（均青/紫→琥珀）。**大厅「快速匹配」不是本轮改的**：`.btn.btn-primary.hero-cta--quick` 是无 JSX 引用的死规则，实际按钮 `.btn.btn-primary.btn-lg.hero-cta` 改前就是琥珀、before/after 像素一致；其余蓝/青/紫多为同色系 token 化而非改色。状态色与角色色保留，成员栏小点按用户要求不动。③聚焦态——去掉「琥珀黄描边 + 3px 发光」，51 处聚焦规则统一成克制的白描边环（前后对比图 `esf-launcher/shots/local/focus/`）。④浮层原语收口——新增 `src/components/Overlay.jsx` 的 Sheet / Drawer / Pop 三个原语（Esc、点遮罩关闭、z-index 统一），**15 处浮层全部迁完**（含作者主页、成员资料卡），App.css 末尾加兼容层把旧外壳类名留作后代选择器钩子；`Sheet.jsx` 改成转出；**设置抽屉宽度 470 → 420**（原语默认宽覆盖了 App.css:11248 的 470px，实测 x=850/w=470 → x=900/w=420），按约定本轮先不改宽度、只记录待拍板。⑤停止一图多用——照片退出页面背景层，每页一套独立纯色分层（quiet/arena/versus/hall/vault/desk），app 级底纹与带水印的 `bg.jpg` 铺底一并去掉（走 mavis-trash 可恢复删除）；照片只留在品牌位（登录页主视觉 / 注册页）。⑥空态统一到 `EmptyState`（9 处 `empty--inline`）。守门：`check:fonts` 0/0、`check:focus`、`check:overflow` 全绿；`check:layout` 初跑是红的（全站外壳下移 18px），查实是**基线数值本身录错**——`--shell-top:64px` 与 `grid-template-rows` 自 v0.6.51 起没变过，基线却记 content y=46，且本轮 diff 未改动 `--shell-top` / `.workspace` / `.game-rail` / `.rail--members` 任何一条，已按实测重录（重录后这组数值即当前状态，该守门对「外壳整体偏移」类历史漂移不再报）。`scripts/font-size-baseline.json` 基线 37 → 0（预期变化）。**唯一非前端改动**：`server/src/services/serverPoller.js` +8 行开发期开关 `DISABLE_SERVER_POLLER=1`（仅 `nodeEnv === 'development'` 且显式设值时跳过 A2S 轮询；本地演示库用 RFC 5737 文档地址必然查不通、不设会把 server_status 刷成离线），生产默认行为不变。**未发版、未 push、未合并主目录、未连生产库**；本地验证用 127.0.0.1:3307 开发库 + 本地 API + 真实 Electron 渲染截图（前后各 8 页 × 两档尺寸；`shots/local/_intermediate/` 为中间验证产物，已单独标注、不作交付证据）。遗留：设置抽屉宽度待拍板、登录页与大厅 hero 卡仍共用同一张龙图（需单独出素材）、残余写死色（段位色/角色色 79 处 hex、App.css 618 处自定义混色）、弹窗正文未统一。详见 [[design-language-2026-12]]。
 
 - 2026-12-05 · **发布 0.6.66（3D 段位勋章 + 大厅正式版布局）**：release.ps1 -Version 0.6.66 -Approved 一次跑通——commit 58b0738 / tag v0.6.66 推送成功，GitHub Actions 产出 ESF-Platform-Setup-0.6.66.exe 134,486,540 B（blockmap 141,891 B），latest.yml sha512 与大小双校验一致；服务端 bundle 与线上一致（6fff32a8…，193,474 B），脚本判定未改服务端代码、API 未重启；发布设置写入 217（/api/config latest=0.6.66、公告 134 字符、health ok=true db=up），公网校验 latest.yml 200 len=356 version=0.6.66、安装包 HEAD 200、Range 206、3000 端口返回 0.6.66。本版内容：段位徽章换成 three 0.187 实时 3D 金属勋章（正面段位立绘、底部 5 星、悬停整圈、背面龙珠、WebGL 不可用退回静态图）；大厅保持正式版布局并把平台公告压成单行；此前累积的服务端登记 / 约战闸门、13 处系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一一并发布。
 

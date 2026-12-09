@@ -2,7 +2,7 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-12-05T18:50:00+08:00
+updated: 2026-12-09T16:25:00+08:00
 ---
 
 # ESF 平台知识库
@@ -36,6 +36,7 @@ updated: 2026-12-05T18:50:00+08:00
 | [[lobby-presence-sound]] | 成员状态行与界面音效：status_text 字段、自动活动、7 音效与开关 |
 | [[engine-mode]] | 新引擎（ESF Engine 1.0）：无 hl.exe，参数写 `engine.cfg` 的 `Launcher=` 行 |
 | [[launch-compat]] | 启动兼容包（0.5.1）：重试、无窗口检测与 no_hl 回退、兼容模式、诊断包 |
+| [[design-language-2026-12]] | 设计语言收口（方向 A）：令牌接管、行动色唯一、浮层三原语、逐页纯色舞台、空态统一、聚焦态 |
 | [[kb-policy]] | 本知识库自身的位置与维护规则 |
 | [[servers]] | 三台服务器清单：角色、路径、服务、任务、端口 |
 | [[accounts-secrets]] | 账号、凭据存放位置、授权与轮换待办（不写明文密码） |

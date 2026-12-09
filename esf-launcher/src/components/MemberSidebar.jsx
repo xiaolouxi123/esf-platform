@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import { Pop } from './Overlay';
 import { roleLabel, formatDuration, formatRelative } from '../lib/format';
 import { DEFAULT_RANKS, normalizeRanks, rankFor } from '../lib/ranks';
 import { playSfx } from '../lib/sfx';
@@ -876,11 +877,12 @@ export default function MemberSidebar({
 
       {profile &&
         createPortal(
-          <div
-            className="member-card-layer"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closeProfile();
-            }}
+          <Pop
+            open
+            placement="inline"
+            variant="bare"
+            dim={false}
+            onClose={closeProfile}
           >
             <div
               className="member-card"
@@ -1086,27 +1088,19 @@ export default function MemberSidebar({
                 <img src={profile.avatarUrl} alt={`${profile.gameName} 头像`} />
               </div>
             )}
-          </div>,
+          </Pop>,
           document.body
         )}
 
       {menu &&
         createPortal(
-          <>
-            <button
-              type="button"
-              className="member-menu-backdrop"
-              tabIndex={-1}
-              aria-label="关闭成员菜单"
-              onClick={closeMenu}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                closeMenu();
-              }}
-            />
+          <Pop
+            placement="menu"
+            className="member-menu"
+            style={{ left: menu.x, top: menu.y }}
+            onClose={closeMenu}
+          >
             <div
-              className="member-menu"
-              style={{ left: menu.x, top: menu.y }}
               role="menu"
               ref={menuRef}
               onContextMenu={(event) => event.preventDefault()}
@@ -1217,7 +1211,7 @@ export default function MemberSidebar({
                 </>
               )}
             </div>
-          </>,
+          </Pop>,
           document.body
         )}
     </aside>

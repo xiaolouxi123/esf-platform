@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import { Drawer } from './Overlay';
 import { isStaff } from '../lib/format';
 import { FONT_SCALES, readUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 
@@ -455,20 +456,26 @@ export default function SettingsDrawer({
   };
 
   return (
-    <div className="drawer-root">
-      <button type="button" className="drawer-backdrop" aria-label="关闭设置" onClick={onClose} />
-
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="平台设置">
-        <header className="drawer-head">
-          <h2>
-            <Icon name="settings" size={17} /> 平台设置
-          </h2>
-          <button type="button" className="icon-btn" onClick={onClose} title="关闭">
-            <Icon name="close" size={16} />
-          </button>
-        </header>
-
-        <div className="drawer-body">
+    <Drawer
+      open
+      title="平台设置"
+      icon="settings"
+      ariaLabel="平台设置"
+      onClose={onClose}
+      footer={
+        <>
+          <span className="drawer-foot-note">设置保存在本机，换机需重新配置</span>
+          <div className="drawer-foot-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              取消
+            </button>
+            <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
+              {busy ? <span className="spinner" /> : <Icon name="check" size={15} />} 保存
+            </button>
+          </div>
+        </>
+      }
+    >
           <div className="setting-chips" role="tablist" aria-label="设置分区">
             {[
               ['game', 'map', '游戏目录'],
@@ -1185,20 +1192,6 @@ export default function SettingsDrawer({
               </button>
             )}
           </section>
-        </div>
-
-        <footer className="drawer-foot">
-          <span className="drawer-foot-note">设置保存在本机，换机需重新配置</span>
-          <div className="drawer-foot-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              取消
-            </button>
-            <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
-              {busy ? <span className="spinner" /> : <Icon name="check" size={15} />} 保存
-            </button>
-          </div>
-        </footer>
-      </aside>
-    </div>
+    </Drawer>
   );
 }

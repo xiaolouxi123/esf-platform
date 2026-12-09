@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import Icon from './Icon';
 import RankMedal from './RankMedal';
+import { Sheet } from './Overlay';
 import { rankOf } from '../lib/rankLadder';
 import { playResultSfx } from '../lib/sfx';
 
@@ -91,25 +92,29 @@ export default function RankedResultModal({ result, recent = [], onClose, onRema
   const modeLabel = result.mode === '2v2' ? '2v2 排位' : '1v1 排位';
 
   return (
-    <div className="update-modal-backdrop challenge-result-backdrop" onMouseDown={onClose}>
-      <div
-        className="update-modal challenge-result-modal ranked-result-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={stale ? '历史战绩' : '排位结算'}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <button type="button" className="update-modal-close" onClick={onClose} aria-label="关闭">
-          <Icon name="close" size={14} />
-        </button>
-
-        <div className="rr-top">
-          <span className={`rr-badge${win ? ' is-win' : ' is-loss'}`}>{win ? '胜利' : '失败'}</span>
-          <span className="rr-top-meta">
-            {stale ? '历史战绩' : '排位结算'}
-            {when ? ` · ${when}` : ''}
-          </span>
-        </div>
+    <Sheet
+      open
+      size="result"
+      className="ranked-result-modal challenge-result-modal"
+      eyebrow={
+        <span className={`rr-badge${win ? ' is-win' : ' is-loss'}`}>{win ? '胜利' : '失败'}</span>
+      }
+      title={stale ? '历史战绩' : '排位结算'}
+      subtitle={when || undefined}
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {stale ? '关闭' : '返回排位大厅'}
+          </button>
+          {!stale && onRematch && (
+            <button type="button" className="btn btn-primary" onClick={onRematch}>
+              <Icon name="swords" size={14} /> 再来一场
+            </button>
+          )}
+        </>
+      }
+    >
 
         <div className="rr-hero">
           <div className={`rr-hero-medal${after ? '' : ' is-empty'}`}>
@@ -197,18 +202,6 @@ export default function RankedResultModal({ result, recent = [], onClose, onRema
         <p className="challenge-result-note">
           {stale ? '数据来自平台对局历史，仅供查询。' : '排位结果已回写平台，返回大厅后可继续匹配。'}
         </p>
-
-        <div className="update-modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            {stale ? '关闭' : '返回排位大厅'}
-          </button>
-          {!stale && onRematch && (
-            <button type="button" className="btn btn-primary" onClick={onRematch}>
-              <Icon name="swords" size={14} /> 再来一场
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

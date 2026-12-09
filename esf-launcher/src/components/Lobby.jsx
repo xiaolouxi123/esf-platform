@@ -26,7 +26,7 @@ import RankMedal from './RankMedal';
 import RankTip from './RankTip';
 import PageStage from './PageStage';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
-import Sheet from './Sheet';
+import { Sheet } from './Overlay';
 import { playSfx } from '../lib/sfx';
 import dragonBall from '../assets/dragon-ball.webp';
 import {
@@ -1013,18 +1013,6 @@ export default function Lobby({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  // Esc 先关本地对局弹层，再交给其它抽屉/弹窗自己的处理
-  useEffect(() => {
-    if (!localOpen) return undefined;
-    const onKey = (event) => {
-      if (event.key !== 'Escape' || localBusy) return;
-      event.stopPropagation();
-      setLocalOpen(false);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [localOpen, localBusy]);
-
   return (
     <div className="app-shell">
       <TitleBar
@@ -1488,87 +1476,68 @@ export default function Lobby({
               )}
 
               {releaseNotice && (
-                <div className="update-modal-backdrop" onClick={dismissReleaseNotice}>
-                  <section
-                    className="update-modal"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="release-modal-title"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <div className="update-modal-head">
-                      <div>
-                        <span className="update-modal-kicker">
-                          <Icon name="spark" size={12} /> VERSION UPDATE
-                        </span>
-                        <h2 id="release-modal-title">
-                          {releaseNotice.failed
-                            ? '自动更新没有完成'
-                            : `平台已更新至 v${releaseNotice.version}`}
-                        </h2>
-                        <p>
-                          {releaseNotice.failed
-                            ? '可以重试自动更新，或手动下载完整安装包覆盖安装。'
-                            : '本次版本带来新的平台能力，进入大厅即可使用。'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        className="update-modal-close"
-                        onClick={dismissReleaseNotice}
-                        aria-label="关闭更新说明"
-                      >
-                        <Icon name="close" size={15} />
-                      </button>
-                    </div>
-                    <div className="update-modal-body">
-                      <div className="update-modal-notes">{releaseNotice.notes}</div>
-                      <div className="update-modal-meta">
-                        <span>当前版本 <b>v{releaseNotice.current || appInfo?.version || '—'}</b></span>
-                        <span>最新版本 <b>v{releaseNotice.version}</b></span>
-                      </div>
-                      {releaseNotice.failed && releaseNotice.manualOnly ? (
-                        <p className="update-modal-hint">
-                          当前安装在 Program Files，自动覆盖需要管理员权限。下载安装包后双击安装并允许管理员权限即可，
-                          装到用户目录（如 D:\Games\ESF）以后就会恢复后台自动更新。
-                        </p>
-                      ) : null}
-                      <div className="update-modal-actions">
-                        {releaseNotice.failed ? (
-                          <>
-                            <button type="button" className="btn btn-primary" onClick={downloadRelease}>
-                              <Icon name="download" size={15} /> 手动下载完整包
-                            </button>
-                            {!releaseNotice.manualOnly && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => {
-                                  setReleaseNotice(null);
-                                  window.electronAPI.update.check().catch(() => {});
-                                }}
-                              >
-                                重试自动更新
-                              </button>
-                            )}
-                            <button type="button" className="btn btn-ghost" onClick={dismissReleaseNotice}>
-                              稍后
-                            </button>
-                          </>
-                        ) : (
-                          <button type="button" className="btn btn-primary" onClick={dismissReleaseNotice}>
-                            进入大厅
+                <Sheet
+                  open
+                  size="md"
+                  className="update-modal"
+                  eyebrow="VERSION UPDATE"
+                  title={
+                    releaseNotice.failed
+                      ? '自动更新没有完成'
+                      : `平台已更新至 v${releaseNotice.version}`
+                  }
+                  subtitle={
+                    releaseNotice.failed
+                      ? '可以重试自动更新，或手动下载完整安装包覆盖安装。'
+                      : '本次版本带来新的平台能力，进入大厅即可使用。'
+                  }
+                  note={
+                    releaseNotice.failed
+                      ? '手动下载只有在自动更新失败时才会提示'
+                      : '更新会优先在后台自动差量完成'
+                  }
+                  actions={
+                    releaseNotice.failed ? (
+                      <>
+                        <button type="button" className="btn btn-primary" onClick={downloadRelease}>
+                          <Icon name="download" size={15} /> 手动下载完整包
+                        </button>
+                        {!releaseNotice.manualOnly && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => {
+                              setReleaseNotice(null);
+                              window.electronAPI.update.check().catch(() => {});
+                            }}
+                          >
+                            重试自动更新
                           </button>
                         )}
-                      </div>
-                      <div className="update-modal-foot">
-                        {releaseNotice.failed
-                          ? '手动下载只有在自动更新失败时才会提示'
-                          : '更新会优先在后台自动差量完成'}
-                      </div>
-                    </div>
-                  </section>
-                </div>
+                        <button type="button" className="btn btn-ghost" onClick={dismissReleaseNotice}>
+                          稍后
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-primary" onClick={dismissReleaseNotice}>
+                        进入大厅
+                      </button>
+                    )
+                  }
+                  onClose={dismissReleaseNotice}
+                >
+                  <div className="update-modal-notes">{releaseNotice.notes}</div>
+                  <div className="update-modal-meta">
+                    <span>当前版本 <b>v{releaseNotice.current || appInfo?.version || '—'}</b></span>
+                    <span>最新版本 <b>v{releaseNotice.version}</b></span>
+                  </div>
+                  {releaseNotice.failed && releaseNotice.manualOnly ? (
+                    <p className="update-modal-hint">
+                      当前安装在 Program Files，自动覆盖需要管理员权限。下载安装包后双击安装并允许管理员权限即可，
+                      装到用户目录（如 D:\Games\ESF）以后就会恢复后台自动更新。
+                    </p>
+                  ) : null}
+                </Sheet>
               )}
 
 
@@ -1890,10 +1859,7 @@ export default function Lobby({
 
                 {onlineServers.length === 0 ? (
                   serversLoading ? (
-                    <div className="empty empty--inline">
-                      <Icon name="server" size={20} />
-                      <p>正在获取…</p>
-                    </div>
+                    <EmptyState icon="server" tone="loading" title="正在获取…" compact />
                   ) : (
                     <EmptyState
                       icon="server"
@@ -2117,104 +2083,79 @@ export default function Lobby({
         </button>
       </footer>
 
-      {localOpen && (
-        <div
-          className="local-backdrop"
-          role="presentation"
-          onClick={() => {
-            if (!localBusy) setLocalOpen(false);
-          }}
-        >
-          <section
-            className="local-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="本地对局"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="local-modal-head">
-              <div>
-                <span className="local-modal-kicker">
-                  <Icon name="play" size={12} /> LOCAL MATCH
-                </span>
-                <h2>本地对局</h2>
-                <p>单机练习、本地开房都在这里，不经过匹配，不计分。</p>
-              </div>
+      <Sheet
+        open={localOpen}
+        size="md"
+        className="local-modal"
+        eyebrow="LOCAL MATCH"
+        title="本地对局"
+        subtitle="单机练习、本地开房都在这里，不经过匹配，不计分。"
+        onClose={() => {
+          if (!localBusy) setLocalOpen(false);
+        }}
+        actions={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={pickRandomMap} disabled={localBusy || maps.length === 0}>
+              <Icon name="refresh" size={14} /> 换一张
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setLocalOpen(false)} disabled={localBusy}>
+              取消
+            </button>
+            <button type="button" className="btn btn-primary" onClick={startLocal} disabled={localBusy}>
+              {localBusy ? <span className="spinner" /> : <Icon name="play" size={15} />}
+              {localBusy ? '启动中…' : '启动本地对局'}
+            </button>
+          </>
+        }
+      >
+        <div className="local-modal-body">
+          <label className="local-field">
+            <span>地图</span>
+            <select value={selectedMap} onChange={(event) => selectMap(event.target.value)} disabled={localBusy}>
+              {maps.length === 0 && <option value="">游戏目录里还没有地图</option>}
+              {maps.map((code) => {
+                const meta = mapMeta(code);
+                return (
+                  <option key={code} value={code}>
+                    {meta.name} · {code} · {meta.categoryLabel}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          <div className="local-field">
+            <span>模式</span>
+            <div className="mode-switch mode-switch--wide" role="group" aria-label="本地游戏模式">
               <button
                 type="button"
-                className="update-modal-close"
-                onClick={() => setLocalOpen(false)}
-                aria-label="关闭本地对局"
-                disabled={localBusy}
+                className={localMode === 'team' ? 'is-active' : ''}
+                aria-pressed={localMode === 'team'}
+                data-sfx="tab"
+                onClick={() => switchLocalMode('team')}
               >
-                <Icon name="close" size={15} />
+                <i />
+                组队模式
               </button>
-            </header>
-
-            <div className="local-modal-body">
-              <label className="local-field">
-                <span>地图</span>
-                <select value={selectedMap} onChange={(event) => selectMap(event.target.value)} disabled={localBusy}>
-                  {maps.length === 0 && <option value="">游戏目录里还没有地图</option>}
-                  {maps.map((code) => {
-                    const meta = mapMeta(code);
-                    return (
-                      <option key={code} value={code}>
-                        {meta.name} · {code} · {meta.categoryLabel}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              <div className="local-field">
-                <span>模式</span>
-                <div className="mode-switch mode-switch--wide" role="group" aria-label="本地游戏模式">
-                  <button
-                    type="button"
-                    className={localMode === 'team' ? 'is-active' : ''}
-                    aria-pressed={localMode === 'team'}
-                    data-sfx="tab"
-                    onClick={() => switchLocalMode('team')}
-                  >
-                    <i />
-                    组队模式
-                  </button>
-                  <button
-                    type="button"
-                    className={localMode === 'deathmatch' ? 'is-active' : ''}
-                    aria-pressed={localMode === 'deathmatch'}
-                    data-sfx="tab"
-                    onClick={() => switchLocalMode('deathmatch')}
-                  >
-                    <i />
-                    混战模式
-                  </button>
-                </div>
-              </div>
-
-              <p className="local-modal-note">
-                会用 {selectedMeta.name}
-                {selectedMap ? `（${selectedMap}）` : ''} 启动 hl.exe，平台留在后台；Esc 退出对局回大厅，联机身份校验不生效。
-              </p>
+              <button
+                type="button"
+                className={localMode === 'deathmatch' ? 'is-active' : ''}
+                aria-pressed={localMode === 'deathmatch'}
+                data-sfx="tab"
+                onClick={() => switchLocalMode('deathmatch')}
+              >
+                <i />
+                混战模式
+              </button>
             </div>
+          </div>
 
-            <footer className="local-modal-foot">
-              <button type="button" className="btn btn-ghost" onClick={pickRandomMap} disabled={localBusy || maps.length === 0}>
-                <Icon name="refresh" size={14} /> 换一张
-              </button>
-              <span className="local-modal-spacer" />
-              <button type="button" className="btn btn-ghost" onClick={() => setLocalOpen(false)} disabled={localBusy}>
-                取消
-              </button>
-              <button type="button" className="btn btn-primary" onClick={startLocal} disabled={localBusy}>
-                {localBusy ? <span className="spinner" /> : <Icon name="play" size={15} />}
-                {localBusy ? '启动中…' : '启动本地对局'}
-              </button>
-            </footer>
-          </section>
+          <p className="local-modal-note">
+            会用 {selectedMeta.name}
+            {selectedMap ? `（${selectedMap}）` : ''} 启动 hl.exe，平台留在后台；Esc 退出对局回大厅，联机身份校验不生效。
+          </p>
         </div>
-      )}
+      </Sheet>
 
       {releasesOpen && (
         <ReleasesModal

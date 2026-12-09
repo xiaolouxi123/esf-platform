@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
+import { Sheet } from './Overlay';
 import Avatar from './Avatar';
 import SelectMenu from './SelectMenu';
 import { askConfirm } from '../lib/dialog';
@@ -37,10 +38,10 @@ function playerLabel(player) {
 }
 
 /**
- * 弹层共用的键盘与焦点管理：Esc 关闭、Tab 循环、打开时聚焦、关闭后回到触发按钮。
- * 传进来的 close 必须是稳定引用，避免每次渲染重绑 keydown。
+ * 弹层共用的焦点管理：Tab 循环、打开时聚焦、关闭后回到触发按钮。
+ * Esc 关闭与点遮罩关闭统一交给 Sheet 原语，这里不再重复注册键盘监听。
  */
-function useDialogFocus(open, close, dialogRef, returnRef) {
+function useDialogFocus(open, dialogRef, returnRef) {
   useEffect(() => {
     if (!open) return undefined;
     const bodyOverflow = document.body.style.overflow;
@@ -50,11 +51,6 @@ function useDialogFocus(open, close, dialogRef, returnRef) {
       (preferred || dialogRef.current)?.focus?.();
     }, 0);
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
       if (event.key !== 'Tab') return;
       const focusable = dialogRef.current?.querySelectorAll(
         'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
@@ -79,7 +75,7 @@ function useDialogFocus(open, close, dialogRef, returnRef) {
       returnRef.current = null;
       window.setTimeout(() => target?.focus?.(), 0);
     };
-  }, [open, close, dialogRef, returnRef]);
+  }, [open, dialogRef, returnRef]);
 }
 
 function TeamSeat({ player, hostId, selfId, emptyLabel, ranks = DEFAULT_RANKS, onInvite, canInvite = false }) {
@@ -316,9 +312,9 @@ export default function ChallengePage({
     setJoinError('');
   }, []);
 
-  useDialogFocus(inviteOpen, closeInvite, inviteDialogRef, inviteReturnRef);
-  useDialogFocus(historyOpen, closeHistory, historyDialogRef, historyReturnRef);
-  useDialogFocus(Boolean(joinTarget), closeJoinDialog, joinDialogRef, joinReturnRef);
+  useDialogFocus(inviteOpen, inviteDialogRef, inviteReturnRef);
+  useDialogFocus(historyOpen, historyDialogRef, historyReturnRef);
+  useDialogFocus(Boolean(joinTarget), joinDialogRef, joinReturnRef);
 
   const myRoom = state.myRoom;
   const mode = MODE_META[myRoom?.mode || form.mode] || MODE_META['1v1'];
@@ -1376,10 +1372,7 @@ export default function ChallengePage({
             </div>
 
             {loading && state.rooms.length === 0 ? (
-              <div className="empty empty--inline">
-                <span className="spinner" />
-                <p>正在获取约战房间…</p>
-              </div>
+              <EmptyState icon="server" tone="loading" title="正在获取约战房间…" compact />
             ) : state.rooms.length === 0 ? (
               <EmptyState
                 icon="swords"
@@ -1392,20 +1385,23 @@ export default function ChallengePage({
                 }
               />
             ) : roomsView.length === 0 ? (
-              <div className="empty empty--inline">
-                <Icon name="swords" size={22} />
-                <p>没有匹配的房间，换个关键词或筛选试试。</p>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => {
-                    setRoomFilter('all');
-                    setRoomKeyword('');
-                  }}
-                >
-                  清除筛选
-                </button>
-              </div>
+              <EmptyState
+                icon="swords"
+                title="没有匹配的房间，换个关键词或筛选试试。"
+                compact
+                action={
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => {
+                      setRoomFilter('all');
+                      setRoomKeyword('');
+                    }}
+                  >
+                    清除筛选
+                  </button>
+                }
+              />
             ) : (
               <div className="challenge-table" role="table" aria-label="等待中的约战房间">
                 <div className="challenge-table-head" role="row">
@@ -1470,30 +1466,15 @@ export default function ChallengePage({
       )}
 
       {inviteOpen && (
-        <div className="challenge-modal-backdrop" onClick={closeInvite}>
-          <div
-            ref={inviteDialogRef}
-            className="challenge-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="challenge-invite-title"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="challenge-modal-head">
-              <div>
-                <h3 id="challenge-invite-title">邀请玩家</h3>
-                <small>邀请会保留在对方的约战大厅，接受后自动入座。</small>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={closeInvite}
-                aria-label="关闭邀请面板"
-              >
-                <Icon name="close" size={15} />
-              </button>
-            </div>
+        <Sheet
+          open
+          size="md"
+          className="challenge-modal"
+          title="邀请玩家"
+          subtitle="邀请会保留在对方的约战大厅，接受后自动入座。"
+          onClose={closeInvite}
+        >
+          <div ref={inviteDialogRef} tabIndex={-1}>
             <div className="search challenge-search">
               <Icon name="search" size={14} />
               <input
@@ -1536,53 +1517,35 @@ export default function ChallengePage({
               )}
             </div>
           </div>
-        </div>
+        </Sheet>
       )}
 
       {historyOpen && (
-        <div className="challenge-modal-backdrop" onClick={closeHistory}>
-          <div
-            ref={historyDialogRef}
-            className="challenge-modal challenge-modal--history"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="challenge-history-title"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="challenge-modal-head">
-              <div>
-                <h3 id="challenge-history-title">约战战绩</h3>
-                <small>最近 {historyData.limit} 场 · 只有参赛局会出现在这里</small>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={closeHistory}
-                aria-label="关闭约战战绩"
-              >
-                <Icon name="close" size={15} />
-              </button>
-            </div>
+        <Sheet
+          open
+          size="lg"
+          title="约战战绩"
+          subtitle={`最近 ${historyData.limit} 场 · 只有参赛局会出现在这里`}
+          onClose={closeHistory}
+        >
+          <div ref={historyDialogRef} tabIndex={-1}>
 
             {historyLoading ? (
-              <div className="empty empty--inline">
-                <span className="spinner" />
-                <p>正在读取战绩…</p>
-              </div>
+              <EmptyState icon="clock" tone="loading" title="正在读取战绩…" compact />
             ) : historyError ? (
-              <div className="empty empty--inline">
-                <Icon name="alert" size={22} />
-                <p>{historyError}</p>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={loadHistory}>
-                  重试
-                </button>
-              </div>
+              <EmptyState
+                icon="alert"
+                tone="error"
+                title={historyError}
+                compact
+                action={
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={loadHistory}>
+                    重试
+                  </button>
+                }
+              />
             ) : historyItems.length === 0 ? (
-              <div className="empty empty--inline">
-                <Icon name="clock" size={22} />
-                <p>还没有约战战绩，打完第一场就会出现在这里。</p>
-              </div>
+              <EmptyState icon="clock" title="还没有约战战绩，打完第一场就会出现在这里。" compact />
             ) : (
               <>
                 <div className="challenge-history-summary">
@@ -1613,35 +1576,34 @@ export default function ChallengePage({
               </>
             )}
           </div>
-        </div>
+        </Sheet>
       )}
 
       {joinTarget && (
-        <div className="challenge-modal-backdrop" onClick={closeJoinDialog}>
-          <div
-            ref={joinDialogRef}
-            className="challenge-modal challenge-modal--small"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="challenge-join-title"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="challenge-modal-head">
-              <div>
-                <h3 id="challenge-join-title">加入私密房</h3>
-                <small>「{joinTarget.title}」需要房间密码才能加入。</small>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={closeJoinDialog}
-                aria-label="关闭加入私密房"
-              >
-                <Icon name="close" size={15} />
+        <Sheet
+          open
+          size="sm"
+          title="加入私密房"
+          subtitle={`「${joinTarget.title}」需要房间密码才能加入。`}
+          onClose={closeJoinDialog}
+          actions={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={closeJoinDialog}>
+                取消
               </button>
-            </div>
-            <form className="challenge-modal-form" onSubmit={submitJoin}>
+              <button
+                type="submit"
+                form="challenge-join-form"
+                className="btn btn-primary"
+                disabled={busy === `join-${joinTarget.id}`}
+              >
+                {busy === `join-${joinTarget.id}` ? '加入中…' : '加入房间'}
+              </button>
+            </>
+          }
+        >
+          <div ref={joinDialogRef} tabIndex={-1}>
+            <form id="challenge-join-form" className="challenge-modal-form" onSubmit={submitJoin}>
               <label className="challenge-field">
                 <span>房间密码</span>
                 <input
@@ -1664,21 +1626,10 @@ export default function ChallengePage({
                   {joinError}
                 </p>
               )}
-              <div className="challenge-modal-actions">
-                <button type="button" className="btn btn-ghost" onClick={closeJoinDialog}>
-                  取消
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={busy === `join-${joinTarget.id}`}
-                >
-                  {busy === `join-${joinTarget.id}` ? '加入中…' : '加入房间'}
-                </button>
-              </div>
+
             </form>
           </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );

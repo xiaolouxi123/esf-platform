@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 
 const KIND_LABEL = { match: '比赛服', challenge: '约战服', public: '公开服' };
 const KIND_GROUP = { match: '比赛服', challenge: '约战服', public: '公开服' };
@@ -106,19 +107,13 @@ export default function ServerRoomList({
 
   if (loading && servers.length === 0) {
     return (
-      <div className="empty empty--inline">
-        <span className="spinner" />
-        <p>正在获取房间列表…</p>
-      </div>
+      <EmptyState icon="server" tone="loading" title="正在获取房间列表…" compact />
     );
   }
 
   if (servers.length === 0) {
     return (
-      <div className="empty empty--inline">
-        <Icon name="server" size={20} />
-        <p>{emptyText}</p>
-      </div>
+      <EmptyState icon="server" title={emptyText} compact />
     );
   }
 

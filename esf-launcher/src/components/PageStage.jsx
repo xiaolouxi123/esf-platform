@@ -1,17 +1,28 @@
 /**
  * 页面舞台（设计系统 v2 · 02 §4）。
  *
- * 实景图从 hero 卡片提升成页面背景，hero 只留排版；
- * 位置/缩放按 02 的分配表逐页给，工具类页面用安静舞台（不配图）。
+ * 2026-12-09 改版方向 A 第 4 项「停止一图多用」：
+ * 原来这里只有两张照片，靠换 background-position
+ * 裁到四个不同位置，分别当作排位 / 约战 / 服务器 / 资源库的页面背景——
+ * 同一张图裁四刀冒充四个页面。现在照片退出页面背景层：
+ * 每个页面有自己的一套纯色分层（位置、角度、色温都不同），互不复用。
+ *
+ * 照片只保留在品牌位：登录页、注册页、大厅 hero 卡各一套独立的新素材
+ * （stage-login / stage-register / stage-lobby-hero），互不复用。
  */
 const STAGE = {
-  // 大厅的实景图回到 hero 卡片里（用户 m00835 拍板），页面舞台不再叠第二层
+  // 大厅：安静舞台，只留一点顶部暖光
   lobby: { tone: 'quiet' },
-  ranked: { art: 'dragon', tone: 'warm', pos: '84% 12%', scale: 1.16, bright: 0.55 },
-  challenges: { art: 'login', tone: 'cool', pos: '28% 56%', scale: 1.12, bright: 1.15 },
-  servers: { art: 'login', tone: 'cool', pos: '50% 100%', scale: 1.08, bright: 1.05 },
-  assets: { art: 'dragon', tone: 'violet', pos: '8% 76%', scale: 1.3, bright: 0.8 },
-  admin: { tone: 'quiet' },
+  // 排位：竞技场——右上暖橙 + 左下深靛
+  ranked: { tone: 'arena' },
+  // 约战：对撞——左右两道冷光夹一条暖缝
+  challenges: { tone: 'versus' },
+  // 服务器：机房——顶部冷青横光 + 细网格
+  servers: { tone: 'hall' },
+  // 资源库：金库——底部暖金 + 顶部冷光
+  assets: { tone: 'vault' },
+  // 管理台：冷灰工作台
+  admin: { tone: 'desk' },
   channel: { tone: 'quiet' },
   dm: { tone: 'quiet' },
   plugins: { tone: 'quiet' },
@@ -19,18 +30,5 @@ const STAGE = {
 
 export default function PageStage({ page = 'lobby' }) {
   const stage = STAGE[page] || STAGE.lobby;
-  if (!stage.art) return <div className={`page-stage page-stage--${stage.tone}`} aria-hidden="true" />;
-  const style = {
-    backgroundPosition: stage.pos,
-    transform: `scale(${stage.scale})`,
-    transformOrigin: stage.pos,
-  };
-  if (stage.bright) style['--stage-bright'] = stage.bright;
-  return (
-    <div className={`page-stage page-stage--${stage.tone}`} aria-hidden="true">
-      <span className={`page-stage-art page-stage-art--${stage.art}`} style={style} />
-      <span className="page-stage-mask" />
-      <span className="page-stage-glow" />
-    </div>
-  );
+  return <div className={`page-stage page-stage--${stage.tone}`} aria-hidden="true" />;
 }
