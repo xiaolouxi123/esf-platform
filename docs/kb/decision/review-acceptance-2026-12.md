@@ -2,7 +2,7 @@
 title: 审核版逐页验收对照表（2026-12-09 · 第二轮）
 category: decision
 tags: [review, acceptance, design, settings, dragon, 2026-12]
-updated: 2026-12-09T19:21:00+08:00
+updated: 2026-12-10T00:20:00+08:00
 ---
 
 # 审核版逐页验收对照表（2026-12-09 · 第二轮）
@@ -118,6 +118,71 @@ updated: 2026-12-09T19:21:00+08:00
 - 桌面快捷方式「ESF 平台 - 审核版.lnk」带 `--review-build`，双击即连本地。
 - 审核版不参与自更新（`main.cjs` 的 `autoCheckOnce()` 在 `IS_REVIEW_BUILD` 下直接 `return null`），
   「关于」分区里的「检查更新」只会走手动版本对比，不会去拉更新源。
+
+## 8. 审核版连本地时的两个落差（2026-12-10 只读调查）
+
+审核版默认连本地开发库后，用户实测到两个现象。**只读调查结论如下，本轮未改任何代码**。
+
+### 8.1 生产账号登不上：本地库里根本没有这个账号
+
+- 审核版默认后端 = `http://127.0.0.1:3000` → 库 `127.0.0.1:3307/esf_platform`（**兄弟工作树** `feat-auto-20261208-d27e8f1b` 用
+  `server/scripts/dev-db.cjs` 起的共享实例，数据目录在那个工作树的 `.devdb/data`）。
+- 实查 `users` 表共 **22 行**：10 个演示账号（`wukong`/悟空 owner、`beijita`、`sadan`、`buke`、`kelin`、`duandi`、`jiaozi`、`shifu`、`bulma`、`qiqi`）
+  + 12 个 `chatPeer_*` 测试残留账号；**没有 `yun`**（`yun` 是生产账号，仓库里只出现在
+  `server/scripts/user-role.cjs`、`server/scripts/user-passwd.cjs` 的运维用法示例与 KB 日志里）。
+- **22 个账号 `email` 全为空**，一个都没绑邮箱。
+- 正式版正常是因为它连生产库，生产库里有 `yun` —— 与审核版本身无关。
+
+### 8.2 「忘记密码」在本地是假成功
+
+链路：`LoginPage.jsx:41` → `preload.js:41` → `main.cjs:1367` → `api.cjs:91`
+（`POST {apiBaseUrl}/api/auth/forgot/send`，**请求体 `{account}`**）→ `server/src/routes/auth.js:501`
+→ `server/src/services/mail.js:57`（nodemailer + QQ SMTP），前置校验在 `auth.js:131 issueCode()`。
+
+本地 API 实测三种结果：
+
+| 场景 | 实际响应 | 界面表现 | 真假 |
+|---|---|---|---|
+| 账号**不存在**（防枚举分支 `auth.js:507`） | `200 {"ok":true,"data":{"sent":true,"message":"如果该账号已绑定邮箱，验证码会在 1 分钟内送达"}}` | ✓ 打勾「已发送」 | **假成功，一封都没发** |
+| 账号存在但**没绑邮箱** | `409 EMAIL_NOT_BOUND`「该账号还没有绑定邮箱，请联系管理员重置密码」 | 红色错误 | 真失败，文案清楚 |
+| 账号存在且绑邮箱但 **SMTP 未配置** | `503`「邮件服务尚未配置，请联系管理员重置密码」 | 红色错误 | 真失败，文案清楚 |
+
+- 前端那句「已发送」是 `LoginPage.jsx:43` **无条件**显示（后端只在 `maskedEmail` 存在时才显示「已发送到 xx」），
+  所以用户分不清到底发没发。
+- 本机 `server/.env` **没有任何 `SMTP_*` 项** → `mailEnabled()` 为 false → 本地发不出邮件；
+  加上本地账号全都没绑邮箱，**本地自助重置本来就不可能成功**。
+- 投递失败（授权码失效等）不会吞掉，但会落到 `errorHandler.js` 的 **500「服务器内部错误」**，文案偏笼统。
+
+### 8.3 生产侧：代码齐、配置靠机器上的 .env（待用户确认三点）
+
+- `account-security.md` 记录 2026-11-09：两台 API 机 `.env` 已配 SMTP、`nodemailer.verify()` 通过、
+  **忘记密码全链路实测通过**（发码 200 → 换 token 200 → 重置 200 → 新密码登录 200 / 旧密码 401）。
+- 但 `server/.env.example` 与 `deploy/deploy-esf-server.ps1` 生成的 `.env` **都不含 `SMTP_*`** →
+  **换机 / 删 .env 重部署 / 新建 API 机 会静默丢掉 SMTP 配置**，忘记密码立刻变 503。
+- **需要用户确认（本地判断不了）**：① 生产两台机 `.env` 现在的 SMTP 六项是否还在、QQ 授权码是否仍有效；
+  ② 生产库里 `yun` 是否绑定邮箱；③ 生产 API 机最近有没有换机 / 重部署 / 重建 `.env`。
+
+### 8.4 建议改法（**未实施**，等拍板）
+
+| 目标 | 改哪里 | 风险 | 影响正式版吗 |
+|---|---|---|---|
+| 登录失败不再误导 | `server/src/routes/auth.js:221`：按 `env.nodeEnv === 'production'` 分支——生产继续「账号或密码错误」，非生产改成「当前环境没有这个账号」 | 中。必须后端分环境做：现在「用户不存在」与「密码错」返回同一个 `AUTH_REQUIRED` + 同一句 message，客户端区分不了 | 不影响 |
+| 审核版一眼看出连的是本地库 | 登录页「平台服务在线」旁显示当前后端地址；审核版再标注演示账号 | 低 | 不影响（只加显示） |
+| 忘记密码不再假成功 | `/forgot/send` 同理按环境分：非生产直说「本地没有这个账号 / 未配置邮件服务」，生产**保留防枚举** | 中 | 不影响 |
+| SMTP 投递失败文案更准 | `server/src/services/mail.js` + `auth.js:131`：投递失败单独包成 503「邮件发送失败，请联系管理员」 | 低 | 影响（生产同样受益） |
+| 新机不再丢 SMTP | `server/.env.example` + `deploy/deploy-esf-server.ps1` 补 `SMTP_*` **占位**（真实授权码绝不进仓库） | 低 | 不影响（只影响新生成的 .env） |
+
+**明确不建议**：把生产的「账号或密码错误」改成「账号不存在」——那是账号枚举漏洞，必须按环境分支。
+
+### 8.5 本地环境怎么起（交接用）
+
+```powershell
+# 3307 开发库（实例归兄弟工作树所有）
+node "<兄弟工作树>\server\scripts\dev-db.cjs" start
+# 本地 API（127.0.0.1:3000，配置不动）
+cd esf-launcher\server; $env:NODE_ENV='development'; $env:API_PORT='3000'; $env:DISABLE_SERVER_POLLER='1'; node src/server.js
+```
+
 
 ## 相关
 
