@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ACESFilmicToneMapping,
-  AdditiveBlending,
   AmbientLight,
   CanvasTexture,
   CircleGeometry,
@@ -78,8 +77,9 @@ function glowTexture() {
   c.height = 256;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(128, 128, 18, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.42, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.7, 'rgba(255,255,255,0.5)');
+  grad.addColorStop(0.9, 'rgba(255,255,255,0.16)');
   grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
@@ -110,6 +110,60 @@ function placeholderTexture(meta) {
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
+}
+
+// 勋章背面：段位金属底 + 一颗龙珠（悬停转过去时看到）
+function backTexture(meta) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext('2d');
+  const bg = g.createRadialGradient(256, 256, 30, 256, 256, 300);
+  bg.addColorStop(0, meta.metal[0]);
+  bg.addColorStop(0.55, meta.metal[1]);
+  bg.addColorStop(1, '#141821');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = meta.color;
+  g.lineWidth = 10;
+  g.beginPath();
+  g.arc(256, 256, 208, 0, Math.PI * 2);
+  g.stroke();
+  const ball = g.createRadialGradient(210, 200, 20, 256, 256, 150);
+  ball.addColorStop(0, '#ffb35c');
+  ball.addColorStop(0.55, '#eb6c36');
+  ball.addColorStop(1, '#b3441a');
+  g.fillStyle = ball;
+  g.beginPath();
+  g.arc(256, 256, 128, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.38)';
+  g.beginPath();
+  g.ellipse(204, 198, 46, 24, -0.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#7a2c0c';
+  [[256, 200], [212, 256], [300, 256], [256, 312]].forEach(([x, y]) => {
+    g.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const r = i % 2 === 0 ? 20 : 9;
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fill();
+  });
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+const backCache = new Map();
+function backFor(meta) {
+  if (!backCache.has(meta.key)) backCache.set(meta.key, backTexture(meta));
+  return backCache.get(meta.key);
 }
 
 const textureCache = new Map();
@@ -156,14 +210,13 @@ function getShared() {
     pmrem.dispose();
 
     const camera = new PerspectiveCamera(26, 1, 0.1, 40);
-    camera.position.set(0, 0, 7.2);
+    camera.position.set(0, 0, 5.6);
 
     const glow = new Mesh(
-      new PlaneGeometry(4.8, 4.8),
+      new PlaneGeometry(2.9, 2.9),
       new MeshBasicMaterial({
         map: glowTexture(),
         transparent: true,
-        blending: AdditiveBlending,
         depthWrite: false,
       }),
     );
@@ -179,7 +232,7 @@ function getShared() {
       emissive: 0xffffff,
       emissiveIntensity: 0.3,
     });
-    const backMat = new MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.3 });
+    const backMat = new MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.36, map: backFor(RANK_TIERS[0]) });
     const bezelMat = new MeshStandardMaterial({
       color: 0xffffff,
       metalness: 0.55,
@@ -213,7 +266,7 @@ function getShared() {
     bezel.position.z = 0.115;
     medal.add(bezel);
 
-    const starGeo = new ExtrudeGeometry(starShape(0.078, 0.42, 5), {
+    const starGeo = new ExtrudeGeometry(starShape(0.09, 0.42, 5), {
       depth: 0.035,
       bevelEnabled: true,
       bevelSize: 0.012,
@@ -248,7 +301,7 @@ function getShared() {
         faceMat.emissiveMap = state.texture;
         rimMat.color.set(state.metal[0]);
         bodyMat.color.set(state.metal[1]);
-        backMat.color.set(state.metal[1]);
+        backMat.map = state.backTexture;
         bezelMat.color.set(state.color);
         bezelMat.emissive.set(state.color);
         glow.material.color.set(state.color);
@@ -323,6 +376,7 @@ export default function RankMedal({ tier = 0, stars = 1, size = 96, className = 
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
       texture: entry.tex,
+      backTexture: backFor(meta),
       metal: meta.metal,
       color: meta.color,
       stars: safeStars,

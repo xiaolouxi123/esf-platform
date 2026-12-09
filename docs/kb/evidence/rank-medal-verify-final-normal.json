@@ -1,0 +1,104 @@
+{
+  "mode": "normal",
+  "dist": "C:\\Users\\Administrator\\Desktop\\esf-launcher\\esf-launcher\\dist\\index.html",
+  "scenes": {
+    "lobby": {
+      "scope": "(page)",
+      "reduced": false,
+      "count": 1,
+      "medals": [
+        {
+          "css": "88x88",
+          "label": "鹤仙传人 3 星",
+          "canvas": "88x88",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        }
+      ]
+    },
+    "ranked": {
+      "scope": "(page)",
+      "reduced": false,
+      "count": 1,
+      "medals": [
+        {
+          "css": "148x148",
+          "label": "鹤仙传人 3 星",
+          "canvas": "148x148",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        }
+      ]
+    },
+    "ranked-result": {
+      "scope": "(page)",
+      "reduced": false,
+      "count": 2,
+      "medals": [
+        {
+          "css": "148x148",
+          "label": "鹤仙传人 3 星",
+          "canvas": "148x148",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        },
+        {
+          "css": "124x124",
+          "label": "鹤仙传人 3 星",
+          "canvas": "124x124",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        }
+      ]
+    },
+    "ranked-empty": {
+      "scope": ".rank-history-empty-visual",
+      "reduced": false,
+      "count": 1,
+      "medals": [
+        {
+          "css": "96x96",
+          "label": "鹤仙传人 3 星",
+          "canvas": "96x96",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        }
+      ]
+    },
+    "ranktip": {
+      "scope": ".rank-tip-card",
+      "reduced": false,
+      "count": 1,
+      "medals": [
+        {
+          "css": "96x96",
+          "label": "鹤仙传人 3 星",
+          "canvas": "96x96",
+          "drawn": true,
+          "fallback": false,
+          "frozen": false
+        }
+      ]
+    }
+  },
+  "tipOpened": true,
+  "console": [
+    "[audit-mock] stub shell.openExternal",
+    "Electron Security Warning (Insecure Content-Security-Policy) This renderer process has either no Content Security\n  Policy set or a policy with \"unsafe-eval\" enabled. This exposes users of\n  this app ",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "[audit-mock] stub shell.openExternal",
+    "Electron Security Warning (Insecure Content-Security-Policy) This renderer process has either no Content Security\n  Policy set or a policy with \"unsafe-eval\" enabled. This exposes users of\n  this app ",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "[audit-mock] stub shell.openExternal",
+    "Electron Security Warning (Insecure Content-Security-Policy) This renderer process has either no Content Security\n  Policy set or a policy with \"unsafe-eval\" enabled. This exposes users of\n  this app ",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+  ]
+}
