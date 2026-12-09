@@ -7429,7 +7429,26 @@ select:focus {
   backdrop-filter: blur(20px);
 }
 
-.brand { gap: 11px; }
+.brand { gap: 11px; position: relative; }
+
+/* 2026-12-09 顶栏神龙动画：黑底素材用 screen 混合，只留龙与火光，不给顶栏加色块。
+   宽度由 TitleBar 按「徽标右缘 → 导航左缘」实测后内联给出，最大 216px。 */
+.brand-dragon {
+  position: absolute;
+  top: 50%;
+  height: 47px;
+  transform: translateY(-50%);
+  object-fit: cover;
+  object-position: 78% 50%;
+  mix-blend-mode: screen;
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 3;
+}
+.brand-dragon--still { opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) {
+  .brand-dragon { opacity: 0.7; }
+}
 
 .brand-mark {
   width: 34px;

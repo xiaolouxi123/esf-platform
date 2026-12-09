@@ -1,7 +1,10 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { isStaff, roleLabel } from '../lib/format';
 import coreMark from '../assets/mark-super.webp';
+import dragonLoop from '../assets/brand-dragon.mp4';
+import dragonPoster from '../assets/brand-dragon-poster.webp';
 
 /**
  * 自定义标题栏。
@@ -16,8 +19,53 @@ export default function TitleBar({
   online = 0,
   onOpenSettings,
   minimal = false,
+  reduceMotion = false,
 }) {
   const staff = isStaff(user?.role);
+  const brandRef = useRef(null);
+  const navRef = useRef(null);
+  // 2026-12-09 顶栏神龙动画：宽度按「徽标右缘 → 导航左缘」自适应，绝不压到导航按钮
+  const [dragonBox, setDragonBox] = useState({ left: 45, width: 0 });
+  const [motionOff, setMotionOff] = useState(Boolean(reduceMotion));
+
+  // 「关闭动效」有三条来源：设置开关（.app-root.is-static-motion）、系统偏好、调用方传入的 prop
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const root = document.querySelector('.app-root');
+    const sync = () =>
+      setMotionOff(Boolean(reduceMotion) || Boolean(mq?.matches) || Boolean(root?.classList.contains('is-static-motion')));
+    sync();
+    mq?.addEventListener?.('change', sync);
+    const mo = root && typeof MutationObserver !== 'undefined' ? new MutationObserver(sync) : null;
+    mo?.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      mq?.removeEventListener?.('change', sync);
+      mo?.disconnect();
+    };
+  }, [reduceMotion]);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const brand = brandRef.current;
+      if (!brand) return;
+      const mark = brand.querySelector('.brand-mark');
+      const b = brand.getBoundingClientRect();
+      const markRight = mark ? mark.getBoundingClientRect().right : b.left + 45;
+      const nav = navRef.current;
+      const limit = nav ? nav.getBoundingClientRect().left - 8 : b.right + 120;
+      const width = Math.max(0, Math.min(216, Math.round(limit - markRight)));
+      setDragonBox({ left: Math.round(markRight - b.left), width });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(document.documentElement);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [minimal, staff]);
 
   const navItems = [
     { key: 'lobby', label: '大厅', icon: 'home' },
@@ -39,7 +87,7 @@ export default function TitleBar({
 
   return (
     <header className={`titlebar${minimal ? ' titlebar--minimal' : ''}`}>
-      <div className="brand">
+      <div className="brand" ref={brandRef}>
         <span className="brand-mark">
           <img src={coreMark} alt="" />
         </span>
@@ -47,10 +95,33 @@ export default function TitleBar({
           <b>ESF PLATFORM</b>
           <small>DRAGON BALL · ONLINE</small>
         </span>
+        {dragonBox.width > 60 ? (
+          motionOff ? (
+            <img
+              className="brand-dragon brand-dragon--still"
+              src={dragonPoster}
+              style={{ left: dragonBox.left, width: dragonBox.width }}
+              alt=""
+              aria-hidden="true"
+            />
+          ) : (
+            <video
+              className="brand-dragon"
+              src={dragonLoop}
+              poster={dragonPoster}
+              style={{ left: dragonBox.left, width: dragonBox.width }}
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-hidden="true"
+            />
+          )
+        ) : null}
       </div>
 
       {!minimal && (
-        <nav className="nav" aria-label="主导航">
+        <nav className="nav" ref={navRef} aria-label="主导航">
           {navItems.map((item) => (
             <button
               key={item.key}
