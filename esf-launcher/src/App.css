@@ -4277,7 +4277,8 @@ select:focus {
   width: 56px;
   height: 56px;
   object-fit: contain;
-  filter: drop-shadow(0 6px 18px rgba(255, 120, 20, 0.45));
+  /* 2026-12-09 徽标重设计：龙珠本身已是琥珀色，外发光收敛，避免把铬环糊掉 */
+  filter: drop-shadow(0 4px 12px rgba(255, 120, 20, 0.3));
 }
 .auth-card--cinematic .auth-card-head { text-align: center; }
 .auth-card--cinematic .auth-card-head h2 { font-size: var(--fs-lg); letter-spacing: 0.01em; }
@@ -7434,11 +7435,12 @@ select:focus {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(150deg, var(--pal-ffc46b), var(--accent) 46%, var(--accent-2));
-  box-shadow: 0 6px 16px rgba(255, 120, 30, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  /* 2026-12-09 徽标重设计：底座改深色，琥珀龙珠才压得住；与登录页 auth-shell 的圆形深色底座一致 */
+  background: radial-gradient(circle at 34% 28%, rgba(255, 190, 110, 0.2), rgba(10, 12, 18, 0.94));
+  box-shadow: 0 0 0 1px rgba(255, 150, 60, 0.3), 0 6px 16px rgba(255, 120, 30, 0.3);
   overflow: hidden;
 }
-.brand-mark img { width: 26px; height: 26px; object-fit: contain; }
+.brand-mark img { width: 30px; height: 30px; object-fit: contain; }
 
 .brand-text b {
   font-size: var(--fs-sm);

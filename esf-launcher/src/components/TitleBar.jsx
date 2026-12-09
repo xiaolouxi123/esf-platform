@@ -1,7 +1,7 @@
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { isStaff, roleLabel } from '../lib/format';
-import dragonBall from '../assets/dragon-ball.webp';
+import coreMark from '../assets/mark-super.webp';
 
 /**
  * 自定义标题栏。
@@ -41,7 +41,7 @@ export default function TitleBar({
     <header className={`titlebar${minimal ? ' titlebar--minimal' : ''}`}>
       <div className="brand">
         <span className="brand-mark">
-          <img src={dragonBall} alt="" />
+          <img src={coreMark} alt="" />
         </span>
         <span className="brand-text">
           <b>ESF PLATFORM</b>

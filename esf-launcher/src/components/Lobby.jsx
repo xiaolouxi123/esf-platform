@@ -28,7 +28,7 @@ import PageStage from './PageStage';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import { Sheet } from './Overlay';
 import { playSfx } from '../lib/sfx';
-import dragonBall from '../assets/dragon-ball.webp';
+import coreMark from '../assets/mark-super.webp';
 import {
   isStaff,
   loadFavoriteSet,
@@ -1032,7 +1032,7 @@ export default function Lobby({
             onClick={() => setPage('lobby')}
             title="ESF · 龙珠"
           >
-            <img src={dragonBall} alt="ESF" />
+            <img src={coreMark} alt="ESF" />
             <small>大厅</small>
           </button>
           <button

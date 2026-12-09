@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
 import stageLogin from '../assets/stage-login.webp';
-import dragonBall from '../assets/dragon-ball.webp';
+import coreMark from '../assets/mark-super.webp';
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
 const passwordClasses = (value) =>
@@ -165,7 +165,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
       <div className="auth-panel">
         <form className="auth-card auth-card--cinematic" onSubmit={submit}>
           <div className="auth-emblem">
-            <img src={dragonBall} alt="" />
+            <img src={coreMark} alt="" />
           </div>
 
           <header className="auth-card-head">

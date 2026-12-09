@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon from './Icon';
 import stageRegister from '../assets/stage-register.webp';
-import dragonBall from '../assets/dragon-ball.webp';
+import coreMark from '../assets/mark-super.webp';
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 /** 与 server/src/lib/password.js 的策略保持一致，避免提交后才被后端打回。 */
@@ -141,7 +141,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
       <div className="auth-panel">
         <form className="auth-card auth-card--cinematic" onSubmit={submit}>
           <div className="auth-emblem">
-            <img src={dragonBall} alt="" />
+            <img src={coreMark} alt="" />
           </div>
 
           <header className="auth-card-head">
