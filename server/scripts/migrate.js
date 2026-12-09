@@ -27,6 +27,92 @@ function log(...args) {
 
 /**
  * ------------------------------------------------------------------
+ * 日志落盘：脚本自己写一份 UTF-8（无 BOM）日志
+ * ------------------------------------------------------------------
+ *
+ * 217 上跑 migrate 是 PowerShell 5.1 重定向：
+ *   & node scripts\migrate.js *> C:\esf\logs\server-bundle-migrate.log
+ * 那里叠了两层转码：
+ *   1) Node 往 stdout 写的是 UTF-8 字节，PowerShell 按自己那份 ANSI 代码页
+ *      （936/GBK）去解，解不出来的字节变成 U+FFFD（显示出来就是 ?）。于是
+ *      「完成：36 张表，7 台服务器」会变成「…锛?36 …锛?7 …」——
+ *      数字本身没坏，是它前面的全角标点被解成了 ?。
+ *   2) `*>` 默认把文件写成 UTF-16LE，乱码被二次编码，肉眼彻底没法看。
+ *
+ * 这里直接截获 stdout/stderr 的原始字节，按 UTF-8 追加到日志文件，
+ * 不经过 PowerShell 的转码。控制台输出保持原样，迁移逻辑一行不动。
+ *
+ * 日志位置：MIGRATE_LOG_FILE > 已存在的 C:\esf\logs > <server>\logs，
+ * 文件名固定 migrate.log。落盘失败只告警，不影响迁移本身。
+ */
+let logFile = null;
+
+function logFileCandidates() {
+  const override = (process.env.MIGRATE_LOG_FILE || '').trim();
+  if (override) return [path.resolve(override)];
+  const list = [];
+  const deployLogDir = 'C:\\esf\\logs';
+  if (fs.existsSync(deployLogDir)) list.push(path.join(deployLogDir, 'migrate.log'));
+  list.push(path.join(__dirname, '..', 'logs', 'migrate.log'));
+  return list;
+}
+
+function openLogFile() {
+  const header = [
+    '# esf migrate 日志（UTF-8，无 BOM）',
+    `# 开始时间: ${new Date().toISOString()}`,
+    `# 工作目录: ${process.cwd()}`,
+    `# Node: ${process.version}`,
+    `# 参数: ${process.argv.slice(2).join(' ') || '(无)'}`,
+    '',
+    '',
+  ].join('\n');
+  for (const file of logFileCandidates()) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, header, 'utf8');
+      logFile = file;
+      return true;
+    } catch (err) {
+      // 换下一个候选路径（目录不存在或没权限）
+    }
+  }
+  return false;
+}
+
+function appendLogFile(chunk, encoding) {
+  if (!logFile) return;
+  try {
+    const enc = typeof encoding === 'string' && Buffer.isEncoding(encoding) ? encoding : 'utf8';
+    fs.appendFileSync(logFile, Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), enc));
+  } catch (err) {
+    logFile = null;
+  }
+}
+
+function hookStream(stream) {
+  const original = stream.write.bind(stream);
+  stream.write = (chunk, encoding, callback) => {
+    appendLogFile(chunk, encoding);
+    return original(chunk, encoding, callback);
+  };
+}
+
+function startLogFile() {
+  const ok = openLogFile();
+  hookStream(process.stdout);
+  hookStream(process.stderr);
+  if (ok) {
+    log(`日志文件: ${logFile}`);
+  } else {
+    console.error('[migrate] 日志文件不可写，本次不落盘（控制台输出不受影响）');
+  }
+}
+
+startLogFile();
+
+/**
+ * ------------------------------------------------------------------
  * baseline 核对：从迁移文件文本推导它「应该产出」的对象
  * ------------------------------------------------------------------
  *
@@ -1290,6 +1376,8 @@ async function main() {
     const [[{ servers }]] = await conn.query(`SELECT COUNT(*) AS servers FROM ${db}.servers`);
 
     log(`完成：${tables} 张表，${servers} 台服务器`);
+    // 纯 ASCII 摘要：老日志路径（PowerShell 转码过的那份）里也还能看清数字
+    log(`SUMMARY tables=${tables} servers=${servers}`);
     log(`应用账号 : ${env.db.user}@${env.db.host}:${env.db.port}/${env.db.name}`);
     log(`AMXX账号 : ${env.amxx.user}@${env.amxx.allowedHost}`);
   } finally {
