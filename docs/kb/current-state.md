@@ -91,7 +91,17 @@ updated: 2026-12-09T11:55:00+08:00
     ④ 测试夹具的硬编码昵称全部改成带运行戳的全局唯一值（api / assets-package / byos-servers /
     challenge-server-gate / challenges / dm / moderation / pull-events / ranked / ranks / titles 共 11 个文件），
     否则加了唯一索引后夹具自己会撞名。**本地验证**：无重复时 migrate 建索引成功（全新库 57 表 + 36 条迁移），
-    有重复时 migrate 报错中止且清单正确（不登记、不建索引）；新增 `server/test/register-race.test.js`（4 项），
-    `npm test` **175/175** 全绿。**生产库查重语句见 [[migration]] 同名小节；若查到重复，去重策略待用户拍板，本次不改历史数据。**
+    有重复时 migrate 报错中止且清单正确（不登记、不建索引）；新增 `server/test/register-race.test.js`（4 项）
+    与 `server/test/admin-delete-user.test.js`（2 项），`npm test` **177/177** 全绿。
+    ⑤ **发 3 返工（2026-12-09，核对发现的高严重度回归）**：注销账号原本把 `game_name` 写成常量
+    `'已注销账号'`，与 `uk_game_name` 冲突 → 第二个注销账号直接 409，注销功能不可用；
+    若生产已有 ≥2 条这样的历史注销记录，054 的前置查重还会让 migrate 中止、发 3 上不了线。
+    现在注销写入 `CONCAT('已注销账号_', id, '_', 随机后缀)`（照抄同一条 UPDATE 里 `username` 的做法）；
+    `lib/errors.js` 的 `duplicateConflict()` 改**精确匹配**键名（`==` 或以 `.`+键名 结尾），
+    避免 `uk_game_name_history` 这类索引名被误翻译成昵称冲突。
+    全仓扫过 `game_name` 写入点：只有注销、注册、改昵称三处；AMXX 插件只 SELECT `game_name`
+    同步到游戏引擎昵称、不写平台库 → 不会撞车，插件不改。
+    **生产库查重语句见 [[migration]] 同名小节（含历史注销账号查询与生产同版本手工 ALTER 验证）；
+    若查到重复，去重策略待用户拍板，本次不改历史数据。**
     **未发版、未打包、未连生产库、未 push、未合并主目录**。
 

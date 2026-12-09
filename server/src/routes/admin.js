@@ -586,18 +586,26 @@ router.delete('/admin/users/:id', requireRole('owner'), async (req, res, next) =
     if (!target) throw notFound('账号不存在');
     if (target.role === 'owner') throw forbidden('不能注销所有者账号');
 
+    // 昵称必须每条唯一：users.game_name 上有唯一索引 uk_game_name（发 3）。
+    // 写常量会让第二个注销账号撞 ER_DUP_ENTRY → 409，注销功能对第二个及以后的账号直接不可用。
+    // 这里照抄同一条 UPDATE 里 username 的做法：id + 随机后缀。
+    //   · 用 id 而不是纯随机：昵称可读，运营能看出这是被注销的哪条账号；
+    //   · 还要带随机后缀：同一个账号允许被重复注销（路由只挡 owner 和自己），
+    //     纯 id 会让第二次注销写出同样的昵称，再次撞唯一索引。
+    // 长度：'已注销账号_'(6) + id + '_' + 4 位 hex，VARCHAR(32) 够用（id 为 20 位时也才 31）。
     const suffix = crypto.randomBytes(3).toString('hex');
+    const nameSuffix = crypto.randomBytes(2).toString('hex');
     await q(
       `UPDATE users
           SET status = 'banned', role = 'user', title_id = NULL,
               username = CONCAT('deleted_', id, '_', ?),
         deleted_at = NOW(),
-              game_name = '已注销账号',
+              game_name = CONCAT('已注销账号_', id, '_', ?),
               email = NULL, email_verified_at = NULL, status_text = NULL,
               must_change_password = 0, failed_login_count = 0, locked_until = NULL,
               token_version = token_version + 1
         WHERE id = ?`,
-      [suffix, id]
+      [suffix, nameSuffix, id]
     );
     // 清掉会话与验证码；对局历史通过 user_id 保留引用
     await q('DELETE FROM user_sessions WHERE user_id = ?', [id]).catch(() => {});

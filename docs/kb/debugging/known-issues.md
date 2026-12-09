@@ -202,6 +202,34 @@ updated: 2026-12-09T11:55:00+08:00
 - 迁移前置检查：migrate.js 执行 054 前先查重，**有重复就报错中止并列出重复清单**，
   不静默跳过（跳过等于没修），也不登记迁移 → 没有半完成状态。
 - 验证：新增 `server/test/register-race.test.js`（4 项：索引存在且唯一；并发注册恰好 1 个 201 + 1 个 409
-  且 code=CONFLICT；并发直写只有一条成功；并发改昵称恰好 1 个 200 + 1 个 409）；本地 `npm test` 174/174 全绿。
+  且 code=CONFLICT；并发直写只有一条成功；并发改昵称恰好 1 个 200 + 1 个 409）；
+  本地 `npm test` 177/177 全绿（返工新增 `server/test/admin-delete-user.test.js` 2 项，见第 15 条）。
 - **待办**：生产库若查出重复昵称，去重策略尚未拍板（见 [[account-security]]），本次不改历史数据。
+
+## 15. 注销账号写常量昵称 → 第二个注销账号直接失败（2026-12-09 发 3 返工修复，**待上线**）
+
+- 现象：管理台「注销账号」对**第一个**账号正常，注销**第二个**账号直接失败
+  （`409 CONFLICT「数据已存在」`），第三个同样失败 —— 注销功能对第二个及以后的账号完全不可用。
+- 根因：`server/src/routes/admin.js` 的注销 UPDATE 把 `game_name` 写成常量 `'已注销账号'`，
+  而发 3 给 `users.game_name` 加了唯一索引 `uk_game_name`。
+  库里只要有一条注销记录，第二个注销账号写同一个昵称就撞 `ER_DUP_ENTRY`，
+  被全局 `errorHandler.js` 的兜底翻译成 409「数据已存在」。
+- 更糟的一种情况：生产若已经有 **≥2 条**历史注销记录（昵称都是常量 `'已注销账号'`），
+  054 的前置查重会把它当重复昵称 → migrate **报错中止** → 发 3 根本上不了线。
+  （这批历史行不是「两个真人同名」，处理方式完全不同：改历史行，不是让真人改名。）
+- 修复（发 3 返工）：注销写入的 `game_name` 改成 `CONCAT('已注销账号_', id, '_', 随机后缀)`，
+  照抄同一条 UPDATE 里 `username` 的既有做法。带随机后缀是因为同一个账号允许被重复注销
+  （路由只挡 owner 和自己），纯 `id` 会让第二次注销写出同样的昵称、再次撞唯一索引。
+  长度：`'已注销账号_'`(6) + id + `'_'` + 4 位 hex，VARCHAR(32) 够用（id 为 20 位时也才 31）。
+- 连带修：`lib/errors.js` 的 `duplicateConflict()` 原来用 `key.includes(name)` 子串匹配键名，
+  将来出现 `uk_game_name_history` 这类索引会被误翻译成昵称冲突。改为精确匹配
+  （`key === name` 或 `key.endsWith('.' + name)`），并补了用例。
+- 全仓扫过 `game_name` 的写入点，只有三处：`routes/admin.js`（注销）、
+  `routes/auth.js`（注册，用户自选）、`routes/me.js`（改昵称，用户自选），后两处本来就受索引约束。
+  AMXX 插件侧 `amxx/esf_platform_auth.sma:283` 只 **SELECT** `u.game_name`，
+  再用 `set_user_info` 同步到**游戏引擎**昵称，**不写平台库** → 不会与 `uk_game_name` 撞车，插件不用改。
+- 验证：新增 `server/test/admin-delete-user.test.js`（2 项：连续注销两个账号都成功且两条 `game_name` 不同；
+  `duplicateConflict` 精确匹配，`uk_game_name_history` 不被当成昵称冲突）。
+  已用「把昵称改回常量」的方式验证过测试确实能抓到缺陷（第二次注销返回 409）。
+  本地 `npm test` 177/177 全绿。
 

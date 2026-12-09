@@ -524,10 +524,21 @@ async function findDuplicateGameNames(conn) {
      HAVING COUNT(*) > 1
       ORDER BY n DESC, game_name`
   );
+  // deleted_at 是软删除时间列，由 migrate 的 ensureColumn 阶段补 ——
+  // 而 054 的前置查重跑在迁移文件循环里，比 ensureColumn 早，
+  // 全新库上这一列还不存在，所以要先探一下列在不在。
+  const [cols] = await conn.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'deleted_at'`
+  );
+  const hasDeletedAt = Number(cols[0] && cols[0].n) > 0;
+
   const result = [];
   for (const row of rows) {
     const [members] = await conn.query(
-      `SELECT id, username, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at
+      `SELECT id, username,
+              DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
+              ${hasDeletedAt ? "DATE_FORMAT(deleted_at, '%Y-%m-%d %H:%i:%s')" : 'NULL'} AS deleted_at
          FROM users
         WHERE game_name = ?
         ORDER BY id`,
@@ -551,8 +562,23 @@ async function checkGameNameDuplicates(conn) {
   for (const item of duplicates) {
     lines.push(`    「${item.game_name}」×${item.n}`);
     for (const row of item.rows) {
-      lines.push(`      id=${row.id}  username=${row.username}  created_at=${row.created_at}`);
+      const tag = row.deleted_at ? '  [已注销]' : '';
+      lines.push(
+        `      id=${row.id}  username=${row.username}  created_at=${row.created_at}${tag}`
+      );
     }
+  }
+  // 注销账号写的是同一个常量昵称时，这批重复行不是「两个真人同名」，
+  // 处理方式完全不同（改历史行，不是让真人改名）。
+  const onlyDeleted = duplicates.every((item) => item.rows.every((row) => row.deleted_at));
+  if (onlyDeleted) {
+    lines.push(
+      '    提示：这些重复行都是已注销账号（注销流程写的是同一个常量昵称），'
+    );
+    lines.push(
+      '    处理方式与「真人同名」不同：需要改这几条历史行的昵称（带 id 后缀即可），'
+    );
+    lines.push('    由用户拍板后执行，不要去改真实玩家的昵称。');
   }
   const message = [
     'users.game_name 存在重复值，本次不加唯一索引 uk_game_name：',

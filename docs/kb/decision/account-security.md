@@ -92,7 +92,8 @@ anked_sql_pass 已替换（备份 mxx.cfg.bak-rotate-20261109），杀 rehlds �
 ## 注销账号（0.5.2）
 
 - 仅**所有者**可调用：`DELETE /api/admin/users/:id`（`requireRole('owner')`），不能注销自己，不能注销其他 owner。
-- 语义是**软删除**，不物理删行：`status='banned'`、`role='user'`、`title_id=NULL`、`username=CONCAT('deleted_',id,'_',随机)`、`game_name='已注销账号'`、清空 `email/email_verified_at/status_text`、`token_version+1`；同时删 `user_sessions`/`email_codes`/`password_reset_tokens`。
+- 语义是**软删除**，不物理删行：`status='banned'`、`role='user'`、`title_id=NULL`、`username=CONCAT('deleted_',id,'_',随机)`、`game_name=CONCAT('已注销账号_',id,'_',随机)`、清空 `email/email_verified_at/status_text`、`token_version+1`；同时删 `user_sessions`/`email_codes`/`password_reset_tokens`。
+- **`game_name` 必须是每条唯一**（发 3 修）：`users.game_name` 上有唯一索引 `uk_game_name`，注销时写常量 `'已注销账号'` 会让第二个注销账号撞 `ER_DUP_ENTRY` → 409「数据已存在」，管理台注销对第二个及以后的账号直接不可用。现在照抄同一条 UPDATE 里 `username` 的做法：`id + 随机后缀`（带随机后缀是因为同一个账号允许被重复注销，纯 id 会让第二次注销写出同样的昵称）。见 [[known-issues]] 第 15 条。
 - 历史对局与 `ranked_matches`/`ranked_match_players` 保留（外键与统计需要），因此注销后仍能在旧战绩里看到原用户名历史；如果以后要匿名化，需要单独迁移。
 - 管理台行为：用户行「注销」按钮 `confirm` 后调用，成功后刷新列表；不可撤销，只能重新注册。
 - 边界：软删除后 `username` 仍占唯一索引（改成 `deleted_<id>_<随机>` 释放原用户名）；同一账号再次登录会被 `status != active` 拒绝。
@@ -120,6 +121,10 @@ anked_sql_pass 已替换（备份 mxx.cfg.bak-rotate-20261109），杀 rehlds �
   按唯一键名翻译成与应用层一致的文案（昵称冲突 →「游戏昵称已被使用，请换一个」）。
   全局 `errorHandler.js` 的 `ER_DUP_ENTRY → 409 数据已存在` 兜底**保留不动**
   （它还兜着 `uk_username`、`uk_email` 等其它唯一键）。
+- **键名匹配必须精确**（发 3 修）：MySQL 报错里的键名形如 `users.uk_game_name`（带表名前缀）。
+  原来用 `key.includes(name)` 子串匹配，将来出现 `uk_game_name_history` 这种以 `uk_game_name`
+  开头的索引名会被误翻译成「昵称已被使用」——文案说谎，还把本该走全局兜底的其它唯一键
+  错误报成昵称冲突。现在判定改为「键名 == 目标名」或「键名以 `.` + 目标名 结尾」。
 - **去重策略（尚未拍板）**：生产库若查出重复昵称，需要用户决定怎么处理。
   倾向方案是「保留最早注册的那个，其余改成 `原名_2` / `原名_3`」，
   但这会改动真实玩家的游戏内昵称（插件会把 `game_name` 同步到游戏里），

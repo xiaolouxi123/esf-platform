@@ -12,6 +12,20 @@
 --       手工执行本文件时，有重复值会让 ALTER 直接失败（ERROR 1062），同样不留半成品。
 --
 -- 锁：users 表很小（生产几千行），ALGORITHM=INPLACE + LOCK=NONE 在线加唯一索引，允许并发 DML。
+--     官方依据（MySQL 8.0 Reference Manual）：
+--       §15.1.9 ALTER TABLE Statement —— "LOCK = NONE: If supported, permit concurrent reads and writes.
+--         Otherwise, an error occurs."（不支持时**直接报错**，不会静默降级成更强的锁）
+--       §17.12.1 Online DDL Operations，Table "Online DDL Support for Index Operations" ——
+--         "Creating or adding a secondary index: In Place=Yes, Rebuilds Table=No, Permits Concurrent DML=Yes"
+--         （唯一索引属于 secondary index，同样适用）
+--       §17.12.8 Online DDL Limitations —— in-place DDL 期间回放并发 DML 时可能撞 ERROR 1062，
+--         即使那个重复值随后会被撤销；这正是上面必须先查重的原因。
+--     生产是 MySQL 8.0.29，本地是 8.0.40：上面的官方结论覆盖整个 8.0 系列，但**上线前仍要**
+--     在生产同版本手工执行一次带同样子句的 ALTER 验证（见 docs/kb/decision/migration.md）。
+--
+-- 注意：注销账号的 game_name 必须每条唯一。注销流程（server/src/routes/admin.js）写的是
+--       CONCAT('已注销账号_', id, '_', 随机后缀)，不能写常量 —— 常量会让第二个注销账号
+--       撞 ER_DUP_ENTRY，管理台注销功能对第二个及以后的账号直接不可用。
 --
 -- 回滚：ALTER TABLE `users` DROP INDEX `uk_game_name`;
 

@@ -110,11 +110,62 @@ SHOW INDEX FROM esf_platform.users
 -- 3) 迁移记录（发 3 后应多出 054_users_game_name_unique.sql）
 SELECT filename, applied_at FROM esf_platform.schema_migrations
  WHERE filename LIKE '05%' ORDER BY filename;
+
+-- 4) 【重要】历史注销账号：老注销流程把 game_name 写成常量 '已注销账号'，
+--    库里只要有 2 条这样的历史记录，054 的前置查重就会当成重复昵称 → migrate 中止 → 发 3 上不了线。
+--    这批行不是「两个真人同名」，处理方式是改历史行（带 id 后缀），不是让真人改名。
+SELECT id, username, game_name, created_at, deleted_at
+  FROM esf_platform.users
+ WHERE game_name = '已注销账号'
+    OR deleted_at IS NOT NULL
+ ORDER BY id;
+
+-- 5) MySQL 版本（生产是 8.0.29，本地是 8.0.40；见下面「加唯一索引会不会锁表」）
+SELECT VERSION() AS version;
 ```
 
-判定：第 1 条**返回空** → 可以直接发 3；**有结果** → 停下，按 [[account-security]] 里的口径
-由用户拍板去重策略（倾向保留最早注册、其余加序号），再决定是否继续。
-发 3 本身不改任何历史数据，也不做去重。
+判定：
+
+- 第 1 条**返回空** → 没有真人重名，可以继续。
+- 第 1 条**有结果** → 停下，按 [[account-security]] 里的口径由用户拍板去重策略
+  （倾向保留最早注册、其余加序号），再决定是否继续。发 3 本身不改任何历史数据，也不做去重。
+- 第 4 条**有 ≥2 行 `game_name = '已注销账号'`** → 同样是「停下」：这是历史注销行，
+  需要用户拍板怎么改（建议 `UPDATE users SET game_name = CONCAT('已注销账号_', id)
+  WHERE game_name = '已注销账号'` —— 只动已注销的行，不碰真实玩家昵称）。
+  本次**不代用户执行**，语句写在这里供用户自己跑。
+
+### 加唯一索引会不会锁表（DDL 结论）
+
+054 用的是 `ALTER TABLE users ADD UNIQUE KEY uk_game_name (game_name), ALGORITHM=INPLACE, LOCK=NONE`。
+官方依据（MySQL 8.0 Reference Manual）：
+
+- **§15.1.9 ALTER TABLE Statement**：`LOCK = NONE` —— "If supported, permit concurrent reads and writes.
+  Otherwise, an error occurs." → 不支持并发时**直接报错**，不会静默降级成更强的锁（不会偷偷锁表）。
+- **§17.12.1 Online DDL Operations**（Table "Online DDL Support for Index Operations"）：
+  "Creating or adding a secondary index" → In Place=**Yes**、Rebuilds Table=**No**、
+  Permits Concurrent DML=**Yes**。唯一索引属于 secondary index，同样适用。
+- **§17.12.8 Online DDL Limitations**：in-place DDL 期间回放并发 DML 时，
+  可能撞 ERROR 1062，**即使那个重复值随后会被撤销**。这正是 054 必须先查重的原因。
+
+结论：`ALGORITHM=INPLACE, LOCK=NONE` 加唯一索引允许并发 DML，官方文档覆盖整个 8.0 系列，
+生产 8.0.29 与本地 8.0.40 在这一点上没有差异。本地 8.0.40 实测该语句被接受（migrate 建索引成功）。
+
+**但仍要在生产同版本上手工验证一次**（版本差异不必担心，DDL 行为才是要验的）：
+
+```sql
+-- 在 217 的 esf_platform 上手工执行（生产同版本 8.0.29），确认不锁表、语句被接受：
+ALTER TABLE `esf_platform`.`users`
+  ADD UNIQUE KEY `uk_game_name` (`game_name`),
+  ALGORITHM=INPLACE, LOCK=NONE;
+```
+
+- 成功 → 表在 ALTER 期间仍可读写，直接跑 `node scripts/migrate.js` 即可；
+  054 检测到 `uk_game_name` 已存在会**跳过**（幂等），不会重复建。
+- 报 `ER_DUP_ENTRY (1062)` → 库里还有重复昵称（见上面第 1、4 条），先处理数据。
+- 报其它错 → 把报错原文带回来，不要硬跑 migrate。
+
+手工执行前请先确认第 1 条查重已通过：**手工 ALTER 失败会留下明确的错误，不会留下半成品**；
+但如果库里真有重复值，ALTER 报错的信息不如 migrate 的清单友好。
 
 ## 风险与遗留
 
