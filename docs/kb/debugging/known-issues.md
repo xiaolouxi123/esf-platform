@@ -2,7 +2,7 @@
 title: 已解决的问题与根因
 category: debugging
 tags: [troubleshooting, root-cause]
-updated: 2026-12-09T11:55:00+08:00
+updated: 2026-12-09T18:30:00+08:00
 ---
 
 # 已知问题
@@ -162,12 +162,23 @@ updated: 2026-12-09T11:55:00+08:00
   （更早的固定 +25/-20 版）写法是对的，而 `migrate.js` 的内联副本抄的是 042 的版本、它最后执行 →
   **线上实际生效的就是这个错版**。
 - 影响：插件路径（`amxx/test_ranked.sma` 的 `CALL settle_ranked_match(...)`）在有押中时整场结算失败。
-  插件是 autocommit 调过程，**前面的语句可能已经落库**（比赛已置 `finished`、分数已改），
-  只有派彩与流水没写成 → 表现为「比赛结束了但金币没到账」。
+  插件是 autocommit 调过程，过程内逐条语句自动提交：**报错语句之前的已经落库，报错语句之后的没执行**。
+  按线上错版的语句顺序（赢家池 > 0 分支）逐条看：
+  1. `UPDATE ranked_matches SET status = 'finished'`（已落库）；
+  2. 改分与 Elo 更新（已落库）；
+  3. `UPDATE wallets ... SET w.coins = w.coins + FLOOR(...)`（**钱包加钱已落库**）；
+  4. 写 `ranked_win` 流水那条 INSERT（**在这里报 `ER_BAD_FIELD_ERROR`**）；
+  5. `UPDATE ranked_bets SET settled = 1, payout = ...`（**没执行，下注仍未结算**）。
+  → 线上实际表现是「**金币已到账、ranked_win 流水没写、下注仍未结算（`settled` 仍为 0）**」，
+  不是「比赛结束了但金币没到账」；比赛本身已置 `finished`、分数已改。
+  遗留：这些下注仍留在该场次里 `settled = 0`，发 2 上线后**不能靠重跑自动补**
+  （过程有 `status IN ('waiting','live')` 闸门，已 `finished` 的场次要人工处理，
+  清单见 [[migration]] 的只读核查脚本 `docs/kb/decision/release-readonly-checks.sql`）。
 - 修复（发 2）：`server/sql/procedures/settle_ranked_match.sql` 里只删掉那三个多余别名，
   其余与原内联版本逐字一致（写法与 `sql/039` 的正确版相同）。过程每次 migrate 都会重建，修复随之生效。
-- **待确认**：线上到底是不是这个错版，要用 `SHOW CREATE PROCEDURE esf_platform.settle_ranked_match`
-  核对（语句见 [[migration]] 与 `docs/FA2-ACCEPTANCE-RUNBOOK.md` 第 1 节）。
+- **已确认（2026-12-09 逐字比对）**：线上 `settle_ranked_match` 就是这个错版 —— 线上原文 = 仓库版本
+  删掉那三个多余别名，其余 134 行逐字一致（比对结论见 [[migration]]，
+  核查语句见 `docs/kb/decision/release-readonly-checks.sql` 与 `docs/FA2-ACCEPTANCE-RUNBOOK.md` 第 1 节）。
 - 验证：新增 `server/test/ranked-settle.test.js`（管理员 HTTP 路径与直接 CALL 逐字段一致、派彩金额、
   幂等、`total_earned` 不累计），本地全绿。
 

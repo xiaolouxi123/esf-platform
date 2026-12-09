@@ -1,6 +1,10 @@
 -- 权威副本：每次 migrate 都会重建（DROP + CREATE），不登记进 schema_migrations。
 -- 修改这个文件 = 修改线上约战回合口径，不要在别处再放一份。
--- 来源：server/scripts/migrate.js 原来的内联定义（BO1/BO3，与 sql/037 等价）。
+-- 来源：server/scripts/migrate.js 原来的内联定义（BO1/BO3），对应历史 sql/037 里的过程体。
+-- 注意：**已不再与 sql/037 等价** —— 本仓库版在「未达标」分支比历史 sql/037 多写了
+--   started_at = NOW() 与 updated_at = NOW()（每局重新计时；time_limit_sec 是单局上限），
+--   用于修 BO3 第 2/3 局还在打就被超时清理误关房间；胜负判定与派彩口径与历史 sql/037 一致。
+--   发 2 上线时 migrate 会用本文件重建线上过程，届时线上与本文件逐字一致。
 -- ⚠️ 发版前必须与生产 SHOW CREATE PROCEDURE esf_platform.report_challenge_round 逐字比对。
 DROP PROCEDURE IF EXISTS report_challenge_round;
 DELIMITER $$

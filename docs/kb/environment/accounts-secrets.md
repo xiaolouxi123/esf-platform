@@ -2,7 +2,7 @@
 title: 账号与凭据（只记位置，不记明文）
 category: environment
 tags: [accounts, secrets, rotation]
-updated: 2026-11-08T04:40:00+08:00
+updated: 2026-12-09T15:05:00+08:00
 ---
 
 # 账号与凭据
@@ -18,8 +18,14 @@ updated: 2026-11-08T04:40:00+08:00
 | `esf_amxx` | 游戏服插件 | 按表/视图枚举授权（新增表要单独 GRANT）；@114.132.84.150 与 @127.0.0.1 |
 | `esf_backup` | 备份 | 只读导出 |
 
-- 密码存放：新机 `C:\esf\CREDENTIALS.txt`；本地运维临时文件 `%TEMP%\esf-newbox.pwd`、`%TEMP%\esf-jump\esfops.pwd`。
-- 会话中曾出现过的明文密码已通过 KB 规则禁止再记录；如需使用，读上面两个文件。
+- 密码存放（按账号，现行值所在地）：
+  - `esf_app` → 新机 `C:\esf\server\.env` 的 DB_PASSWORD
+  - `esf_backup` → 新机 `C:\esf\backup\backup.cnf`
+  - `esf_amxx` → 两台游戏服 `esf\addons\amxmodx\configs\amxx.cfg`
+  - `root` → 见下方 CREDENTIALS.txt 说明（轮换后需更新）
+- `C:\esf\CREDENTIALS.txt` 不是现行值来源（2026-12-09 实测）：文件顶部更新时间为 2026-11-07，早于 2026-11-09 的密码轮换；其中 esf_backup 的值登录被拒（ERROR 1045，using password: YES），**已失效**；其中 root 的值仍可登录，**仍可用**；文件中其余账号的值未逐个验证，使用前需实测。
+- 本地运维临时文件 `%TEMP%\esf-newbox.pwd`、`%TEMP%\esf-jump\esfops.pwd` 需随轮换更新并在收尾时清理。
+- 会话中曾出现过的明文密码已通过 KB 规则禁止再记录；如需使用，按上表到对应文件读取，不要从本文档或聊天记录取。
 
 ## 系统账号
 
@@ -52,3 +58,7 @@ updated: 2026-11-08T04:40:00+08:00
 2. 删除老机 RDP 保存凭据（`cmdkey /delete:...`）与 `%TEMP%` 下的密码文件。
 3. 轮换 `esf_app` / `esf_amxx` / `esf_backup` 密码，并同步 `.env` 与 `amxx.cfg`。（2026-11-09 已执行一轮，见 log）
 4. 确认 `C:\esf\CREDENTIALS.txt` 的 ACL 只给 Administrators。
+5. **生产库密码轮换（2026-12-09，P0，待执行）**：生产库的 `root` 与三个数据库账号（`esf_app` / `esf_amxx` / `esf_backup`）密码在聊天中被截图/粘贴泄露，需全部轮换。
+   - 轮换时同步：新机 `C:\esf\server\.env`（DB_PASSWORD）、新机 `C:\esf\backup\backup.cnf`、两台游戏服 `esf\addons\amxmodx\configs\amxx.cfg`（platform_sql_pass / ranked_sql_pass），并更新 `C:\esf\CREDENTIALS.txt`（更新其顶部时间戳，使其晚于本次轮换）。
+   - 轮换后验证：两机 `/api/health` db=up；`esf_backup` 手动跑备份脚本通过；两服 A2S 在线、心跳恢复；旧密码登录应被拒。
+   - 本条只记「哪个账号、存放在哪、是否失效」，不记录任何密码明文或片段。

@@ -71,12 +71,15 @@ QQ 邮箱授权码获取：QQ 邮箱网页 → 设置 → 账户 → POP3/IMAP/S
 
 ## 密钥轮换（2026-11-09）
 
-- esf_app（API 连库）：已轮换；新密码只写在两台机 C:\esf\server\.env 的 DB_PASSWORD，以及新机 C:\esf\CREDENTIALS.txt（ACL 只留 SYSTEM/Administrators）。
+- esf_app（API 连库）：已轮换；现行值以两台机 C:\esf\server\.env 的 DB_PASSWORD 为准（该文件 ACL 只留 SYSTEM/Administrators）；新机 C:\esf\CREDENTIALS.txt 里的副本已于 2026-11-09 轮换后过期，见下条。
 - esf_backup（备份账号）：已轮换；同步改写 C:\esf\backup\backup.cnf，手动跑 ackup-db.ps1 通过（size=184982，sha256=9fc58449…）。
 - esf_amxx（两服插件连库）：已轮换；两服 esf\addons\amxmodx\configs\amxx.cfg 的 platform_sql_pass/
 anked_sql_pass 已替换（备份 mxx.cfg.bak-rotate-20261109），杀 rehlds 后 HLSM 重启，mxx_builds 心跳 21:26:18 恢复、两服 A2S 在线。
 - 轮换后验证：两机 /api/health db=up；登录接口错误码正常（401）；server_status 两服 online=1。
-- 密码不再出现在聊天/文档/KB；查当前值只从 C:\esf\CREDENTIALS.txt 读。
+- 密码不再出现在聊天/文档/KB。
+- **查当前值以各机现行配置文件为准，不要以 CREDENTIALS.txt 为准**：esf_app 看新机 C:\esf\server\.env 的 DB_PASSWORD；esf_backup 看新机 C:\esf\backup\backup.cnf；esf_amxx 看两台游戏服 esf\addons\amxmodx\configs\amxx.cfg。
+- C:\esf\CREDENTIALS.txt 已过期（2026-12-09 实测）：文件顶部更新时间为 2026-11-07，早于 2026-11-09 的密码轮换；其中 esf_backup 的值登录被拒（ERROR 1045，using password: YES），**已失效**；其中 root 的值仍可登录，**仍可用**；文件中其余账号的值未逐个验证，使用前必须实测。该文件在下次轮换时应一并更新（见 accounts-secrets 轮换清单第 5 条）。
+- 待办（2026-12-09）：生产库 root 与三个数据库账号的密码在聊天中泄露，需轮换，并同步 .env / backup.cnf / 两服 amxx.cfg / CREDENTIALS.txt（详见 accounts-secrets 轮换清单第 5 条）。
 
 ## 0.4.16：两步验证、设备会话、密码强度、安全头
 
