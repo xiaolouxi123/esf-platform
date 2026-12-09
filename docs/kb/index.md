@@ -2,7 +2,7 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-12-09T16:25:00+08:00
+updated: 2026-12-09T18:45:00+08:00
 ---
 
 # ESF 平台知识库
@@ -37,6 +37,10 @@ updated: 2026-12-09T16:25:00+08:00
 | [[engine-mode]] | 新引擎（ESF Engine 1.0）：无 hl.exe，参数写 `engine.cfg` 的 `Launcher=` 行 |
 | [[launch-compat]] | 启动兼容包（0.5.1）：重试、无窗口检测与 no_hl 回退、兼容模式、诊断包 |
 | [[design-language-2026-12]] | 设计语言收口（方向 A）：令牌接管、行动色唯一、浮层三原语、逐页纯色舞台、空态统一、聚焦态 |
+| [[hero-visuals-2026-12]] | 新背景与主视觉（深色舞台 + 琥珀微光）：登录/注册/大厅 hero 各一套独立素材、占位素材盘点 |
+| [[emblem-super-2026-12]] | 徽标重设计（龙珠超元素）：三版候选与拍板、mark-super.webp、顶栏底座改深色 |
+| [[brand-dragon-2026-12]] | 顶栏神龙动画：brand-dragon.mp4、无缝循环、宽度自适应、不压导航 |
+| [[handover-review-2026-12]] | 设计四轮成果 · 审核版交接清单：改动/素材/截图/审核版位置/缺失项/待拍板 |
 | [[kb-policy]] | 本知识库自身的位置与维护规则 |
 | [[servers]] | 三台服务器清单：角色、路径、服务、任务、端口 |
 | [[accounts-secrets]] | 账号、凭据存放位置、授权与轮换待办（不写明文密码） |
