@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-09T18:52:08+08:00
+updated: 2026-12-09T19:15:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-09 · **修复两份 KB 文档里被转义吃掉的 6 处控制字符 + 新增文档控制字符守门扫描（未发版）**：[[account-security]] 与 [[maintenance-channel]] 各有 3 处 Windows 路径/命令里的「反斜杠 + 字母」在 `b978bba`（2026-11-09）落库时被写成了单个控制字节——`\b`→0x08（`\backup-db.ps1`）、`\a`→0x07（`\amxx.cfg.bak-rotate-20261109`、`\amxx_builds`）、`\f`→0x0C（`\for /r` 两处、`\failed/124`），根因是内容经过 shell/PowerShell 文本管道、转义序列被解释掉。修法按「补回反斜杠 + 字母」而非删字节处理（用编辑器工具改，未走文本管道），修完 `amxx_builds`、`backup-db.ps1`、`amxx.cfg.bak-rotate` 三个标识符可正常 grep 到。新增 `scripts/check-control-chars.cjs`（根 `scripts/` 下，与既有 `check-versions.cjs` 同级同惯例），扫描 `docs/**/*.md` 与仓库根目录 `*.md` 的 C0 控制字节（0x00-0x1F，仅放行 Tab 0x09 / LF 0x0A / CR 0x0D，DEL 0x7F 也算异常），命中即 exit 1；已挂进 `.github/workflows/ci.yml` 的 `launcher` job（`node ../scripts/check-control-chars.cjs`），本地同命令可跑。**只改文档与 CI/脚本，未动产品代码、未改 git 历史、未 push、未发版、未打 tag。**
 
 - 2026-12-09 · **段位勋章：设计副本对齐已发布组件 + 复验证据入库 + 临时脚本收敛（未发版）**：`design/rank-dragon-2026-12/RankMedal.jsx`（此前入库的是缺背面龙珠贴图的旧版）同步为与 v0.6.66 已发布组件 `esf-launcher/src/components/RankMedal.jsx` **逐字节一致**（blob `76acff1…`、SHA256 `3FC11BD1…E369B3B`）——**产品代码 `esf-launcher/src/**` 一字未改**。临时验证脚本只留 `verify-final.cjs`（已覆盖原 `verify-capture.cjs` 的全部场景，96px 无战绩空状态与 RankTip 都在内），并把脚本里写死的本机绝对路径改成 `path.resolve(__dirname, '..', '..', 'esf-launcher')`；`verify-capture.cjs` 已删除。12-06 那次复验的两份 JSON 报告原在被 gitignore 的 `shots/` 里（换机查不到），现归档进 `docs/kb/evidence/`（行号可查，[[rank-medal]] 已给出引用）。**未发版、未 push、未打 tag。**
 

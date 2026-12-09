@@ -2,7 +2,7 @@
 title: 知识库自身的规则（为什么在这里、怎么维护）
 category: decision
 tags: [kb, process]
-updated: 2026-11-30T07:10:00+08:00
+updated: 2026-12-09T19:15:00+08:00
 ---
 
 # 知识库规则
@@ -22,6 +22,7 @@ updated: 2026-11-30T07:10:00+08:00
 5. 页面保持短：只写"决定 + 理由 + 数字 + 坑"，过程细节留在 git 历史与提交信息里。
 6. 内容与代码/线上冲突时以现场为准，并把 KB 改对。
 7. 不再为每个版本/阶段新建 HANDOFF/PLAN；阶段性文档完成后，结论并入 HANDOFF + CHANGELOG + [[current-state]]，原文归档。
+8. 改本库文档**只用编辑器工具**（edit/write），**不要走 shell/PowerShell 文本管道**——2026-11-09 那批 `\b`/`\a`/`\f` 就是被管道转义吃成 0x08/0x07/0x0C 的，路径里的字母会凭空消失。改完跑 `node scripts/check-control-chars.cjs`（CI 里已挂在 `launcher` job），扫 `docs/**/*.md` 的 C0 控制字节，命中就 exit 1；发现被吃掉的字节要**补回「反斜杠 + 字母」**，不要直接删字节。
 
 ## 单页模板
 

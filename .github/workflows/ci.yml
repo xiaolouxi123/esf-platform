@@ -23,6 +23,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node ../scripts/check-versions.cjs
+      - run: node ../scripts/check-control-chars.cjs
 
   server:
     runs-on: ubuntu-latest
