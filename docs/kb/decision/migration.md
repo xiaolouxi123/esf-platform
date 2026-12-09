@@ -180,6 +180,15 @@ SELECT VERSION() AS version;
 > 取证说明：这三条在**纯文本抽取**里拿不到（官方页面的表格被抽取器丢掉、正文被截断在约 13.9KB），
 > 是用浏览器渲染该页后逐字读表格与段落得到的；核对时请在浏览器里打开上面三个 URL，
 > §17.12.1 的表格在小节 "Index Operations" 下的 **Table 17.16**。
+>
+> 三处原文的**官方页面截图**已存档在 `docs/kb/evidence/`，对应关系与复核办法见
+> `docs/kb/evidence/README-mysql-online-ddl.md`：
+>
+> - `mysql-17.12.1-table-17.16-index-operations.png` —— §17.12.1 的 **Table 17.16 整表**
+>   （表头含 "Permits Concurrent DML" 列，第一行 "Creating or adding a secondary index"）。
+> - `mysql-17.12.1-concurrent-dml-note.png` —— §17.12.1 Syntax and Usage Notes 的
+>   "The table remains available for read and write operations while the index is being created."
+> - `mysql-15.1.9-lock-clause.png` —— §15.1.9 的 LOCK 子句原文，含 `LOCK = NONE` 那条。
 
 结论：`ALGORITHM=INPLACE, LOCK=NONE` 加唯一索引允许并发 DML，官方文档覆盖整个 8.0 系列，
 生产 8.0.29 与本地 8.0.40 在这一点上没有差异。本地 8.0.40 实测该语句被接受（migrate 建索引成功）。

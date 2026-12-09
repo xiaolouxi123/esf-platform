@@ -13,7 +13,7 @@
 |---|---|---|---|
 | `mysql-17.12.1-table-17.16-index-operations.png` | https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html | §17.12.1 Index Operations，**Table 17.16 Online DDL Support for Index Operations** | 整张表六行；表头 Operation / Instant / In Place / Rebuilds Table / **Permits Concurrent DML** / Only Modifies Metadata；第一行 `Creating or adding a secondary index | No | Yes | No | Yes | No` |
 | `mysql-17.12.1-concurrent-dml-note.png` | 同上 | §17.12.1 Syntax and Usage Notes | 散文句 "The table remains available for read and write operations while the index is being created." |
-| `mysql-15.1.9-lock-clause.png` | https://dev.mysql.com/doc/refman/8.0/en/alter-table.html | §15.1.9 ALTER TABLE Statement，"The parameters for the LOCK clause are:" | 四种取值的原文，其中 `LOCK = NONE` → "If supported, permit concurrent reads and writes. **Otherwise, an error occurs.**" |
+| `mysql-15.1.9-lock-clause.png` | https://dev.mysql.com/doc/refman/8.0/en/alter-table.html | §15.1.9 ALTER TABLE Statement，"The parameters for the LOCK clause are:" | `LOCK = NONE` / `LOCK = SHARED` / `LOCK = EXCLUSIVE` 三条原文（`LOCK = DEFAULT` 的正文在上一屏，只露出末尾一句）；其中 `LOCK = NONE` → "If supported, permit concurrent reads and writes. **Otherwise, an error occurs.**" |
 
 ## 结论对应的原文
 
@@ -26,7 +26,7 @@
   `LOCK = NONE` → "If supported, permit concurrent reads and writes. Otherwise, an error occurs."
   对照 `LOCK = DEFAULT` → "...Permit concurrent reads and writes if supported. If not, permit
   concurrent reads if supported. If not, enforce exclusive access."（DEFAULT 才是会降级的那一个，
-  NOME 不会）。
+  NONE 不会）。
 
 - **为什么必须先查重**（§17.12.8 Online DDL Limitations）：
   "...it is possible to encounter a duplicate key entry error (ERROR 1062 (23000): Duplicate entry),

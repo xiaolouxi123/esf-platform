@@ -52,6 +52,12 @@
 --     生产是 MySQL 8.0.29，本地是 8.0.40：上面的官方结论覆盖整个 8.0 系列，但**上线前仍要**
 --     在生产同版本手工执行一次带同样子句的 ALTER 验证（见 docs/kb/decision/migration.md）。
 --
+--     上述三处原文的官方页面截图存档在 docs/kb/evidence/（对应关系见同目录的
+--     README-mysql-online-ddl.md）：
+--       mysql-17.12.1-table-17.16-index-operations.png —— §17.12.1 的 Table 17.16 整表
+--       mysql-17.12.1-concurrent-dml-note.png         —— §17.12.1 的并发读写散文句
+--       mysql-15.1.9-lock-clause.png                   —— §15.1.9 的 LOCK 子句原文
+--
 -- 注意：注销账号的 game_name 必须每条唯一。注销流程（server/src/routes/admin.js）写的是
 --       CONCAT('已注销账号_', id, '_', 随机后缀)，不能写常量 —— 常量会让第二个注销账号
 --       撞 ER_DUP_ENTRY，管理台注销功能对第二个及以后的账号直接不可用。
