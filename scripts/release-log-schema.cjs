@@ -111,6 +111,13 @@ function validateRecord(rec, vocab, opts = {}) {
       if (typeof st.source !== 'string' || !SOURCES.includes(st.source)) {
         push(`${at}.source 缺失或不是 ${SOURCES.join('/')}`);
       }
+      // 时间顺序：结束不得早于开始；起止时间不得落在未来
+      if (isIso(st.startedAt) && isIso(st.endedAt) && Date.parse(st.endedAt) < Date.parse(st.startedAt)) {
+        push(`${at}.endedAt 早于 startedAt`);
+      }
+      if (isIso(st.endedAt) && Date.parse(st.endedAt) > Date.now()) {
+        push(`${at}.endedAt 落在未来（${st.endedAt}），不应记录尚未发生的结束时间`);
+      }
     });
   }
 

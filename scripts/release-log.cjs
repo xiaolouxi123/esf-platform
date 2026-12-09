@@ -231,15 +231,47 @@ function cmdStage(positional, flags) {
   if (flags['duration-sec'] !== undefined) {
     const n = Number(flags['duration-sec']);
     if (!Number.isFinite(n) || n < 0) die('--duration-sec 必须是非负数字');
-    const startedAt = open ? entry.startedAt : NOW();
-    const endedAt = new Date(Date.parse(startedAt) + n * 1000).toISOString();
-    if (open) {
-      entry.endedAt = endedAt;
+    const nowMs = Date.now();
+    if (entry) {
+      // 已有该阶段的记录：就地修正，绝不追加第二条。
+      // 追加会造成同一阶段重复，且按「现在 + N」算出的结束时间会落到未来。
       entry.durationSec = n;
       entry.source = 'manual';
-    } else {
-      rec.stages.push({ name: stageName, startedAt: startedAt, endedAt: endedAt, durationSec: n, source: 'manual' });
+      if (entry.endedAt == null) {
+        const candidate = Date.parse(entry.startedAt) + n * 1000;
+        if (candidate <= nowMs) {
+          entry.endedAt = new Date(candidate).toISOString();
+        } else {
+          entry.endedAt = new Date(nowMs).toISOString();
+          console.warn('[release-log] 注意：填入的耗时 ' + n + ' 秒超过该阶段开始后到现在的用时，'
+            + '结束时间取当前时刻；耗数值以填入值为准。');
+        }
+      } else {
+        const real = Math.round((Date.parse(entry.endedAt) - Date.parse(entry.startedAt)) / 1000);
+        if (real !== n) {
+          console.warn('[release-log] 注意：阶段「' + stageName + '」已有实测起止时间（' + real + ' 秒），'
+            + '本次只把耗数值改为 ' + n + ' 秒（source=manual），起止时间保持原样。');
+        }
+      }
+      savePending(paths, rec);
+      console.log('已人工补填 ' + id + ' 阶段「' + stageName + '」耗时 ' + n + ' 秒（就地更新已有阶段记录，未新增）');
+      return 0;
     }
+    // 该阶段还没有记录：新增一条，起止时间落在「本次发布开始」到「现在」之间，绝不落在未来。
+    const startedAt = Math.max(Date.parse(rec.startedAt) || nowMs, nowMs - n * 1000);
+    let endedAt = startedAt + n * 1000;
+    if (endedAt > nowMs) {
+      endedAt = nowMs;
+      console.warn('[release-log] 注意：填入的耗时 ' + n + ' 秒超出本次发布开始到现在的时长，'
+        + '结束时间取当前时刻；耗数值以填入值为准。');
+    }
+    rec.stages.push({
+      name: stageName,
+      startedAt: new Date(startedAt).toISOString(),
+      endedAt: new Date(endedAt).toISOString(),
+      durationSec: n,
+      source: 'manual',
+    });
     savePending(paths, rec);
     console.log('已人工补填 ' + id + ' 阶段「' + stageName + '」耗时 ' + n + ' 秒');
     return 0;
@@ -413,6 +445,24 @@ function cmdFinish(positional, flags) {
   }
   if (flags['online-at-start'] !== undefined) {
     rec.onlineAtStart = flags['online-at-start'] === true || flags['online-at-start'] === 'true';
+  }
+  // 人工补填的阶段（source=manual）起止时间归位到本次发布的时间窗内：
+  // 补录历史发布时，填入的耗时可能超出墙钟时长，时间戳不能落到发布结束之后。
+  // 耗数值本身不变（那是要统计的量），只校正时间戳。
+  if (rec.startedAt && rec.endedAt) {
+    const winStart = Date.parse(rec.startedAt);
+    const winEnd = Date.parse(rec.endedAt);
+    for (const st of rec.stages) {
+      if (st.source !== 'manual' || !Number.isFinite(st.durationSec)) continue;
+      let end = Date.parse(st.endedAt);
+      if (!Number.isFinite(end)) continue;
+      if (end > winEnd) end = winEnd;
+      if (end < winStart) end = winStart;
+      let begin = end - st.durationSec * 1000;
+      if (begin < winStart) begin = winStart;
+      st.endedAt = new Date(end).toISOString();
+      st.startedAt = new Date(begin).toISOString();
+    }
   }
   const errs = S.validateRecord(rec, vocab);
   if (errs.length) {
@@ -698,19 +748,28 @@ function buildAnalysis(records, opts) {
     });
   }
 
-  // 意外代价占比 =（实际总时长 − 各阶段基线中位）÷ 总时长
+  // 意外代价占比 =（实际总时长 − 各阶段基线中位之和）÷ 实际总时长
+  // 取值口径：结果下限钳制在 -100%（即「实际总时长比阶段基线快 100% 以上」）。
+  // 人工补填的耗时可能大于记录墙钟时长，此时原始比值会是无意义的大幅负值，
+  // 钳制后只表达方向，不再放大失真幅度。
+  const UNEXPECTED_FLOOR = -1;
   const stageBaseline = new Map();
   stageRows.forEach((row) => {
     if (Number.isFinite(row.median)) stageBaseline.set(row.name, row.median);
   });
   const baselineSum = [...stageBaseline.values()].reduce((a, b) => a + b, 0);
   const unexpectedRatios = [];
+  let unexpectedClamped = 0;
   valid.forEach((rec) => {
     const d = totalSec(rec);
     if (!Number.isFinite(d) || baselineSum <= 0) return;
-    unexpectedRatios.push((d - baselineSum) / d);
+    const raw = (d - baselineSum) / d;
+    if (raw < UNEXPECTED_FLOOR) unexpectedClamped += 1;
+    unexpectedRatios.push(Math.max(raw, UNEXPECTED_FLOOR));
   });
   const unexpected = stats(unexpectedRatios);
+  unexpected.clampedCount = unexpectedClamped;
+  unexpected.floor = UNEXPECTED_FLOOR;
   const rawDowntimeShare = total.sum ? downtime.sum / total.sum : null;
   const downtimeShare = rawDowntimeShare == null ? null : Math.min(1, rawDowntimeShare);
   const downtimeShareOver = rawDowntimeShare != null && rawDowntimeShare > 1;
@@ -830,6 +889,8 @@ function buildAnalysis(records, opts) {
     sampleSize: sampleSize,
     insufficient: insufficient,
     notes: notes,
+    sourceLabel: o.sourceLabel || 'docs/kb/release/releases.jsonl',
+    sourceNote: o.sourceNote || '',
     valid: valid,
     total: total,
     downtime: downtime,
@@ -876,8 +937,9 @@ function renderReport(a) {
   L.push('');
   L.push('# 发布耗时与发布时间分析');
   L.push('');
-  L.push('数据来源：' + (a.sampleSize ? 'docs/kb/release/releases.jsonl' : '（暂无记录）')
-    + '，共 ' + a.sampleSize + ' 条发布记录。示例记录（docs/kb/release/examples/）不参与统计。');
+  L.push('数据来源：' + a.sourceLabel
+    + '，共 ' + a.sampleSize + ' 条发布记录。'
+    + (a.sourceNote || '示例记录（docs/kb/release/examples/）不参与统计。'));
   L.push('');
   if (a.notes.length) {
     L.push('> **' + a.notes.join(' ') + '**');
@@ -900,6 +962,14 @@ function renderReport(a) {
   L.push('| 意外代价占比（实际 − 阶段基线中位）/ 总时长 | '
     + (a.unexpected.n ? Math.round(a.unexpected.avg * 100) + '%' : '—') + ' |');
   L.push('| 失败涉及的重跑次数 | ' + a.rerunCount + ' |');
+  L.push('');
+  L.push('- 意外代价占比口径：（该次发布实际总时长 − 各阶段历史中位耗时之和）÷ 该次发布实际总时长；'
+    + '结果**下限钳制在 -100%**（表示实际总时长比阶段基线快 100% 以上）。'
+    + '人工补填的阶段耗时若大于记录墙钟时长，原始比值会是大幅负值（无实际意义），钳制后只表达方向。');
+  if (a.unexpected.clampedCount) {
+    L.push('- 本次有 ' + a.unexpected.clampedCount + ' 条记录触发了下限钳制（人工补填耗时合计大于该次发布墙钟时长），'
+      + '这些记录的意外代价占比按 -100% 计。');
+  }
   L.push('');
 
   L.push('## 2. 阶段耗时分布');
@@ -1081,7 +1151,19 @@ function cmdAnalyze(flags) {
     const n = Number(flags.last);
     if (Number.isFinite(n) && n > 0) picked = records.slice(-n);
   }
-  const a = buildAnalysis(picked, { badLines: res.bad });
+  const rel = (p) => {
+    const abs = path.resolve(p);
+    const relToRoot = path.relative(S.ROOT, abs);
+    return relToRoot && !relToRoot.startsWith('..') ? relToRoot.replace(/\\/g, '/') : abs;
+  };
+  const isDefaultSource = path.resolve(paths.records) === path.resolve(S.DEFAULT_DIR, 'releases.jsonl');
+  const a = buildAnalysis(picked, {
+    badLines: res.bad,
+    sourceLabel: rel(paths.records),
+    sourceNote: isDefaultSource
+      ? '示例记录（docs/kb/release/examples/）不参与统计。'
+      : '本次分析读的是指定的记录文件（非默认的 docs/kb/release/releases.jsonl）；示例记录同样不参与统计。',
+  });
   const outFile = typeof flags.out === 'string' ? path.resolve(flags.out) : paths.report;
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, renderReport(a), 'utf8');
