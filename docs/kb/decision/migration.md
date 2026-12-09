@@ -133,6 +133,9 @@ SELECT VERSION() AS version;
   需要用户拍板怎么改（建议 `UPDATE users SET game_name = CONCAT('已注销账号_', id)
   WHERE game_name = '已注销账号'` —— 只动已注销的行，不碰真实玩家昵称）。
   本次**不代用户执行**，语句写在这里供用户自己跑。
+  执行前先确认新昵称没被真人占用（真人昵称最长 16 字符，理论上可以取到 `已注销账号_5` 这种）：
+  `SELECT id, username, game_name FROM esf_platform.users WHERE game_name IN (SELECT CONCAT('已注销账号_', id) FROM esf_platform.users WHERE game_name = '已注销账号');`
+  有结果就换成别的后缀，别把真人昵称顶掉。
 
 ### 加唯一索引会不会锁表（DDL 结论）
 
