@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
-import { Drawer } from './Overlay';
+import { Modal } from './Overlay';
 import { isStaff } from '../lib/format';
 import { FONT_SCALES, readUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 
@@ -10,6 +10,23 @@ import { FONT_SCALES, readUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
  * 平台地址、数据目录这类开发向内容只对 staff（运营/管理员/所有者）展示。
  */
 const AVATAR_CHOICES = ['🐉', '🔥', '⚡', '🛡️', '🐒', '🥋', '💫', '👑'];
+
+// 2026-12-09 设置弹层宫格：现有设置项正好 9 个分区，3×3 整除成方阵，不留零头卡片。
+// 每个分区原有的字段与操作一个都不少，只是入口从「顶部胶囊导航」换成「宫格卡片」。
+const SETTING_SECTIONS = [
+  { id: 'game', icon: 'map', label: '游戏目录', desc: 'hl.exe 与模组目录' },
+  { id: 'conn', icon: 'wifi', label: '平台连接', desc: '后端地址与服务器标识' },
+  { id: 'sound', icon: 'bell', label: '音效', desc: '界面提示音开关' },
+  { id: 'render', icon: 'settings', label: '画面与渲染', desc: '渲染模式与分辨率' },
+  { id: 'look', icon: 'spark', label: '外观', desc: '字号与动效' },
+  { id: 'compat', icon: 'power', label: '启动兼容', desc: '兼容模式与诊断包' },
+  { id: 'security', icon: 'shield', label: '账号安全', desc: '邮箱 · 密码 · 两步验证' },
+  { id: 'account', icon: 'user', label: '账号', desc: '头像与游戏昵称' },
+  { id: 'about', icon: 'help', label: '关于', desc: '版本与更新' },
+];
+
+// 关闭时先播出场动画，动画结束才通知父级卸载
+const MODAL_CLOSE_MS = 200;
 
 const RENDER_MODES = [
   { key: 'auto', label: '自动', desc: '跟随游戏内视频设置' },
@@ -119,42 +136,24 @@ export default function SettingsDrawer({
     onSave?.(next);
   };
   const [busy, setBusy] = useState(false);
-  const [openSections, setOpenSections] = useState(() => {
-    try {
-      const raw = localStorage.getItem('esf:settings:open');
-      if (raw) return new Set(JSON.parse(raw));
-    } catch {
-      /* 存储不可用时用默认展开 */
-    }
-    return new Set(['game', 'conn', 'sound']);
-  });
-  const toggleSection = (id) =>
-    setOpenSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      try {
-        localStorage.setItem('esf:settings:open', JSON.stringify([...next]));
-      } catch {
-        /* 忽略存储失败 */
-      }
-      return next;
-    });
+  // 2026-12-09 设置重做成弹层：宫格导航（view=grid）+ 分区详情（view=section）两段式
+  const [view, setView] = useState('grid');
+  const [activeId, setActiveId] = useState(null);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+
+  // 关闭走一次出场动画，动画结束才让父级卸载
+  const requestClose = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    window.setTimeout(() => onClose?.(), MODAL_CLOSE_MS);
+  };
+
   const sectionProps = (id) => ({
-    className: `drawer-section${openSections.has(id) ? '' : ' is-collapsed'}${id === 'about' ? ' drawer-section--muted' : ''}`,
+    className: `drawer-section settings-section${activeId === id ? '' : ' is-hidden'}${id === 'about' ? ' drawer-section--muted' : ''}`,
+    'data-section': id,
     id: `set-${id}`,
-  });
-  const sectionHead = (id) => ({
-    onClick: () => toggleSection(id),
-    'aria-expanded': openSections.has(id),
-    role: 'button',
-    tabIndex: 0,
-    onKeyDown: (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        toggleSection(id);
-      }
-    },
   });
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [nameDraft, setNameDraft] = useState(user?.gameName || '');
@@ -432,7 +431,7 @@ export default function SettingsDrawer({
         localServerKey: draft.localServerKey?.trim() || 'fcx-1v1-1',
       });
       toast('设置已保存', 'ok');
-      onClose();
+      requestClose();
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -440,33 +439,20 @@ export default function SettingsDrawer({
     }
   };
 
-  const scrollToSection = (id) => {
-    setOpenSections((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev).add(id);
-      try {
-        localStorage.setItem('esf:settings:open', JSON.stringify([...next]));
-      } catch {
-        /* 忽略存储失败 */
-      }
-      return next;
-    });
-    const el = document.getElementById(`set-${id}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   return (
-    <Drawer
+    <Modal
       open
+      closing={closing}
       title="平台设置"
       icon="settings"
+      className="modal--settings"
       ariaLabel="平台设置"
-      onClose={onClose}
+      onRequestClose={requestClose}
       footer={
         <>
-          <span className="drawer-foot-note">设置保存在本机，换机需重新配置</span>
-          <div className="drawer-foot-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <span className="modal-foot-note">设置保存在本机，换机需重新配置</span>
+          <div className="modal-foot-actions">
+            <button type="button" className="btn btn-ghost" onClick={requestClose}>
               取消
             </button>
             <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
@@ -476,27 +462,42 @@ export default function SettingsDrawer({
         </>
       }
     >
-          <div className="setting-chips" role="tablist" aria-label="设置分区">
-            {[
-              ['game', 'map', '游戏目录'],
-              ['conn', 'wifi', '平台连接'],
-              ['sound', 'bell', '音效'],
-              ['render', 'settings', '画面与渲染'],
-              ['look', 'spark', '外观'],
-              ['compat', 'power', '启动兼容'],
-              ['security', 'shield', '账号安全'],
-              ['account', 'user', '账号'],
-              ['about', 'help', '关于'],
-            ].map(([id, icon, label]) => (
-              <button key={id} type="button" className="setting-chip" onClick={() => scrollToSection(id)}>
-                <Icon name={icon} size={14} />
-                <span>{label}</span>
+          {view === 'grid' ? (
+            <div className="settings-grid" role="group" aria-label="设置分区">
+              {SETTING_SECTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="settings-grid-card"
+                  onClick={() => {
+                    setActiveId(item.id);
+                    setView('section');
+                  }}
+                >
+                  <span className="settings-grid-icon">
+                    <Icon name={item.icon} size={17} />
+                  </span>
+                  <b>{item.label}</b>
+                  <small>{item.desc}</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="settings-detail-head">
+              <button
+                type="button"
+                className="settings-back"
+                data-act="settings-back"
+                onClick={() => setView('grid')}
+              >
+                <Icon name="chevronLeft" size={15} />
+                全部设置
               </button>
-            ))}
-          </div>
+            </div>
+          )}
           
           <section {...sectionProps('game')}>
-            <h3 {...sectionHead('game')}>游戏目录</h3>
+            <h3>游戏目录</h3>
             <p className="drawer-hint">启动器需要知道 hl.exe 和 esf 模组文件夹的位置。</p>
 
             <div className="path-box">
@@ -526,7 +527,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('conn')}>
-            <h3 {...sectionHead('conn')}>平台连接</h3>
+            <h3>平台连接</h3>
             <p className="drawer-hint">后端地址由平台统一维护，玩家不需要填写。</p>
 
             <div className="path-box">
@@ -558,7 +559,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('sound')}>
-            <h3 {...sectionHead('sound')}>音效</h3>
+            <h3>音效</h3>
             <p className="drawer-hint">界面点击、切页、匹配与结算的提示音；关闭后完全静音。</p>
             <label className="field field--row">
               <span className="field-label">界面音效</span>
@@ -579,7 +580,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('look')}>
-            <h3 {...sectionHead('look')}>外观</h3>
+            <h3>外观</h3>
             <p className="drawer-hint">只影响启动器界面，不改游戏画面；保存在本机，换机器要重新设置。</p>
             <div className="look-block">
               <span className="field-label">界面字号</span>
@@ -615,7 +616,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('render')}>
-            <h3 {...sectionHead('render')}>画面与渲染</h3>
+            <h3>画面与渲染</h3>
             <p className="drawer-hint">进游戏黑屏、花屏或崩溃时，换一种渲染模式或降一档分辨率，不用改游戏文件。</p>
             <div className="render-mode-grid">
               {RENDER_MODES.map((mode) => (
@@ -678,7 +679,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('compat')}>
-            <h3 {...sectionHead('compat')}>启动兼容</h3>
+            <h3>启动兼容</h3>
             <p className="drawer-hint">老电脑上游戏“起来了但没窗口”时打开：窗口化 800×600 + OpenGL + 固定堆大小。</p>
             <label className="field field--row">
               <span className="field-label">兼容模式（窗口化）</span>
@@ -715,7 +716,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('security')}>
-            <h3 {...sectionHead('security')}>账号安全</h3>
+            <h3>账号安全</h3>
             <p className="drawer-hint">绑定邮箱后，忘记密码可以自助重置，不用再找管理员。</p>
 
             <div className="path-box">
@@ -958,7 +959,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('account')}>
-            <h3 {...sectionHead('account')}>账号</h3>
+            <h3>账号</h3>
             <p className="drawer-hint">头像会显示在标题栏、在线列表和大厅频道里。</p>
 
             <div className="avatar-picker">
@@ -1053,7 +1054,7 @@ export default function SettingsDrawer({
           </section>
 
           <section {...sectionProps('about')}>
-            <h3 {...sectionHead('about')}>关于</h3>
+            <h3>关于</h3>
             <dl className="kv">
               <div>
                 <dt>启动器</dt>
@@ -1192,6 +1193,6 @@ export default function SettingsDrawer({
               </button>
             )}
           </section>
-    </Drawer>
+    </Modal>
   );
 }

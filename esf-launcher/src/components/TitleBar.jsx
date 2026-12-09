@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { isStaff, roleLabel } from '../lib/format';
-import coreMark from '../assets/mark-super.webp';
 import dragonLoop from '../assets/brand-dragon.mp4';
 import dragonPoster from '../assets/brand-dragon-poster.webp';
 
@@ -24,8 +23,9 @@ export default function TitleBar({
   const staff = isStaff(user?.role);
   const brandRef = useRef(null);
   const navRef = useRef(null);
-  // 2026-12-09 顶栏神龙动画：宽度按「徽标右缘 → 导航左缘」自适应，绝不压到导航按钮
-  const [dragonBox, setDragonBox] = useState({ left: 45, width: 0 });
+  // 2026-12-09 顶栏神龙动画：顶栏徽章已移除，神龙从品牌文字左缘起画（龙在品牌文字前层），
+  // 宽度按「品牌文字左缘 → 导航左缘」自适应，绝不压到导航按钮
+  const [dragonBox, setDragonBox] = useState({ left: 0, width: 0 });
   const [motionOff, setMotionOff] = useState(Boolean(reduceMotion));
 
   // 「关闭动效」有三条来源：设置开关（.app-root.is-static-motion）、系统偏好、调用方传入的 prop
@@ -49,13 +49,11 @@ export default function TitleBar({
     const measure = () => {
       const brand = brandRef.current;
       if (!brand) return;
-      const mark = brand.querySelector('.brand-mark');
       const b = brand.getBoundingClientRect();
-      const markRight = mark ? mark.getBoundingClientRect().right : b.left + 45;
       const nav = navRef.current;
-      const limit = nav ? nav.getBoundingClientRect().left - 8 : b.right + 120;
-      const width = Math.max(0, Math.min(216, Math.round(limit - markRight)));
-      setDragonBox({ left: Math.round(markRight - b.left), width });
+      const limit = nav ? nav.getBoundingClientRect().left - 10 : b.right + 120;
+      const width = Math.max(0, Math.min(216, Math.round(limit - b.left)));
+      setDragonBox({ left: 0, width });
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -88,35 +86,27 @@ export default function TitleBar({
   return (
     <header className={`titlebar${minimal ? ' titlebar--minimal' : ''}`}>
       <div className="brand" ref={brandRef}>
-        <span className="brand-mark">
-          <img src={coreMark} alt="" />
-        </span>
         <span className="brand-text">
           <b>ESF PLATFORM</b>
           <small>DRAGON BALL · ONLINE</small>
         </span>
         {dragonBox.width > 60 ? (
-          motionOff ? (
-            <img
-              className="brand-dragon brand-dragon--still"
-              src={dragonPoster}
-              style={{ left: dragonBox.left, width: dragonBox.width }}
-              alt=""
-              aria-hidden="true"
-            />
-          ) : (
-            <video
-              className="brand-dragon"
-              src={dragonLoop}
-              poster={dragonPoster}
-              style={{ left: dragonBox.left, width: dragonBox.width }}
-              autoPlay
-              loop
-              muted
-              playsInline
-              aria-hidden="true"
-            />
-          )
+          <span className="brand-dragon-stage" style={{ left: dragonBox.left, width: dragonBox.width }}>
+            {motionOff ? (
+              <img className="brand-dragon brand-dragon--still" src={dragonPoster} alt="" aria-hidden="true" />
+            ) : (
+              <video
+                className="brand-dragon"
+                src={dragonLoop}
+                poster={dragonPoster}
+                autoPlay
+                loop
+                muted
+                playsInline
+                aria-hidden="true"
+              />
+            )}
+          </span>
         ) : null}
       </div>
 

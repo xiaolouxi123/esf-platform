@@ -131,6 +131,58 @@ export function Drawer({
 }
 
 /**
+ * 居中弹层（带进出场动画）。
+ *
+ * 2026-12-09 设置抽屉重做时新增：原来的设置抽屉是右侧滑出的 Drawer，
+ * 关掉靠父组件卸载，没有出场动画；这里换成像 Sheet 一样居中的 Modal，
+ * closing=true 时播出场动画，动画结束后调用方再卸载。
+ */
+export function Modal({
+  open = false,
+  closing = false,
+  title = '',
+  icon = '',
+  size = 'md',
+  className = '',
+  ariaLabel = '',
+  onRequestClose,
+  footer = null,
+  children,
+}) {
+  useEscape(open, onRequestClose);
+  if (!open) return null;
+
+  const classes = [
+    'modal',
+    `modal--${size}`,
+    className,
+    closing ? 'is-closing' : '',
+  ].filter(Boolean).join(' ');
+
+  return (
+    <div
+      className={`modal-overlay${closing ? ' is-closing' : ''}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onRequestClose?.();
+      }}
+    >
+      <div className={classes} role="dialog" aria-modal="true" aria-label={ariaLabel || title}>
+        <header className="modal-head">
+          <h2>
+            {icon ? <Icon name={icon} size={17} /> : null} {title}
+          </h2>
+          <button type="button" className="modal-close" onClick={onRequestClose} title="关闭" aria-label="关闭">
+            <Icon name="close" size={16} />
+          </button>
+        </header>
+        <div className="modal-body">{children}</div>
+        {footer ? <div className="modal-foot">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/**
  * 锚定浮层。placement: rail（左轨旁，雷达面板）/ menu（成员菜单）/ inline
  * 点击空白处关闭；不抢滚动。
  */
@@ -174,4 +226,4 @@ export function Pop({
   );
 }
 
-export default { Sheet, Drawer, Pop };
+export default { Sheet, Drawer, Pop, Modal };

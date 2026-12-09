@@ -16,6 +16,11 @@ const { app, safeStorage } = require('electron');
 // 玩家侧不再出现明文端口，避免登录/令牌在公网裸奔。
 const PLATFORM_API_BASE_URL = 'https://119.29.82.217';
 
+// 2026-12-09：审核版默认连本地开发库（127.0.0.1:3000），审核过程不碰生产。
+// 要连生产必须显式加 --api-base=https://119.29.82.217；
+// 正式版（非审核版）默认仍是上面的生产入口，不受影响。
+const REVIEW_DEFAULT_API_BASE_URL = 'http://127.0.0.1:3000';
+
 // 历史上出现过的「平台默认地址」。升级时只有还等于这些值的才改写，
 // 玩家手动填过的地址（含自建服务器）原样保留。
 const LEGACY_DEFAULT_API_BASE_URLS = [
@@ -49,8 +54,8 @@ const API_BASE_OVERRIDE = argValue('api-base');
 const DEFAULT_SETTINGS = {
   hlPath: '',
   esfModDir: '',
-  // 开发测试指向本机；审核版要连正式后端，否则审核时全是离线。
-  apiBaseUrl: IS_REVIEW_BUILD ? PLATFORM_API_BASE_URL : (TEST_PROFILE ? 'http://127.0.0.1:3000' : PLATFORM_API_BASE_URL),
+  // 开发测试与审核版都指向本机开发库；正式版走生产入口。
+  apiBaseUrl: IS_REVIEW_BUILD ? REVIEW_DEFAULT_API_BASE_URL : (TEST_PROFILE ? 'http://127.0.0.1:3000' : PLATFORM_API_BASE_URL),
   localServerKey: 'fcx-1v1-1',
   updateFeedUrl: '',
   soundEnabled: true,
@@ -93,8 +98,8 @@ function seedTestProfile() {
       hlPath: String(prod.hlPath || ''),
       esfModDir: String(prod.esfModDir || ''),
       localServerKey: String(prod.localServerKey || 'fcx-1v1-1'),
-      // 审核版固定连正式入口（HTTPS），避免复制到玩家手填的明文地址。
-      apiBaseUrl: IS_REVIEW_BUILD ? PLATFORM_API_BASE_URL : 'http://127.0.0.1:3000',
+      // 审核版固定连本地开发库；不复制玩家手填过的地址。
+      apiBaseUrl: IS_REVIEW_BUILD ? REVIEW_DEFAULT_API_BASE_URL : 'http://127.0.0.1:3000',
       updateFeedUrl: '',
       soundEnabled: true,
     };
@@ -162,6 +167,15 @@ function migrateLegacyConfig(settings) {
  */
 function migrateApiBaseUrl(settings) {
   const current = String(settings.apiBaseUrl || '').trim().toLowerCase();
+  // 审核版：生产入口与历史默认值一律改成本地开发库，
+  // 保证审核版不主动打生产；真要连生产必须显式 --api-base。
+  if (
+    IS_REVIEW_BUILD &&
+    (!current || current === PLATFORM_API_BASE_URL || LEGACY_DEFAULT_API_BASE_URLS.includes(current))
+  ) {
+    settings.apiBaseUrl = REVIEW_DEFAULT_API_BASE_URL;
+    return settings;
+  }
   if (!current || LEGACY_DEFAULT_API_BASE_URLS.includes(current)) {
     settings.apiBaseUrl = DEFAULT_SETTINGS.apiBaseUrl;
   }
