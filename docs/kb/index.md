@@ -41,6 +41,7 @@ updated: 2026-12-08T22:36:00+08:00
 | [[accounts-secrets]] | 账号、凭据存放位置、授权与轮换待办（不写明文密码） |
 | [[toolchain]] | 构建/发布工具链：Node、MySQL、Caddy、amxxpc、GitHub Actions |
 | [[release-launcher]] | 启动器发布手册（一步步照做） |
+| [[release-log]] | 发布流程记录与发布时间优化：记录工具、痛点词表、耗时统计与时间窗口建议 |
 | [[release-amxx]] | 插件包发布手册（一条命令 + 自动生效） |
 | [[remote-ops]] | 远程运维手法与 PowerShell 陷阱（114 只能 RDP+队列代理） |
 | [[known-issues]] | 已解决的问题与根因（乱码、误踢、差量失效、乱码名字等） |

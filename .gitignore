@@ -52,6 +52,14 @@ ops-key.txt
 .agents/
 .workbuddy/
 
+# 发布记录工具的进行中临时目录
+docs/kb/release/.pending/
+
+# 发布记录目录要入库（上面 release/ 只针对构建产物）
+!docs/kb/release/
+!docs/kb/release/**
+docs/kb/release/.pending/
+
 # 设计演示视频（可重录，体积大）
 design/2026-12-redesign/*.mp4
 
