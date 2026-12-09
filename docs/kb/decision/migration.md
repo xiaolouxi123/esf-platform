@@ -140,15 +140,46 @@ SELECT VERSION() AS version;
 ### 加唯一索引会不会锁表（DDL 结论）
 
 054 用的是 `ALTER TABLE users ADD UNIQUE KEY uk_game_name (game_name), ALGORITHM=INPLACE, LOCK=NONE`。
-官方依据（MySQL 8.0 Reference Manual）：
+官方依据（MySQL 8.0 Reference Manual；下面每条都是**浏览器实际打开页面逐字摘录**，
+可以直接按 URL + 章节号核对）：
 
-- **§15.1.9 ALTER TABLE Statement**：`LOCK = NONE` —— "If supported, permit concurrent reads and writes.
-  Otherwise, an error occurs." → 不支持并发时**直接报错**，不会静默降级成更强的锁（不会偷偷锁表）。
-- **§17.12.1 Online DDL Operations**（Table "Online DDL Support for Index Operations"）：
-  "Creating or adding a secondary index" → In Place=**Yes**、Rebuilds Table=**No**、
-  Permits Concurrent DML=**Yes**。唯一索引属于 secondary index，同样适用。
-- **§17.12.8 Online DDL Limitations**：in-place DDL 期间回放并发 DML 时，
-  可能撞 ERROR 1062，**即使那个重复值随后会被撤销**。这正是 054 必须先查重的原因。
+- **§15.1.9 ALTER TABLE Statement** —— https://dev.mysql.com/doc/refman/8.0/en/alter-table.html
+  LOCK 子句四种取值的原文（页内 "The parameters for the LOCK clause are:" 下面）：
+  - `LOCK = DEFAULT` —— "Maximum level of concurrency for the given ALGORITHM clause (if any) and
+    ALTER TABLE operation: Permit concurrent reads and writes if supported. If not, permit concurrent
+    reads if supported. If not, enforce exclusive access."
+  - `LOCK = NONE` —— "If supported, permit concurrent reads and writes. **Otherwise, an error occurs.**"
+  - `LOCK = SHARED` —— "If supported, permit concurrent reads but block writes. ..."
+  - `LOCK = EXCLUSIVE` —— "Enforce exclusive access. ..."
+  → **LOCK=NONE 不被支持时是直接报错，不是静默降级**成更强的锁（不会偷偷锁表）。
+
+- **§17.12.1 Online DDL Operations** —— Index Operations
+  https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html
+  表号与原文行（**Table 17.16 Online DDL Support for Index Operations**，整张表）：
+
+  | Operation | Instant | In Place | Rebuilds Table | Permits Concurrent DML | Only Modifies Metadata |
+  |---|---|---|---|---|---|
+  | Creating or adding a secondary index | No | Yes | No | **Yes** | No |
+  | Dropping an index | No | Yes | No | Yes | Yes |
+  | Renaming an index | No | Yes | No | Yes | Yes |
+  | Adding a FULLTEXT index | No | Yes* | No* | No | No |
+  | Adding a SPATIAL index | No | Yes | No | No | No |
+  | Changing the index type | Yes | Yes | No | Yes | Yes |
+
+  同节 Syntax and Usage Notes 原文：
+  "The table remains available for read and write operations while the index is being created."
+  → 加唯一索引属于 "adding a secondary index"：**In Place=Yes、Permits Concurrent DML=Yes**，
+  建索引期间表仍可读写。
+
+- **§17.12.8 Online DDL Limitations** —— https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-limitations.html
+  原文："...it is possible to encounter a duplicate key entry error (ERROR 1062 (23000): Duplicate entry),
+  even if the duplicate entry is only temporary and would be reverted by a later entry in the online log."
+  → in-place DDL 期间回放并发 DML 时可能撞 1062，即使那个重复值随后会被撤销；
+  这正是 054 必须先查重的原因。
+
+> 取证说明：这三条在**纯文本抽取**里拿不到（官方页面的表格被抽取器丢掉、正文被截断在约 13.9KB），
+> 是用浏览器渲染该页后逐字读表格与段落得到的；核对时请在浏览器里打开上面三个 URL，
+> §17.12.1 的表格在小节 "Index Operations" 下的 **Table 17.16**。
 
 结论：`ALGORITHM=INPLACE, LOCK=NONE` 加唯一索引允许并发 DML，官方文档覆盖整个 8.0 系列，
 生产 8.0.29 与本地 8.0.40 在这一点上没有差异。本地 8.0.40 实测该语句被接受（migrate 建索引成功）。
