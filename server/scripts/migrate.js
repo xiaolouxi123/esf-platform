@@ -561,6 +561,96 @@ async function createAccount(conn, user, host, password) {
 }
 
 /**
+ * 对象在不在库里（授权前先查，避免 GRANT 打在还不存在的对象上）。
+ * kind: table | view | routine
+ */
+async function objectExists(conn, kind, name) {
+  if (kind === 'view') {
+    const [rows] = await conn.query(
+      'SELECT 1 FROM information_schema.views WHERE table_schema = ? AND table_name = ? LIMIT 1',
+      [env.db.name, name]
+    );
+    return rows.length > 0;
+  }
+  if (kind === 'routine') {
+    const [rows] = await conn.query(
+      "SELECT 1 FROM information_schema.routines WHERE routine_schema = ? AND routine_name = ? AND routine_type = 'PROCEDURE' LIMIT 1",
+      [env.db.name, name]
+    );
+    return rows.length > 0;
+  }
+  const [rows] = await conn.query(
+    "SELECT 1 FROM information_schema.tables WHERE table_schema = ? AND table_name = ? AND table_type = 'BASE TABLE' LIMIT 1",
+    [env.db.name, name]
+  );
+  return rows.length > 0;
+}
+
+/**
+ * 给游戏服账号（esf_amxx）签发最小权限。
+ *
+ * includeRoutines = false：只签表/视图级授权。
+ *   过程重建之前调用 —— 此时过程可能还不存在（全新库），过程级授权签不了。
+ * includeRoutines = true：连过程级 GRANT EXECUTE 一起签。
+ *   过程重建之后调用 —— DROP + CREATE 会把过程上的授权删掉，必须补签。
+ *
+ * 只给「库里确实存在」的对象授权：全新库有些表是 migrate.js 的内联 DDL 建的，
+ * 建表在授权之后；先记下来，后面那次补签会补上。
+ */
+async function grantAmxxPrivileges(conn, { includeRoutines = false } = {}) {
+  const db = '`' + env.db.name + '`';
+  const targets = [
+    { kind: 'view', name: 'v_platform_users', grant: 'GRANT SELECT ON ' + db + '.`v_platform_users` TO ?@?' },
+    { kind: 'table', name: 'launch_tokens', grant: 'GRANT SELECT, UPDATE ON ' + db + '.`launch_tokens` TO ?@?' },
+    { kind: 'table', name: 'play_sessions', grant: 'GRANT SELECT, INSERT, UPDATE ON ' + db + '.`play_sessions` TO ?@?' },
+    { kind: 'table', name: 'servers', grant: 'GRANT SELECT ON ' + db + '.`servers` TO ?@?' },
+    { kind: 'table', name: 'ranked_matches', grant: 'GRANT SELECT ON ' + db + '.`ranked_matches` TO ?@?' },
+    { kind: 'table', name: 'ranked_match_players', grant: 'GRANT SELECT ON ' + db + '.`ranked_match_players` TO ?@?' },
+    { kind: 'table', name: 'challenge_rooms', grant: 'GRANT SELECT ON ' + db + '.`challenge_rooms` TO ?@?' },
+    { kind: 'table', name: 'challenge_room_players', grant: 'GRANT SELECT ON ' + db + '.`challenge_room_players` TO ?@?' },
+    { kind: 'table', name: 'challenge_configs', grant: 'GRANT SELECT ON ' + db + '.`challenge_configs` TO ?@?' },
+    { kind: 'table', name: 'challenge_player_stats', grant: 'GRANT SELECT, INSERT, UPDATE ON ' + db + '.`challenge_player_stats` TO ?@?' },
+    { kind: 'table', name: 'amxx_builds', grant: 'GRANT SELECT, INSERT, UPDATE, DELETE ON ' + db + '.`amxx_builds` TO ?@?' },
+  ];
+  if (includeRoutines) {
+    targets.push(
+      { kind: 'routine', name: 'settle_ranked_match', grant: 'GRANT EXECUTE ON PROCEDURE ' + db + '.settle_ranked_match TO ?@?' },
+      { kind: 'routine', name: 'settle_challenge_match', grant: 'GRANT EXECUTE ON PROCEDURE ' + db + '.settle_challenge_match TO ?@?' },
+      { kind: 'routine', name: 'report_challenge_round', grant: 'GRANT EXECUTE ON PROCEDURE ' + db + '.report_challenge_round TO ?@?' }
+    );
+  }
+
+  // 游戏服务器可能早于本次迁移创建过 'esf_amxx'@'<公网IP>' 账号；
+  // 只授权 allowedHost 会让这些账号缺新表权限，锁服/约战查询直接报 SELECT denied。
+  const amxxHosts = new Set([env.amxx.allowedHost]);
+  try {
+    const [amxxRows] = await conn.query('SELECT Host FROM mysql.user WHERE User = ?', [
+      env.amxx.user,
+    ]);
+    for (const row of amxxRows) amxxHosts.add(row.Host);
+  } catch (err) {
+    log(`[warn] 无法枚举 ${env.amxx.user} 的已有主机，只授权 ${env.amxx.allowedHost}：${err.message}`);
+  }
+
+  const missing = [];
+  for (const target of targets) {
+    if (!(await objectExists(conn, target.kind, target.name))) {
+      missing.push(target.name);
+      continue;
+    }
+    for (const host of amxxHosts) {
+      await conn.query(target.grant, [env.amxx.user, host]);
+    }
+  }
+  log(
+    `已授予 '${env.amxx.user}' 最小权限（${includeRoutines ? '表/视图 + 过程' : '表/视图'}；主机数 ${amxxHosts.size}` +
+      `；跳过尚未创建的对象 ${missing.length} 个${missing.length ? '：' + missing.join('、') : ''}）`
+  );
+  return missing;
+}
+
+
+/**
  * 给已有库补列。CREATE TABLE IF NOT EXISTS 不会改动已存在的表，
  * 所以结构演进要靠这里（MySQL 8 的 ADD COLUMN 没有 IF NOT EXISTS）。
  */
@@ -806,8 +896,30 @@ async function main() {
     }
 
     // 全量复核：登记过的文件，对象必须真的存在。
-    // 少一个就是「登记了但对象没建」的静默坏状态，必须报错中止并列出缺失项。
-    const { total: registeredCount, missing: missingObjects } = await verifyRegisteredObjects(conn);
+    // 少一个就是「登记了但对象没建」的静默坏状态。
+    //
+    // 这里先自愈再报错：把「缺对象」的文件重跑一遍（迁移文件按约定都是幂等的），
+    // 补不上才中止并列出缺失项。
+    // 这条自愈路径正是 down 脚本回滚之后需要的闭环：
+    //   node server/scripts/migrate-down.js 055_xxx  →  回滚结构
+    //   node server/scripts/migrate.js               →  把结构补回来
+    let { total: registeredCount, missing: missingObjects } = await verifyRegisteredObjects(conn);
+    if (missingObjects.length > 0) {
+      const brokenFiles = [...new Set(missingObjects.map((item) => item.file))];
+      log(
+        `复核发现 ${missingObjects.length} 个对象缺失（涉及 ${brokenFiles.length} 个迁移文件），` +
+          '先补执行这些幂等文件'
+      );
+      for (const file of brokenFiles) {
+        const filePath = path.join(SQL_DIR, file);
+        if (!fs.existsSync(filePath)) continue;
+        const raw = fs.readFileSync(filePath, 'utf8');
+        await runPrecheck(conn, file);
+        await executeSqlFile(conn, raw);
+        log(`已补执行 ${file}`);
+      }
+      ({ total: registeredCount, missing: missingObjects } = await verifyRegisteredObjects(conn));
+    }
     if (missingObjects.length === 0) {
       log(`全量复核通过：${registeredCount} 个已登记迁移的对象都在`);
     }
@@ -841,6 +953,23 @@ async function main() {
       throw new Error(parts.join('\n\n'));
     }
 
+    // 1.4 账号与授权签发 —— 放在过程重建之前（T5）。
+    //
+    //     为什么要前移：1.5 的过程重建是 DROP + CREATE，MySQL 会**连带删掉**
+    //     这些过程上的 GRANT EXECUTE。授权先签一次，重建之后立刻补签过程级授权，
+    //     这样两头都有授权：即使这次 migrate 在中间某步失败退出，
+    //     游戏服账号也不会裸奔（没有过程级 EXECUTE，插件结算会直接失败）。
+    //
+    //     注意：过程级授权不能在这一步签 —— 全新库此时过程还没建，
+    //     GRANT EXECUTE ON PROCEDURE 会报 ER_SP_DOES_NOT_EXIST。
+    await createAccount(conn, env.db.user, env.db.allowedHost, env.db.password);
+    await conn.query(`GRANT ALL PRIVILEGES ON \`${env.db.name}\`.* TO ?@?`, [
+      env.db.user,
+      env.db.allowedHost,
+    ]);
+    await createAccount(conn, env.amxx.user, env.amxx.allowedHost, env.amxx.password);
+    await grantAmxxPrivileges(conn, { includeRoutines: false });
+
     // 1.5 存储过程：唯一权威副本在 sql/procedures/，每次 migrate 都重建（DROP + CREATE），
     //     不登记进 schema_migrations —— 改结算口径只改这个目录，线上一定与仓库一致。
     //     手改线上过程会被下一次 migrate 冲掉，这是刻意设计。
@@ -853,6 +982,11 @@ async function main() {
         log(`已重建存储过程 ${file}`);
       }
     }
+
+    // 1.6 过程级授权补签：1.5 的 DROP + CREATE 把过程上的 GRANT EXECUTE 删掉了，
+    //     这里立刻补签回去。过程级授权单独一步、紧贴重建，
+    //     中间不夹其它耗时操作，窗口最小。
+    await grantAmxxPrivileges(conn, { includeRoutines: true });
 
     // 2. 结构演进（给老库补列）
     //
@@ -1167,9 +1301,31 @@ async function main() {
          losses INT NOT NULL DEFAULT 0,
          matches INT NOT NULL DEFAULT 0,
          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+         KEY idx_rp_rank (rating, wins),
+         KEY idx_rp_matches (matches),
          CONSTRAINT fk_ranked_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
+    // 排位名次统计与排行榜的索引（A3）。
+    // 055_ranked_profiles_indexes.sql 会加 idx_rp_rank (rating, wins) 与 idx_rp_matches (matches)，
+    // 但全新库时这张表是上面才建的（迁移文件循环跑在更前面，那时表还不存在，
+    // 055 会安全跳过），所以这里补一次同样的检查，
+    // 保证「全新建库」与「存量库升级」两种路径的表结构完全一致。
+    for (const [indexName, columns] of [
+      ['idx_rp_rank', '(rating, wins)'],
+      ['idx_rp_matches', '(matches)'],
+    ]) {
+      const [indexRows] = await conn.query(
+        `SELECT 1 FROM information_schema.statistics
+          WHERE table_schema = ? AND table_name = 'ranked_profiles'
+            AND index_name = ? LIMIT 1`,
+        [env.db.name, indexName]
+      );
+      if (indexRows.length === 0) {
+        await conn.query('ALTER TABLE ranked_profiles ADD KEY ' + indexName + ' ' + columns);
+        log(`已加索引: ranked_profiles.${indexName}`);
+      }
+    }
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_queue (
          id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -1322,58 +1478,18 @@ async function main() {
       );
     }
 
-    // 3. 应用账号
-    await createAccount(conn, env.db.user, env.db.allowedHost, env.db.password);
-    await conn.query(`GRANT ALL PRIVILEGES ON \`${env.db.name}\`.* TO ?@?`, [
-      env.db.user,
-      env.db.allowedHost,
-    ]);
+    // 2.5 授权兜底补签：全新库有些表是上面的内联 DDL 建的（建表在授权之后），
+    //     这里再签一次，把刚才跳过的对象补上，保证游戏服账号权限完整。
+    await grantAmxxPrivileges(conn, { includeRoutines: true });
 
-    // 3. 游戏服务器账号：最小权限
-    await createAccount(conn, env.amxx.user, env.amxx.allowedHost, env.amxx.password);
-    const db = `\`${env.db.name}\``;
-    const grants = [
-      `GRANT SELECT ON ${db}.\`v_platform_users\` TO ?@?`,
-      `GRANT SELECT, UPDATE ON ${db}.\`launch_tokens\` TO ?@?`,
-      `GRANT SELECT, INSERT, UPDATE ON ${db}.\`play_sessions\` TO ?@?`,
-      `GRANT SELECT ON ${db}.\`servers\` TO ?@?`,
-      `GRANT SELECT ON ${db}.\`ranked_matches\` TO ?@?`,
-      `GRANT SELECT ON ${db}.\`ranked_match_players\` TO ?@?`,
-      `GRANT EXECUTE ON PROCEDURE ${db}.settle_ranked_match TO ?@?`,
-      `GRANT SELECT ON ${db}.\`challenge_rooms\` TO ?@?`,
-      `GRANT SELECT ON ${db}.\`challenge_room_players\` TO ?@?`,
-      `GRANT SELECT ON ${db}.\`challenge_configs\` TO ?@?`,
-      `GRANT SELECT, INSERT, UPDATE ON ${db}.\`challenge_player_stats\` TO ?@?`,
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.\`amxx_builds\` TO ?@?`,
-      `GRANT EXECUTE ON PROCEDURE ${db}.settle_challenge_match TO ?@?`,
-      `GRANT EXECUTE ON PROCEDURE ${db}.report_challenge_round TO ?@?`,
-    ];
-    // 游戏服务器可能早于本次迁移创建过 'esf_amxx'@'<公网IP>' 账号；
-    // 只授权 allowedHost 会让这些账号缺新表权限，锁服/约战查询直接报 SELECT denied。
-    const amxxHosts = new Set([env.amxx.allowedHost]);
-    try {
-      const [amxxRows] = await conn.query('SELECT Host FROM mysql.user WHERE User = ?', [
-        env.amxx.user,
-      ]);
-      for (const row of amxxRows) amxxHosts.add(row.Host);
-    } catch (err) {
-      log(`[warn] 无法枚举 ${env.amxx.user} 的已有主机，只授权 ${env.amxx.allowedHost}：${err.message}`);
-    }
-    for (const host of amxxHosts) {
-      for (const grant of grants) {
-        await conn.query(grant, [env.amxx.user, host]);
-      }
-    }
-    log(
-      `已授予 '${env.amxx.user}' 最小权限（白名单视图 + token 消费 + 在线时长；主机数 ${amxxHosts.size}）`
-    );
-
-    // 4. 汇总
+    // 3. 汇总
     const [[{ tables }]] = await conn.query(
       'SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema = ? AND table_type = ?',
       [env.db.name, 'BASE TABLE']
     );
-    const [[{ servers }]] = await conn.query(`SELECT COUNT(*) AS servers FROM ${db}.servers`);
+    const [[{ servers }]] = await conn.query(
+      `SELECT COUNT(*) AS servers FROM \`${env.db.name}\`.servers`
+    );
 
     log(`完成：${tables} 张表，${servers} 台服务器`);
     // 纯 ASCII 摘要：老日志路径（PowerShell 转码过的那份）里也还能看清数字
