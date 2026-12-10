@@ -2,7 +2,7 @@
 title: 已解决的问题与根因
 category: debugging
 tags: [troubleshooting, root-cause]
-updated: 2026-12-09T18:30:00+08:00
+updated: 2026-12-10T11:30:00+08:00
 ---
 
 # 已知问题
@@ -243,4 +243,39 @@ updated: 2026-12-09T18:30:00+08:00
   `duplicateConflict` 精确匹配，`uk_game_name_history` 不被当成昵称冲突）。
   已用「把昵称改回常量」的方式验证过测试确实能抓到缺陷（第二次注销返回 409）。
   本地 `npm test` 177/177 全绿。
+## 16. `api.test.js` 的「比赛服已经开打」用例依赖 `server_status` 行 → 全新库上必失败（2026-12-10 定位，**未修**）
+
+- 现象：`server/test/api.test.js:541`「连服 Token：比赛服已经开打时，后来的人不能签加入，只能观战」失败，
+  报错原文：
+  ```
+  ✖ 连服 Token：比赛服已经开打时，后来的人不能签加入，只能观战
+    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    200 !== 409
+    at test/api.test.js:551
+  ```
+  （断言在 `api.test.js:551`：`assert.equal(join.status, 409)` 与 `join.body.code === 'ARENA_IN_PROGRESS'`；
+  实际拿到 200 = 签发接口认为这台服没人开打，正常放行了加入凭证。）
+- 触发条件：**库是全新建的**时必失败 —— 单独跑 `api.test.js` 失败（40 项里 39 过 1 败），
+  全量 `npm test` 同样失败（失败项就是这一条）。库里已有 `server_status` 行时同一条通过。
+  全新库的来源：migrate 从零建库（本机一次性实例）、CI 的 MySQL 8 service（`ci.yml` 的 server job）、
+  任何只跑过 migrate 没跑过 API 进程的库。
+- 根因：用例靠 `UPDATE server_status st JOIN servers s ON s.id = st.server_id SET st.players = 3
+  WHERE s.server_key = 'fcx-1v1-1'` 把种子服的人数改成 3，但**全新库里 `server_status` 表是空的** ——
+  这张表只由 A2S 轮询器（`server/src/services/serverPoller.js` 的 `pollServer()`）写入，
+  要 API 进程起来跑过一轮才有行。实测该 UPDATE 在干净库上 `Rows matched: 0 / Changed: 0`；
+  随后 `server/src/services/tokenService.js:41-45` 读
+  `SELECT COALESCE(players, 0) AS players FROM server_status WHERE server_id = ?` 查不到行 →
+  `players = 0` → `playing` 为假 → 不抛 `ARENA_IN_PROGRESS`，接口返回 200。
+- **与架构修复 A 批无关**（2026-12-10 真基线对照）：
+  - 用 main 的 `migrate.js` 从零建库 + main 的 `server/` 代码 → 同一条同样失败
+    （单跑 39/40，全量 **176/177**，失败项与报错原文一致）；
+  - 换成分支代码、同样是干净库 → 全量 **196/197**，失败项也只有这一条。
+  两边差异只是 A 批新增的 20 项用例；A 批新增的用例本身全绿。
+- 修法（**本批不做，属超范围**）：两个方向，等用户拍板 ——
+  ① 让用例自建夹具：在 `api.test.js` 的 before 钩子里给种子服 `fcx-1v1-1` 插一行 `server_status`
+  （等价于轮询器写过一轮），用例不再依赖库的历史状态；
+  ② 或把断言从「依赖 A2S 状态」改成「先建对局再断言」，绕开 `server_status`。
+  两种改法都只碰 `server/test/api.test.js`（测试夹具），不动产品代码。
+- 附带影响：CI（`.github/workflows/ci.yml` 的 server job 用全新 MySQL 8 service）跑的就是这种干净库，
+  所以这一条在 CI 上同样是红的。
 

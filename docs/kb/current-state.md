@@ -123,7 +123,7 @@ updated: 2026-12-10T00:00:00+08:00
     ⑦ **C2 迁移可逆约定先行落地**：`server/sql/down/`（约定见该目录 README）、回滚执行器
     `server/scripts/migrate-down.js`、migrate 全量复核改为先自愈再中止；**migrate 的授权签发已前移到
     存储过程重建之前**（MySQL 的 `DROP PROCEDURE` 会连带删掉过程上的 `GRANT EXECUTE`，所以重建后还要补签）。
-    **本地验证**：`npm test` 197/197 全绿（基线 177 + 新增 20）；最坏态 `/api/servers` 端点查询数 8 条（旧口径约 35 条）、
+    **本地验证**：`npm test` **196/197**（干净库上唯一失败项是既有的 `api.test.js:541`，与 A 批无关，见 [[known-issues]] 第 16 条；A 批新增的 20 项全通过）；最坏态 `/api/servers` 端点查询数 8 条（旧口径约 35 条）、
     缓存命中 0 条；名次统计 EXPLAIN 命中 `idx_rp_rank`、1 万行下 P95 4ms；down 回滚后 migrate 自动补回结构。
     **未发版、未打包、未连生产库做任何写操作、未 push、未打 tag、未合并主目录**；
     发版脚本的「回滚含数据库」分支（mysqldump 备份/恢复）属 C 批，本次未做。
