@@ -20,7 +20,8 @@
     "dev:test": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron . --test-profile\"",
     "dev:3": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\dev-3client.ps1",
     "check:overflow": "node scripts/check-overflow.cjs",
-    "check:focus": "node scripts/check-focus.cjs"
+    "check:focus": "node scripts/check-focus.cjs",
+    "check:tag-align": "node scripts/check-tag-align.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.3",

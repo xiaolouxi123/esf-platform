@@ -8,6 +8,7 @@
  * 用法：
  *   node scripts/local-capture.cjs --out=shots/local/before --size=1320x900
  *   node scripts/local-capture.cjs --out=shots/local/after --size=1180x780 --pages=lobby,ranked
+ *   node scripts/local-capture.cjs --out=shots/local/after --pages=lobby,servers --api-base=http://127.0.0.1:3020
  */
 const fs = require('fs');
 const http = require('http');
@@ -107,7 +108,8 @@ async function waitForPageTarget(timeoutMs = 45000) {
 async function main() {
   const electronBin = path.join(PACKAGE_ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
   const SLOT = argValue('slot', '');
-  const args = ['.', '--test-profile', ...(SLOT ? [`--instance=${SLOT}`] : []), `--remote-debugging-port=${PORT}`];
+  const API_BASE = argValue('api-base', '');
+  const args = ['.', '--test-profile', ...(SLOT ? [`--instance=${SLOT}`] : []), `--remote-debugging-port=${PORT}`, ...(API_BASE ? [`--api-base=${API_BASE}`] : [])];
   const child = spawn(electronBin, args, { cwd: PACKAGE_ROOT, stdio: 'ignore', windowsHide: true });
   const pid = child.pid;
   const stop = () => { if (pid) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); };

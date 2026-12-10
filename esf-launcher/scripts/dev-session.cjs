@@ -3,7 +3,7 @@
  * 起一个「已登录」的本地 Electron 实例，供版面 / 溢出 / 焦点守门脚本连 CDP。
  * 连的是本地后端 127.0.0.1:3000（--test-profile 默认就指这里）。
  *
- * 用法：node scripts/dev-session.cjs --port=9333 --slot=chk
+ * 用法：node scripts/dev-session.cjs --port=9333 --slot=chk [--api-base=http://127.0.0.1:3020]
  * 起来后打印 {"ready":true}，按 Ctrl+C 结束。
  */
 const http = require('http');
@@ -20,6 +20,8 @@ const PORT = Number(argValue('port', '9333')) || 9333;
 const SLOT = argValue('slot', 'chk');
 const USER = argValue('user', 'wukong');
 const PASS = argValue('pass', 'DevPass_2026!');
+/* 可选：把实例指向别的本地 API（演示库副本等） */
+const API_BASE = argValue('api-base', '');
 const ROOT = path.resolve(__dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,7 +37,7 @@ function getJson(p) {
 
 (async () => {
   const exe = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
-  const child = spawn(exe, ['.', '--test-profile', `--instance=${SLOT}`, `--remote-debugging-port=${PORT}`], {
+  const child = spawn(exe, ['.', '--test-profile', `--instance=${SLOT}`, `--remote-debugging-port=${PORT}`, ...(API_BASE ? [`--api-base=${API_BASE}`] : [])], {
     cwd: ROOT, stdio: 'ignore', windowsHide: true,
   });
   const stop = () => { try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} };

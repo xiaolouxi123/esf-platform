@@ -2,14 +2,44 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-10T00:20:00+08:00
+updated: 2026-12-10T02:30:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
 
-- 2026-12-10 · **令牌归并 + 房间标签对齐 + 错误文案收口（未发版）**：工作树 `feat/auto-20261209-043a2bbb`。①**写死色归并**：把上一轮遗留的写死色（口径：文件集含未跟踪新文件、排除 tokens.css 定义）从 **83 处 hex + 627 处 rgba 降到 46 + 6**；`scripts/tokenize-css.cjs` 升到 v2，色值统一成「族 · 色调 · 透明度」三维色阶（`--flame-62` / `--flame-62-028` / `--shade-470-560` …，族按色相分桶、近中性色按明度分 shade/mist/snow，色调号=族内明度位次，透明度三位千分位），**取色一律逐条保持原样**（本轮只接管不改色）；顺带把 286 条 `--pal-*` 遗留调色板整体折进新色阶，tokens.css 令牌 631 → **1088** 条。剩余 52 处是**数据色 / canvas 色**（段位色与金属色 30+8、徽章 canvas 13、头衔色值输入框 1），已逐处写明原因。②**大厅「比赛服」标签与「加入」按钮对齐服务器列表**（用户 13/14B 原话）：新增共享令牌 `--tag-match/challenge/public-*` 与 `--btn-join-*`，两处引用同一组值——改前真渲染实测大厅标签是琥珀淡底、列表是红底（4 项全不一致），改后**比赛服/约战服/公开服标签与加入按钮四项计算样式完全一致**；新增守门 `scripts/check-tag-align.cjs`（真 Electron 读计算样式比对，不一致就 FAIL）。③**错误文案收口**：新增 `src/lib/errorText.js`（统一文案表 + 三条规则：技术性失败走表、后端业务中文原样保留、其余落场景兜底），23 个文件 **144 处 catch** 改走 `errorText()`；顺带把 9 处未着色的 `'success'` 语气统一成 `'ok'`，删掉 AssetLibrary 里手写的网络错误分支。错误文案里**刻意不出现「服务器状态 / 还在服务器里」**，退出登录仍是 `setUser(null)` 卸载整个 Lobby，不存在「已退出却还卡在服务器状态」的路径。守门全绿：`npm run build`、`check:fonts` 0/0、`check:focus`（8 页）、`check:overflow`（3 档 × 8 页）、`check:layout`（2 档）；单测 21/22（`challenge-flow.test.cjs` 一条**既有**失败，与本轮无关）。截图 `esf-launcher/shots/local/token-tag-2026-12/{before,after}/`（before 是 stash 掉本轮改动抓的对照）；本地用 `user-passwd.cjs` 重置了**本地演示库** `wukong` 的口令后用演示账号登录，**没连生产库、没提交生产账号登录**。**未推送、未合并主目录、未发版、未打 tag**，四个占位素材仍在。详见 [[tokens-tag-error-2026-12]]。
+- 2026-12-10 · **类别标签形状统一 + 圆点纳入守门（未发版）**：工作树 `feat/auto-20261209-043a2bbb`，
+  仍在上一个提交（复核修正）之后另起新提交，不推送、不合并主目录、不发版、不打 tag。
+  起因是用户判定「大厅与服务器列表的类别标签形状不一致，要统一，但类别之间的视觉区分不能弱化」。
+  ①**两边同一套结构**：`.lobby-rooms .lobby-room-kind` 与 `.room-kind` 共用一条规则
+  （`inline-flex` + `gap: 5px` + `padding: 2px 7px` + `border-radius: 999px` 胶囊 + 6px 圆点 + 文字），
+  服务器列表原来那个 5px 圆角、没有圆点的方块标签现在与大厅完全同构。
+  ②**圆点用共享令牌**：`::before` 圆点取 `--tag-match-dot` / `--tag-challenge-dot` / `--tag-public-dot`，
+  光晕取 `--tag-*-halo`，**颜色跟随类别**（比赛服红 / 约战服琥珀 / 公开服青），不新写死颜色；
+  三类仍然只靠颜色区分，没有把圆点做成统一色。
+  ③**顺带清掉服务器列表侧两条旧内描边**（`.room-kind.is-challenge` 紫、`.room-kind.is-public` 青，
+  上一轮只清了比赛服那两条），现在三类标签两边描边都是 none。
+  ④**修掉一个真缺陷**：色阶自动段只给「以实色出现过」的基色生成实色令牌，
+  `--azure-160` 只以 `rgba(120,200,255,*)` 出现过 → 只有三档透明色、**没有实色**，
+  于是 `--tag-public-dot: var(--azure-160)` 解析成透明，**公开服的圆点一直是看不见的**；
+  已按同一基色补回实色 `--azure-160: #78c8ff`。
+  ⑤**守门扩到 7 项**：`scripts/check-tag-align.cjs` 原来只比 color 与 background，看不到色点；
+  现在探针额外读 `::before` 伪元素的计算样式（宽高 / 圆角 / 底色 / 光晕），
+  三类标签的色点逐项比对，**7 项全 PASS** 才退出 0（实测 7/7 PASS）。
+  ⑥**三个本地脚本新增 `--api-base=` 参数**（`check-tag-align.cjs` / `local-capture.cjs` / `dev-session.cjs`）：
+  共享的开发 API 开着 A2S 轮询，而演示服地址是 RFC 5737 文档网段必然查不通，
+  轮询每 15 秒把 `server_status.online` 刷成 0，大厅只渲染在线房 → **大厅侧根本取不到房间标签**；
+  本轮验证改走**本机克隆出的演示库副本 + 独立 API（3020 端口，关闭轮询）**，不碰共享库与生产。
+  ⑦**截图重抓**：`esf-launcher/shots/local/token-tag-2026-12/after/{lobby,servers}.png`，
+  大厅与服务器列表的标签结构完全一致。
+  守门全绿：`npm run build`、`check:fonts` 0/0、`check:focus`（8 页）、`check:overflow`（3 档 × 8 页）、
+  `check:layout`（2 档）、`check:tag-align` 7/7；单测 21/22（`challenge-flow.test.cjs` 一条**既有**失败，与本轮无关）。
+  详见 [[tokens-tag-error-2026-12]]。
+
+- 2026-12-10 · **平台设计师复核后的 6 项修正（未发版，未推送）**：工作树 `feat/auto-20261209-043a2bbb`，HEAD 仍是 `fedbcfe`，本轮另起一个新提交（不 amend、不 rebase、不推送、不合并主目录、不发版、不打 tag）。①**文档口令字面量**：`docs/kb/decision/tokens-tag-error-2026-12.md` 整体重写，删掉写进文档的演示账号口令明文；复查全仓，该字面量只剩 5 处**既有**脚本（capture-hero-assets / capture-focus / dev-session / dragon-check / local-capture），非本轮新增。②**守门脚本不再带默认口令**：`scripts/check-tag-align.cjs` 改从环境变量 `ESF_TEST_USER` / `ESF_TEST_PASS` 读，缺任一个就报错退出；PROBE 同时加 `boxShadow` 字段（描边差异也能比出来）。③**数字订正**：实测复算 = 22 个组件文件 / 133 个调用点（含 `errorText.js` 声明共 134 处字面出现）、`'success'`→`'ok'` 共 **11 处**，文档与 log 按此改写（原写 23 个文件 144 处、9 处）。④**两个非 catch 的错误出口收口**：`App.jsx` 全局 `error` / `unhandledrejection` 的 `report()` 改成 `showToast(errorText(raw, '操作没成功，请稍后再试'), 'error')`（完整错误仍打 console）；`SettingsDrawer.jsx` 更新检查改成 `toast(errorText(auto.message, '检查更新失败，请稍后再试'), 'error')`。`ErrorBoundary.jsx` **有意不改**——它的 `detail` 是界面上写明「把这行发给管理员」的技术详情，改走统一文案会抹掉定位信息。⑤**新守门接进 npm script**：`package.json` 加 `check:tag-align`，**不接 CI**（演示账号走环境变量，不适合进流水线）。⑥**标签对齐的残留收口**：`App.css` 把 `.room-group--public .room-group-label` 底色改回 `var(--azure-90-120)`（0.12）、文字改回 `var(--azure-220)`，并从 0.6.58 公开服令牌组的 selector 里移除该选择器；删掉被覆盖的旧比赛服规则 `.room-kind.is-match` 与 `.lobby-room.is-match .lobby-room-kind`（它们的 1px 内描边 / 琥珀光晕此前仍在生效，是「同一个比赛服两个样子」的残留来源），删除后大厅比赛服标签两边连描边都一致，实测两边 `boxShadow` 均为 `none`；副作用（已知可接受）：大厅比赛服标签字距由 0.1em 回到 0.02em，与另外两类标签一致。复核后重跑 `check:tag-align`：**4/4 PASS**；`npm run build` 通过；截图重抓于 `esf-launcher/shots/local/token-tag-2026-12/after/`（大厅红渐变「比赛服」+ 琥珀实心「加入」，服务器列表三类标签与加入按钮一致）。详见 [[tokens-tag-error-2026-12]]。
+
+- 2026-12-10 · **令牌归并 + 房间标签对齐 + 错误文案收口（未发版）**：工作树 `feat/auto-20261209-043a2bbb`。①**写死色归并**：把上一轮遗留的写死色（口径：文件集含未跟踪新文件、排除 tokens.css 定义）从 **83 处 hex + 627 处 rgba 降到 46 + 6**；`scripts/tokenize-css.cjs` 升到 v2，色值统一成「族 · 色调 · 透明度」三维色阶（`--flame-62` / `--flame-62-028` / `--shade-470-560` …，族按色相分桶、近中性色按明度分 shade/mist/snow，色调号=族内明度位次，透明度三位千分位），**取色一律逐条保持原样**（本轮只接管不改色）；顺带把 286 条 `--pal-*` 遗留调色板整体折进新色阶，tokens.css 令牌 631 → **1088** 条。剩余 52 处是**数据色 / canvas 色**（段位色与金属色 30+8、徽章 canvas 13、头衔色值输入框 1），已逐处写明原因。②**大厅「比赛服」标签与「加入」按钮对齐服务器列表**（用户 13/14B 原话）：新增共享令牌 `--tag-match/challenge/public-*` 与 `--btn-join-*`，两处引用同一组值——改前真渲染实测大厅标签是琥珀淡底、列表是红底（4 项全不一致），改后**比赛服/约战服/公开服标签与加入按钮四项计算样式完全一致**；新增守门 `scripts/check-tag-align.cjs`（真 Electron 读计算样式比对，不一致就 FAIL）。③**错误文案收口**：新增 `src/lib/errorText.js`（统一文案表 + 三条规则：技术性失败走表、后端业务中文原样保留、其余落场景兜底），22 个组件文件 **133 个调用点** 改走 `errorText()`（含 `errorText.js` 自身的声明共 134 处字面出现）；顺带把 11 处未着色的 `'success'` 语气统一成 `'ok'`，删掉 AssetLibrary 里手写的网络错误分支。错误文案里**刻意不出现「服务器状态 / 还在服务器里」**，退出登录仍是 `setUser(null)` 卸载整个 Lobby，不存在「已退出却还卡在服务器状态」的路径。守门全绿：`npm run build`、`check:fonts` 0/0、`check:focus`（8 页）、`check:overflow`（3 档 × 8 页）、`check:layout`（2 档）；单测 21/22（`challenge-flow.test.cjs` 一条**既有**失败，与本轮无关）。截图 `esf-launcher/shots/local/token-tag-2026-12/{before,after}/`（before 是 stash 掉本轮改动抓的对照）；本地用 `user-passwd.cjs` 重置了**本地演示库** `wukong` 的口令后用演示账号登录，**没连生产库、没提交生产账号登录**。**未推送、未合并主目录、未发版、未打 tag**，四个占位素材仍在。详见 [[tokens-tag-error-2026-12]]。
 
 - 2026-12-10 · **审核版连本地后的两个落差只读调查（未改代码）**：审核版默认连 `http://127.0.0.1:3000` 后，用户反馈「生产账号登不上」「忘记密码点了发不出邮件」。实查开发库（`127.0.0.1:3307/esf_platform`，兄弟工作树持有的共享实例）：`users` 共 **22 行 = 10 个演示账号 + 12 个 chatPeer_* 测试残留，`email` 全为空，没有 `yun`** —— 所以登不上是"这个环境没有这个账号"，不是审核版坏了；正式版正常是因为连的是生产库。忘记密码链路 `LoginPage.jsx:41` → `preload.js:41` → `main.cjs:1367` → `api.cjs:91`（`POST /api/auth/forgot/send`，body `{account}`）→ `server/src/routes/auth.js:501` → `services/mail.js:57`；本地实测三种结果：**账号不存在 → 200 +「如果该账号已绑定邮箱…」= 假成功（防枚举分支 `auth.js:507`）**，账号存在但未绑邮箱 → 409 `EMAIL_NOT_BOUND`（文案清楚），SMTP 未配 → 503（文案清楚）。本机 `server/.env` **无任何 SMTP_* 项** → 本地发不出邮件；生产侧 KB 记录 2026-11-09 两台 API 机已配 SMTP 且全链路实测通过，但 `server/.env.example` 与 `deploy/deploy-esf-server.ps1` 生成的 `.env` **都不含 SMTP_*** → 换机/重部署会静默丢失。**待用户确认**：生产 `.env` 的 SMTP 六项与授权码是否仍有效、生产 `yun` 是否绑邮箱、生产机是否换机/重建过 `.env`。建议改法（**未实施**）：登录失败文案与忘记密码提示**按 `nodeEnv` 分环境**（生产保留防枚举不改成"账号不存在"，否则是账号枚举漏洞），登录页显示当前后端地址，`mail.js` 投递失败单独报 503，部署模板补 `SMTP_*` 占位。详见 [[review-acceptance-2026-12]] 第 8 节。
 

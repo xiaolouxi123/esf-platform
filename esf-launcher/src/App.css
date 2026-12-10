@@ -15820,8 +15820,8 @@ select:focus {
   box-shadow: inset 0 0 0 1px var(--ember-280-340);
 }
 .room-group--public .room-group-label {
-  color: var(--tag-public-fg);
-  background: var(--tag-public-bg);
+  color: var(--azure-220);
+  background: var(--azure-90-120);
   box-shadow: inset 0 0 0 1px var(--azure-160-200);
 }
 .room-group small {
@@ -15843,15 +15843,9 @@ select:focus {
   letter-spacing: 0.04em;
   vertical-align: 1px;
 }
-.room-kind.is-match {
-  color: var(--ember-480);
-  background: var(--ember-250-160);
-  box-shadow: inset 0 0 0 1px var(--ember-280-300);
-}
 .room-kind.is-public {
   color: var(--tag-public-fg);
   background: var(--tag-public-bg);
-  box-shadow: inset 0 0 0 1px var(--azure-160-160);
 }
 .room--match .room-row {
   box-shadow: inset 2px 0 0 var(--ember-280-550);
@@ -15918,15 +15912,6 @@ select:focus {
   border-color: var(--ember-280-260);
   background: linear-gradient(180deg, var(--ember-90-820), var(--shade-640-900));
 }
-.lobby-room.is-match .lobby-room-kind {
-  color: var(--ember-60);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.1em;
-  background: linear-gradient(180deg, var(--flame-390), var(--ember-210) 58%, var(--accent-2));
-  box-shadow:
-    0 0 0 1px var(--ember-460-420),
-    0 4px 14px var(--ember-170-280);
-}
 
 .room-group--challenge .room-group-label {
   color: var(--violet-140);
@@ -15936,7 +15921,6 @@ select:focus {
 .room-kind.is-challenge {
   color: var(--violet-140);
   background: var(--violet-40-180);
-  box-shadow: inset 0 0 0 1px var(--violet-80-320);
 }
 .room--challenge .room-row {
   box-shadow: inset 2px 0 0 var(--violet-40-550);
@@ -18078,10 +18062,50 @@ select:focus {
   background: var(--tag-challenge-bg);
 }
 .lobby-room.is-public .lobby-room-kind,
-.room-kind.is-public,
-.room-group--public .room-group-label {
+.room-kind.is-public {
   color: var(--tag-public-fg);
   background: var(--tag-public-bg);
+}
+
+/* ---- 0.6.58 类别标签同一套结构：胶囊 + 色点 + 文字 ----
+   大厅与服务器列表的类别标签是同一个概念，两边必须长得一样：
+   胶囊底 + 6px 色点 + 文字。色点颜色跟随类别（红 / 琥珀 / 青），
+   三类的区分仍然靠颜色本身，不靠额外的描边或形状。 */
+.lobby-rooms .lobby-room-kind,
+.room-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.lobby-rooms .lobby-room-kind::before,
+.room-kind::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber-400);
+  box-shadow: 0 0 0 3px var(--amber-100);
+}
+.room-kind.is-match::before {
+  background: var(--tag-match-dot);
+  box-shadow: 0 0 0 3px var(--tag-match-halo);
+}
+.room-kind.is-challenge::before {
+  background: var(--tag-challenge-dot);
+  box-shadow: 0 0 0 3px var(--tag-challenge-halo);
+}
+.room-kind.is-public::before {
+  background: var(--tag-public-dot);
+  box-shadow: 0 0 0 3px var(--tag-public-halo);
 }
 .room--match .room-flag,
 .room--challenge .room-flag {

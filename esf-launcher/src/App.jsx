@@ -53,8 +53,9 @@ export default function App() {
 
   useEffect(() => {
     const report = (raw) => {
-      const text = String(raw || '').slice(0, 80);
-      showToast(`操作没有完成，请重试${text ? `（${text}）` : ''}`, 'error');
+      // 全局兜底：原始错误串不再直接甩给玩家（技术串会露出来），统一走 errorText；
+      // 完整错误仍然打在 console 里，排查不受影响。
+      showToast(errorText(raw, '操作没成功，请稍后再试'), 'error');
     };
     const onError = (event) => {
       console.error('[app] uncaught', event?.error || event?.message);

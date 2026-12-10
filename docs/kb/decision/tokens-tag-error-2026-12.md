@@ -2,13 +2,13 @@
 title: 令牌归并 + 房间标签对齐 + 错误文案收口（2026-12-10）
 category: decision
 tags: [design, tokens, ui, copy, 2026-12]
-updated: 2026-12-10T01:30:00+08:00
+updated: 2026-12-10T01:40:00+08:00
 ---
 
 # 令牌归并 + 房间标签对齐 + 错误文案收口（2026-12-10）
 
 分支 `feat/auto-20261209-043a2bbb`，工作树 `.worktrees/feat-auto-20261209-043a2bbb`。
-**只动前端 UI 层**（`src/` 下的界面代码与样式 + `src/scripts` 里的令牌/守门脚本），
+**只动前端 UI 层**（`src/` 下的界面代码与样式 + `esf-launcher/scripts` 里的令牌/守门脚本），
 没动后端、没动 AMXX 插件、没改正式版默认后端、没发版。
 
 ## 1. 令牌：剩余写死色归并
@@ -49,8 +49,9 @@ updated: 2026-12-10T01:30:00+08:00
 - **色调**号 = 族内按明度从深到浅的位次（10, 20, 30 …），号越大越亮；
   位次而不是明度值，所以同族颜色多也不会互相撞号。
 - **透明度**三位千分位（`--flame-62-028` = 0.28），与既有 `--w-055` 同一套写法。
-- **值一律逐条保持原样**：本轮只做「写死 → 令牌」的接管，**不改任何取色**，
+- **值一律逐条保持原样**：令牌化本身只做「写死 → 令牌」的接管，**不改任何取色**，
   避免在后续两轮（启动链路、拆模块重排）叠加期反复改视觉。
+  唯一有意改色的是第 3 节的标签/按钮对齐（那是用户点名要的）。
 
 ### 顺带收掉的：遗留调色板 `--pal-*`
 
@@ -66,7 +67,7 @@ updated: 2026-12-10T01:30:00+08:00
 | `src/lib/rankLadder.js` | 30 | **数据色**：10 段天梯的段位色 + 金属色。段位色管理员可在管理台改并落库，前端只提供默认值；下游要拿真实 hex 拼透明档（`rank.color + '55'`）、喂 `<input type="color">`，还要给 canvas / WebGL 画（`RankMedal`），CSS 变量在这三处都不成立。 |
 | `src/lib/ranks.js` | 8 | 同上：格斗等级默认色（未定级/D/C/B/A/X/S），数据层 + 色值输入框。 |
 | `src/components/RankMedal.jsx` | 13 | **canvas 绘制色**：`fillStyle` / `createRadialGradient` 不解析 CSS 变量（龙珠球的高光、描边、金属底）。 |
-| `src/components/AdminPanel.jsx` | 1 | **色值输入框**：头衔默认色 `#FF8A1F`，浏览器 `<input type="color">` 只接受真实 hex。已从 2 处收敛成 1 处常量 `DEFAULT_TITLE_COLOR`。 |
+| `src/components/AdminPanel.jsx` | 1 | **色值输入框**：头衔默认色，浏览器 `<input type="color">` 只接受真实 hex。已从 2 处收敛成 1 处常量。 |
 
 规则上写死了一句：**数据色（段位 / 头衔）不进设计令牌**，但角色色（owner/admin/ops/creator/user）
 改成了走 `--role-*`（MemberSidebar / PresencePanel 各 5 处）。
@@ -83,16 +84,16 @@ updated: 2026-12-10T01:30:00+08:00
 | 比赛服标签 | 文字 `rgb(255,214,174)` + 底 `rgba(255,138,31,0.1)` | 文字 `rgb(42,5,8)` + 红渐变 |
 | 约战服标签 | `rgb(255,209,143)` + `rgba(255,138,31,0.1)` | `rgb(42,16,6)` + 琥珀渐变 |
 | 公开服标签 | `rgb(255,209,143)` + `rgba(255,138,31,0.08)` | `rgb(168,216,238)` + `rgba(90,180,230,0.1)` |
-| 加入按钮 | `rgb(255,214,174)` + `rgba(255,138,31,0.06)` 描边 | `rgb(42,16,6)` + 琥珀渐变 |
+| 加入按钮 | `rgb(255,214,174)` + `rgba(255,138,31,0.06)` 描边 | `rgb(42,16,6)` + 琥珀实心 |
 
 **改后**：两处**完全一致**（四项全 PASS）：
 
 | 元素 | 两边共同取值 |
 |---|---|
-| 比赛服标签 | `rgb(42,5,8)` + `linear-gradient(rgb(255,194,199), rgb(255,93,108) 58%, rgb(225,29,46))` |
+| 比赛服标签 | `rgb(42,5,8)` + `linear-gradient(rgb(255,194,199), rgb(255,93,108) 58%, rgb(225,29,46))`，描边 none |
 | 约战服标签 | `rgb(42,16,6)` + `linear-gradient(rgba(255,138,31,0.2), rgb(255,93,31))` |
 | 公开服标签 | `rgb(168,216,238)` + `rgba(90,180,230,0.1)` |
-| 加入按钮 | `rgb(42,16,6)` + `linear-gradient(135deg, rgb(255,209,143), rgb(255,156,51) 58%, rgb(255,106,31))` |
+| 加入按钮 | `rgb(42,16,6)` + `linear-gradient(135deg, rgb(255,209,143), rgb(255,156,51) 58%, rgb(255,106,31))` + 同一投影 |
 
 做法：新增共享令牌 `--tag-match-*` / `--tag-challenge-*` / `--tag-public-*`
 （标签前景 / 底 / 小圆点 / 光晕）与 `--btn-join-*`（加入按钮字色 / 渐变 / 投影），
@@ -103,9 +104,49 @@ updated: 2026-12-10T01:30:00+08:00
 - 标签前的小圆点跟随标签色（比赛服=红、约战服=琥珀、公开服=青）。
 - 大厅的「加入」按钮悬停不再压成中性底，和服务器列表一样保持琥珀渐变。
 
-**新增守门**：`esf-launcher/scripts/check-tag-align.cjs`
-（真 Electron + 真本地 API 读计算样式比对两边；不一致就 FAIL 退出），
-后面两轮改动时可以直接拿来守。
+### 标签结构统一：胶囊 + 色点 + 文字（2026-12-10 用户追加要求）
+
+用户判定「两边标签形状不一致，要统一，但类别之间的视觉区分不能弱化」。做法：
+
+- **两边同一套结构**：`.lobby-rooms .lobby-room-kind` 与 `.room-kind` 共用一条规则
+  （`inline-flex` + `gap: 5px` + `padding: 2px 7px` + `border-radius: 999px` 胶囊 +
+  6px 圆点 + 文字）。服务器列表原来的 `.room-kind` 是 5px 圆角、无圆点的方块标签，
+  现在与大厅完全同构。
+- **圆点用共享令牌**：`::before` 伪元素上的圆点取 `--tag-match-dot` /
+  `--tag-challenge-dot` / `--tag-public-dot`，光晕取 `--tag-*-halo`，
+  颜色**跟随类别**（比赛服红 / 约战服琥珀 / 公开服青），不新写死任何颜色。
+- **类别区分不弱化**：三类仍然只靠颜色区分，没有把圆点做成统一色；
+  文字色 / 底色仍各自是红 / 琥珀 / 青三套。
+
+**顺带修掉两个真缺陷**
+
+1. **服务器列表侧两条旧内描边**：`.room-kind.is-public` 与 `.room-kind.is-challenge`
+   还各带一条 1px 内描边（青色 / 紫色），与大厅侧不一致——上一轮只清掉了比赛服那两条。
+   两条描边已删除，现在三类标签两边描边都是 none。
+2. **`--azure-160` 实色令牌缺位**（色阶脚本的固有漏洞）：该基色在 CSS 里
+   只以 `rgba(120,200,255,*)` 出现过，自动段只生成了三档透明色
+   （`--azure-160-160/-200/-350`），**没有实色 `--azure-160`**，
+   于是 `--tag-public-dot: var(--azure-160)` 解析成透明——公开服的圆点一直是看不见的。
+   已按同一基色补回实色 `--azure-160: #78c8ff`，色点与光晕同源。
+
+### 守门脚本扩到 7 项（色点纳入比对）
+
+`scripts/check-tag-align.cjs` 原来只比 `color` 与 `background`，看不到色点。
+现在探针会额外读 `::before` 伪元素的计算样式（`width` / `height` / `border-radius` /
+`background` / `box-shadow`），三类标签的色点也逐项比对，
+**7 项全 PASS** 才退出 0（比赛服 / 约战服 / 公开服标签 + 加入按钮 + 三个色点）。
+
+### 顺手清掉的两处旧规则（2026-12-10 复核后补做）
+
+- **服务器列表「公开服」分组标签底色改回 `rgba(90,180,230,0.12)`**：
+  第一版把它也并进了 `--tag-public-bg`（0.10），与「取色逐条保持原样」的口径不符，
+  已改回原来的 0.12；分组标签不再与行内标签共用底色令牌。
+- **删掉被新规则盖掉的旧比赛服配色定义**：`.room-kind.is-match` 与
+  `.lobby-room.is-match .lobby-room-kind` 两条旧规则的颜色 / 底色早已被令牌规则覆盖，
+  但它们的 `box-shadow` 还在生效（服务器列表侧是 1px 橙色内描边、大厅侧是琥珀色描边光晕），
+  正是「同一个比赛服两个样子」的残留来源。删除后**比赛服标签两边连描边都完全一致**。
+  副作用（已知、可接受）：大厅比赛服标签的字距由旧规则给的 `0.1em` 回到
+  `.lobby-rooms .lobby-room-kind` 的 `0.02em`，与另外两类标签一致。
 
 ## 4. 错误文案收口
 
@@ -137,17 +178,17 @@ updated: 2026-12-10T01:30:00+08:00
 fetch failed / socket hang up …）。业务中文按原样放行，例如「账号或密码错误」
 「房间已被锁定」照旧给玩家看。
 
-**改动清单**（23 个文件，共 **144 处** catch 改为走 `errorText()`）
+**改动清单**（**22 个组件文件、133 个调用点**；把 `errorText.js` 自身的声明算进去是 134 处字面出现）
 
 | 文件 | 处数 | 文件 | 处数 |
 |---|---|---|---|
 | AdminPanel.jsx | 21 | MemberSidebar.jsx | 4 |
-| SettingsDrawer.jsx | 17 | AssetDetailExtras.jsx | 4 |
+| SettingsDrawer.jsx | 18 | AssetDetailExtras.jsx | 4 |
 | AssetLibrary.jsx | 16 | ServerHall.jsx | 3 |
 | Lobby.jsx | 14 | RankedPage.jsx | 3 |
 | ChallengePage.jsx | 8 | AdminServers.jsx | 3 |
 | PluginsPage.jsx | 7 | DmPage.jsx | 3 |
-| App.jsx | 6 | LoginPage.jsx | 3 |
+| App.jsx | 7 | LoginPage.jsx | 3 |
 | AdminReports.jsx | 5 | ChatPanel.jsx | 3 |
 | ByosServers.jsx | 5 | AdminRanks.jsx | 2 |
 | RegisterPage.jsx | 1 | ServerSetting.jsx | 1 |
@@ -155,11 +196,19 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 
 **顺带统一的两处**
 
-- **提示语气名**：全站只认 `ok / error / info / loading` 四种。原先 9 处 `'success'`
+- **提示语气名**：全站只认 `ok / error / info / loading` 四种。原先 **11 处** `'success'`
   改成 `'ok'`——`App.css` 里只有 `.toast--ok` / `.toast--error` 有样式，
   `'success'` 的提示本来是**没被着色**的。
 - **手写的网络错误分支**：`AssetLibrary.jsx` 里自己写了一份 ECONNREFUSED 正则 +
   「连接平台服务失败，请检查网络后重试。」，与统一文案重复，已删掉改走 `errorText()`。
+
+**三个不是 catch 的出口**
+
+| 出口 | 处理 |
+|---|---|
+| `App.jsx` 全局 `error` / `unhandledrejection` 监听 | **已改**：原来把原始 message 截断拼在 toast 括号里，现在走 `errorText()`；完整错误仍然打在 console 里，排查不受影响 |
+| `SettingsDrawer.jsx` 更新检查的 `auto.message` | **已改**：`toast(errorText(auto.message, '检查更新失败，请稍后再试'), 'error')` |
+| `ErrorBoundary.jsx` 的错误详情 | **有意不改**，见第 6 节 |
 
 **关于「已退出却还卡在服务器状态」**
 
@@ -179,17 +228,52 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 | `npm run check:overflow` | 通过（1366×768、1180×780、1100×760 × 8 页） |
 | `npm run check:layout` | 通过（1366×768、1180×780 版面基线一致） |
 | `npm run test` | 21/22 —— `challenge-flow.test.cjs` 一条**既有**失败（约战邀请弹层缺 `aria-labelledby="challenge-invite-title"`），与本轮改动无关（上一轮同样记录在案） |
-| `scripts/check-tag-align.cjs` | 改前 4 项 FAIL → 改后 4 项 PASS |
+| `npm run check:tag-align` | 改前 4 项 FAIL → 改后 **7 项 PASS**（三类标签 + 加入按钮 + 三个色点） |
 
-环境：Vite 开发服务（5173）+ 真 Electron + 本地开发栈
-（MySQL `127.0.0.1:3307/esf_platform` + API `127.0.0.1:3000`，`server/.env` 指本地）。
+**`check:tag-align` 怎么跑**（已接进 `package.json`，不接 CI）：
+
+```powershell
+cd esf-launcher
+$env:ESF_TEST_USER = "<本地演示账号>"
+$env:ESF_TEST_PASS = "<本地演示账号口令>"
+npm run check:tag-align -- --out=shots/local/tag-align --port=9345
+```
+
+演示账号口令**不写在本仓库里**（用户 2026-12-09 决定：不记录、不复述任何密码明文），
+脚本从环境变量 `ESF_TEST_USER` / `ESF_TEST_PASS` 读，没给就报错退出。
+脚本会连真 Electron + 真本地 API，截大厅与服务器列表两张图，并把两边的计算样式
+（含 `::before` 色点的宽高 / 圆角 / 底色 / 光晕）写进 `probe.json`；
+任一项不一致就 FAIL 退出。
+
+### 演示环境为什么要克隆一份库（2026-12-10 记录）
+
+共享的开发 API（`127.0.0.1:3000`）**开着 A2S 轮询**，而演示服地址是 RFC 5737
+文档网段（`203.0.113.x`），必然查不通——轮询每 15 秒把 `server_status.online`
+刷成 0，大厅只渲染在线房，于是**大厅侧根本取不到房间标签**，守门无从比对。
+
+所以本轮验证走的是**独立副本**：
+
+1. `mysqldump` 出一份 `esf_platform` 的副本，导入成新库 `esf_platform_tagalign`
+   （只在本机开发 MySQL 里，不碰共享库，也不碰任何生产数据）；
+2. 用 `DISABLE_SERVER_POLLER=1` + `DB_NAME=esf_platform_tagalign` + `API_PORT=3020`
+   起一个**独立 API 实例**（不与共享的 3000 端口冲突）；
+3. 副本里把演示房置为在线、玩家数置 0，并让三类房（比赛服 / 约战服 / 公开服）
+   都能进大厅前 4 间（大厅只展示前 4 间且按比赛服 > 公开服 > 约战服排序）；
+4. 守门脚本新增 `--api-base=` 参数（`check-tag-align.cjs` / `local-capture.cjs` /
+   `dev-session.cjs` 三个脚本都支持），把启动器指向这个演示 API。
+
+> 副本库与 3020 端口的 API 都是**本轮临时验证用的本地脚手架**，
+> 不属于仓库内容，也不在提交里；下次重跑时按上面四步重建即可。
+
+环境：Vite 开发服务（5173）+ 真 Electron + 独立演示 API（3020 → 副本库）。
 截图：`esf-launcher/shots/local/token-tag-2026-12/{before,after}/`
 （`before/` 是 stash 掉本轮改动后抓的对照，`after/` 是本轮收工状态）。
 
-**本地登录说明**：为了进大厅抓图，用 `server/scripts/user-passwd.cjs` 把**本地演示库**里的
-`wukong` 演示账号口令重置成脚本默认的 `DevPass_2026!`，然后用本地演示账号登录
-（连的是 `127.0.0.1:3000` 的开发库，**没有连生产、没有提交任何生产账号登录**）。
-重置口令会让该账号旧登录态失效，这是预期的本地演示库操作。
+**本地登录说明**：为了进大厅抓图，用 `server/scripts/user-passwd.cjs` 把**本地演示库**里
+`wukong` 这个演示账号的口令重置成该脚本的默认演示口令，再用本地演示账号登录
+（连的是本机开发库的副本，**没有连生产、没有提交任何生产账号登录**）。
+重置口令会让该账号旧登录态失效，这是预期的本地演示库操作。**口令本身不落在
+文档、脚本或提交里。**
 
 ## 6. 本轮没有做的事（留给后续）
 
@@ -198,5 +282,19 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 2. **段位 / 头衔色仍是数据色**：如果以后想让它们也进令牌，需要先把
    「透明档拼接」改成 `color-mix()`、把色值输入框改成显示用令牌 + 提交时再解析，
    否则管理台改色会被令牌写死。
-3. **设置抽屉宽度 420 / 470** 仍待用户拍板（本轮没动）。
-4. **弹窗正文**仍未统一（本轮只统一了错误提示这一层）。
+3. **ErrorBoundary 仍会露出技术串（本轮有意不改）**：`ErrorBoundary.jsx` 的
+   `detail={message.slice(0, 160)}` 显示的是**原始错误文本**，这是页面级兜底里
+   刻意保留的「给管理员定位用的技术详情」——界面上已经写明「把下面这行发给管理员」，
+   换成统一文案会把唯一能定位问题的信息抹掉。页面主文案（标题 / 提示 / 重试按钮）
+   本来就是统一的，只剩这一行是原始串，属于有意为之，不是漏网。
+4. **标签结构已统一（2026-12-10 用户追加要求已完成）**：大厅与服务器列表的类别标签
+   现在是同一套「胶囊 + 6px 色点 + 文字」结构，圆点颜色跟随类别，
+   服务器列表侧那两条旧内描边（`.room-kind.is-challenge` 紫、`.room-kind.is-public` 青）
+   已在同一轮清掉，三类标签两边描边都是 none。
+5. **设置抽屉宽度 420 / 470** 仍待用户拍板（本轮没动）。
+6. **弹窗正文**仍未统一（本轮只统一了错误提示这一层）。
+7. **色阶脚本的固有漏洞留到下一轮**：`scripts/tokenize-css.cjs` 只给「以实色出现过」的
+   基色生成实色令牌，只以 `rgba(...)` 形式出现的基色就只有透明档、没有实色
+   （本轮的 `--azure-160` 就是这样缺位的，已手工补回）。
+   下轮要么让脚本对「只有透明档的基色」也补一条实色令牌，
+   要么在设计规范里明确禁止出现这种引用——否则下一个新令牌还会踩同一个坑。

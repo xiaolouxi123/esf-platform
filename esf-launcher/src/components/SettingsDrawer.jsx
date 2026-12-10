@@ -1121,7 +1121,7 @@ export default function SettingsDrawer({
                   }
 
                   if (auto?.status === 'error') {
-                    toast(auto.message || '检查更新失败', 'error');
+                    toast(errorText(auto.message, '检查更新失败，请稍后再试'), 'error');
                   }
                 } catch (err) {
                   toast(errorText(err, '操作没成功，请稍后再试'), 'error');
