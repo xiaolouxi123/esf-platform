@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-09T11:55:00+08:00
+updated: 2026-12-10T12:00:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -15,7 +15,7 @@ updated: 2026-12-09T11:55:00+08:00
 | 项 | 值 |
 |---|---|
 | 启动器线上版本 | **0.6.66**（tag `v0.6.66` → `58b0738`；安装包 134,486,540 B；2026-12-05 18:58 发布；3D 金属段位勋章、大厅保持正式版布局 + 单行公告、系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一） |
-| 服务端线上 bundle | 观战闸门修复（`canSpectate` 镜像 `tokenService`、观战分支收口 `joinSpectate`、公开服 400 文案、`env.js` 期望值 0.70）+ **大厅字段补齐**（房间顶层 `spectatorCount` / `spectatorLimit`、约战房摘要 `map` + `status`、`/api/config` 的 `noticeSource` / `noticeUpdatedAt`）+ 早已在线上的 BYOS 自建服（`052_byos_servers.sql`）：193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`；2026-12-05 15:36 部署（源码已随 `v0.6.66` 入库），`health: up`，57 张表，**无新迁移**；0.6.66 发布时 bundle 与线上一致（未改动），API 未重启 |
+| 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**migrate 退出码 0**；未推 origin、未打 tag）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**跑后核对通过**：6 行 Execute（3 过程 × 2 host）、`uk_game_name` non_unique=0、053/054 登记共 36 条、`idx_rmp_user` 与三个过程 last_altered 均为 00:03:18、基表 57 张、昵称查重空集。备份留档：`C:\esf\backups\esf_platform-pre-release-20261210-000213.sql`、`server-src-pre-release-20261210-000213.zip`、`C:\esf\server-bundles\esf-server-bundle-settle-20260910-000133.zip`（103 文件 / 207,262 B）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq`，operator `bunny`，停服窗口 67 秒）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
 | AMXX 插件 | **0.70**（0.69 的全部行为 + 排位/擂台对 `purpose=spectate` 放行）；已应用到 114 两台游戏服，`fcx-1v1-1` 心跳 2026-12-05 12:45:20 上报 0.70 |
 | 更新源 | https://119.29.82.217/updates/ |
 
@@ -69,18 +69,18 @@ updated: 2026-12-09T11:55:00+08:00
 7. 文档入口已整理：新增 `docs/README.md` 单一入口，23 份历史交接/阶段设计/旧评估/旧发布清单移到 `docs/archive/`；`docs/RELEASE.md` 已改为 `scripts/release.ps1` 一键流程（`-Approved` 闸门、`-SkipServerDeploy` 不重启 API、老机下线、缓存与兜底）。
 8. UI 收尾见 `docs/HANDOFF-2026-11-30.md` 第 6.5 节。已完成（随 0.6.63/0.6.64 发布）：私聊、频道三栏（服务端已读）、设置分区折叠 + 吸底保存、地图库「本地开图」CTA、1366×768/1180×780 横向溢出回归、字号 token 收敛（新样式区 + `npm run check:fonts` 基线守门）、频道/私聊错误态与重试、频道与私聊轮询合并、版面基线 `npm run check:layout`（关键容器 ±2px）。剩余：整站字号 token（历史样式仍有 1165 处写死，靠基线只降不升）、视觉截图基线（动态内容噪声大，暂以版面基线代替）。
 9. **私聊与频道服务端已上线，客户端已随 0.6.64 交付**（2026-11-30 23:41）：`046/047` 已单独应用，生产 `/api/chat/state` 401 探针通过；用户已验收这几轮功能并同意发版。剩余真人验收项见第 2 条。
-10. **迁移 baseline 已改成核对式（发 1，本地完成、**未上线**）**：`schema_migrations` 只跑没执行过的 SQL，`--force` 才整体重放；baseline 不再「只登记不执行」——`server/scripts/migrate.js` 从迁移文件文本推导它应该产出的对象（表 / 视图 / 存储过程 / `ALTER TABLE ADD COLUMN` 的列 / `ADD [UNIQUE] KEY|INDEX` 的索引 / `MODIFY COLUMN` 的列类型 / `ADD CONSTRAINT` 外键），逐个用 information_schema 核对：齐全才登记，缺哪个就执行该文件补建后再登记，推不出对象（纯数据修补）则不登记、报错中止并给出人工登记用的 INSERT 与 checksum；文件循环结束后再做一次全量复核，已登记文件的对象缺一个就报错中止并列出「文件 → 对象」。apply 模式与 `--force` 语义不变（已登记文件照旧跳过）。当前仓库里推不出对象的只剩 `002_seed.sql`（纯种子 INSERT）。生产库是 2026-11-08 那次迁移建的（当时建库还没写显式 COLLATE），**发 1 上线前必须先跑生产只读核查**（见 [[migration]]）。`006` 的 `assets.kind` 截断已修为超集枚举。
+10. **迁移 baseline 已改成核对式（发 1，**已于 2026-12-10 上线**）**：`schema_migrations` 只跑没执行过的 SQL，`--force` 才整体重放；baseline 不再「只登记不执行」——`server/scripts/migrate.js` 从迁移文件文本推导它应该产出的对象（表 / 视图 / 存储过程 / `ALTER TABLE ADD COLUMN` 的列 / `ADD [UNIQUE] KEY|INDEX` 的索引 / `MODIFY COLUMN` 的列类型 / `ADD CONSTRAINT` 外键），逐个用 information_schema 核对：齐全才登记，缺哪个就执行该文件补建后再登记，推不出对象（纯数据修补）则不登记、报错中止并给出人工登记用的 INSERT 与 checksum；文件循环结束后再做一次全量复核，已登记文件的对象缺一个就报错中止并列出「文件 → 对象」。apply 模式与 `--force` 语义不变（已登记文件照旧跳过）。当前仓库里推不出对象的只剩 `002_seed.sql`（纯种子 INSERT）。生产库是 2026-11-08 那次迁移建的（当时建库还没写显式 COLLATE），发 1 上线前的生产只读核查**已于 2026-12-10 执行并通过**（见 [[migration]]）。`006` 的 `assets.kind` 截断已修为超集枚举。
 11. **治理闭环与 0.6.65 已发布（2026-12-01 03:32）**：`049_moderation.sql`（举报工单 + 处罚表）；频道/私聊举报进同一队列；管理台「举报处理」支持警告/禁言/封禁/驳回，审计留痕；禁言拦截频道与私聊发送，永久封禁拦截登录与请求；管理员仍不能读私聊正文，只看被举报那条快照。同版本还带：上传多文件（≤8）与流式进度、资源下架（作者/管理员）、协作者动态（PR/推送，需仓库 secret `ESF_PULL_SECRET`）、成员抽屉加入/观战。
 12. **玩家意见两条修复（2026-12-05）**：服务端已部署、插件 0.70 已发布并在 114 生效，客户端已随 **0.6.66**（2026-12-05 18:58）发布。游戏内真正观战（排位 / 擂台 / 约战）仍需真人双开验收（`docs/GAME-ACCEPTANCE-RUNBOOK.md`）；服务端与插件就位不等于验过。
 13. **线上代码已可从仓库复现**：服务端与客户端改动已随 `v0.6.66` 提交并打 tag（`58b0738`），`package.json` = 0.6.66；`check-versions` 12 PASS。旧工作树未入库的问题已解决。
 14. **插件中心观测缺口**：`test_ranked` 与非 `fcx-1v1-1` 的服务器都没有心跳行（`missing`），`AMXX_EXPECTED_TEST_RANKED` 停在 0.53；要让插件中心对全部受管插件给出可信状态，需要补心跳或把它移出 `HEARTBEAT_PLUGINS`。
-15. **发 1 待发版清单（2026-12-08，本地已完成，未上线）**：① 新增 `server/sql/053_ranked_match_players_user_index.sql`，给 `ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（幂等：先查 information_schema.statistics 再决定是否 ADD）。成员栏 `/api/members` 与 `/api/members/presence`（800ms 轮询）里「按 user_id 过滤」的相关子查询因此走覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。**更正一个常见误解**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，所以并不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（把 match_id 一起带进索引）以及索引不再依赖建表方式与外键历史。② 修掉全新建库的排序规则混用（见 [[known-issues]] 第 10 条）：migrate.js 内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4`，MySQL 8 下固定是 `utf8mb4_0900_ai_ci`，与建库时写的 `utf8mb4_unicode_ci` 不同 → `JOIN servers.server_key = ranked_matches.server_key` 报 `Illegal mix of collations`，`/api/servers` 直接 500，本地后端 10 个用例因此失败。内联建表现在显式写 `COLLATE utf8mb4_unicode_ci`；**已存在的表不会被改动，线上库零影响**（CREATE TABLE IF NOT EXISTS 是空操作）。
+15. **发 1 已于 2026-12-10 上线（与发 2、发 3 同批）**：① 新增 `server/sql/053_ranked_match_players_user_index.sql`，给 `ranked_match_players` 加 `KEY idx_rmp_user (user_id, match_id)`（幂等：先查 information_schema.statistics 再决定是否 ADD）。成员栏 `/api/members` 与 `/api/members/presence`（800ms 轮询）里「按 user_id 过滤」的相关子查询因此走覆盖索引（本地 EXPLAIN：`key=idx_rmp_user`、`type=ref`、Extra `Using index`）。**更正一个常见误解**：外键 `fk_rmp_user` 会让 MySQL 附带建一个只含 user_id 的单列索引，所以并不是「完全没有 user_id 索引、必然全表扫描」；053 的收益是覆盖索引（把 match_id 一起带进索引）以及索引不再依赖建表方式与外键历史。② 修掉全新建库的排序规则混用（见 [[known-issues]] 第 10 条）：migrate.js 内联 `CREATE TABLE` 只写 `DEFAULT CHARSET=utf8mb4`，MySQL 8 下固定是 `utf8mb4_0900_ai_ci`，与建库时写的 `utf8mb4_unicode_ci` 不同 → `JOIN servers.server_key = ranked_matches.server_key` 报 `Illegal mix of collations`，`/api/servers` 直接 500，本地后端 10 个用例因此失败。内联建表现在显式写 `COLLATE utf8mb4_unicode_ci`；**已存在的表不会被改动，线上库零影响**（CREATE TABLE IF NOT EXISTS 是空操作）。
 
 16. **部署产物与运维记录（2026-12-05，两次部署）**：平台服**没有**残留 staging 目录（部署是直接解压覆盖 `C:\esf\server`）。第二次（15:36，大厅字段）上传包 `C:\esf\server-bundles\esf-server-bundle-lobby-20261205-153605.zip`（193,474 B），备份 `server-src-pre-lobby-20261205-153650.zip`（3,774,427 B）、`env-20261205-153650.bak`（3,176 B）、`esf_platform-20261205-153606.sql`（726,359 B）；第一次（12:42，观战闸门）的 `esf-server-bundle-spectate-20261205-124244.zip` 与对应备份仍在原处。`ops_jobs` 49–54 全部 `done`（49 触发插件更新，50–54 只读探测；50/51 的路径被 MySQL 字符串转义吃掉反斜杠、无输出，52/53 是修正后的复测）。都是可留存的记录，不需要清理。
 
-17. **发 2 待发版清单（2026-12-08，本地已完成，未上线）**：① 排位结算统一到存储过程 `settle_ranked_match`——管理员手动结算（`POST /api/ranked/finish`）原来走 JS 写死的 +25/-20，现在与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK 判负 -30 / 被掉线方战胜 +10）；插件自动结算的路不变，历史数据不追溯。② 约战回合统一到 `report_challenge_round`——HTTP `finishRound` 改成事务内 CALL（校验在事务内 `FOR UPDATE`），并且**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限）。③ 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`，每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。④ 顺带修掉 `settle_ranked_match` 写 `ranked_win` 金币流水那条 SQL 的**不存在的表别名 `b.`**——只要有人押中整场结算就 `ER_BAD_FIELD_ERROR`（见 [[known-issues]] 第 12 条）；意味着线上「押中了却没到账」的排位场次是可能的，上线前核查语句见 [[migration]] 同名小节与 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。⑤ `total_earned` 口径：用户拍板**接受差异**——统一后管理员结算的场次不再累计 `total_earned`，**不改存储过程**，只在发版说明与 KB 写清楚。**本地验证**：全新建库 57 张表 + 3 个过程且 `SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致，`npm test` 171/171 全绿；真人回归清单（排位 1 场 + 约战 BO3 1 场 + 单局打满 15 分钟不被误关）见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。**未发版、未打包、未连生产库、未 push、未合并主目录**。
+17. **发 2 已于 2026-12-10 上线（与发 1、发 3 同批）**：① 排位结算统一到存储过程 `settle_ranked_match`——管理员手动结算（`POST /api/ranked/finish`）原来走 JS 写死的 +25/-20，现在与插件结算同口径（动态 Elo K=40/24/16/8、24h 重复对手倍率 1.00/0.60/0.30/0.00、AFK 判负 -30 / 被掉线方战胜 +10）；插件自动结算的路不变，历史数据不追溯。② 约战回合统一到 `report_challenge_round`——HTTP `finishRound` 改成事务内 CALL（校验在事务内 `FOR UPDATE`），并且**每局重新计时**（`started_at = NOW()`），修 BO3 第 2/3 局还在打就被超时清理误关房间（`time_limit_sec` 是单局上限）。③ 三个存储过程的唯一权威副本挪到 `server/sql/procedures/`，每次 migrate 重建（DROP + CREATE）、**不登记进 `schema_migrations`**；`sql/036/037/039/042` 只留注释，migrate 的「内容有变化，但已执行过，跳过」是预期噪音。④ 顺带修掉 `settle_ranked_match` 写 `ranked_win` 金币流水那条 SQL 的**不存在的表别名 `b.`**——只要有人押中整场结算就 `ER_BAD_FIELD_ERROR`（见 [[known-issues]] 第 12 条）；意味着线上「押中了却没到账」的排位场次是可能的，核查语句见 [[migration]] 同名小节与 `docs/FA2-ACCEPTANCE-RUNBOOK.md`。⑤ `total_earned` 口径：用户拍板**接受差异**——统一后管理员结算的场次不再累计 `total_earned`（过程只加 `coins`），**不改存储过程**，只在发版说明与 KB 写清楚；线上**钱包基线 = 57 个钱包 / `sum(total_earned)` = 12197**（口径 `SELECT COUNT(*) AS wallets, SUM(total_earned) AS sum_total_earned FROM esf_platform.wallets;`），发版说明已按此写明。**本地验证**：全新建库 57 张表 + 3 个过程且 `SHOW CREATE PROCEDURE` 与 `sql/procedures/*.sql` 逐字一致，`npm test` 171/171 全绿；真人回归清单（排位 1 场 + 约战 BO3 1 场 + 单局打满 15 分钟不被误关）见 `docs/FA2-ACCEPTANCE-RUNBOOK.md`——**真人部分仍待用户本人操作**。
 
-18. **发 3 待发版清单（2026-12-09，本地已完成，未上线）**：① 新增 `server/sql/054_users_game_name_unique.sql`：
+18. **发 3 已于 2026-12-10 上线（与发 1、发 2 同批）**：① 新增 `server/sql/054_users_game_name_unique.sql`：
     给 `users.game_name` 加 `UNIQUE KEY uk_game_name (game_name)`（`ALGORITHM=INPLACE, LOCK=NONE`，在线加、允许并发 DML）；
     应用层查重保留（友好提示 + 「昵称不能与别人账号名相同」）。② `migrate.js` 执行 054 前**先查重**：
     `users.game_name` 有重复值就**报错中止**并列出清单（昵称 + id/username/created_at），
@@ -102,6 +102,16 @@ updated: 2026-12-09T11:55:00+08:00
     全仓扫过 `game_name` 写入点：只有注销、注册、改昵称三处；AMXX 插件只 SELECT `game_name`
     同步到游戏引擎昵称、不写平台库 → 不会撞车，插件不改。
     **生产库查重语句见 [[migration]] 同名小节（含历史注销账号查询与生产同版本手工 ALTER 验证）；
-    若查到重复，去重策略待用户拍板，本次不改历史数据。**
-    **未发版、未打包、未连生产库、未 push、未合并主目录**。
+    2026-12-09 用户复查确认生产库查重返回 Empty set，发 3 上线前条件全部满足。**
+    **上线后实测（2026-12-10）**：生产接口实点三项全部符合——同昵称注册 409、并发同昵称只建成 1 个、
+    改昵称撞名 409、连续注销两个账号均 200 且注销昵称唯一（`已注销账号_<id>_<随机>`），
+    发 3 前的「第二个注销账号 409」未复现；逐条证据见 `docs/kb/evidence/verify-nickname-api-2026-12-10.md`。
+
+19. **迁移文件写死库名 → `DB_NAME` 覆盖无效（2026-12-10 定位，未修）**：13 个迁移文件
+    （`001`–`009` 与 `044`–`047`）在 SQL 里写死 `USE esf_platform;`，所以改 `server/.env` 的
+    `DB_NAME` 拦不住迁移跑错库——`migrate.js` 按 `env.db.name` 建库并 `USE` 之后，这 13 个文件的
+    `USE esf_platform;` 又把会话切回去了。2026-12-09 发版准备演练踩过这个坑（一次迁移误跑进本机开发库，
+    已逐行还原并复核）。**跑 migrate 指向别的库前必须注意这一点**，详见 [[known-issues]] 第 16 条。
+    彻底修法（去掉文件里的库名，或让 migrate 每个文件前强制 `USE` 回 `env.db.name`）属产品代码改动，
+    按「每批只改计划范围内的事」的约定并入下一批硬伤批次，本轮只记 KB。
 

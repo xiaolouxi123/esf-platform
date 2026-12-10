@@ -1,7 +1,7 @@
 # 发 2 真人验收清单（排位结算统一 + 约战回合统一）
 
 > 批次：**发 2**（架构评审第一批 5 条里的方案 B + 方案 C）
-> 状态：**本地实现与本地验证已完成，未发版、未打包、未连生产库做任何写操作、未 push、未合并主目录**
+> 状态：**发 2 已于 2026-12-10 上线**（与发 1、发 3 同批，服务端 bundle 部署，migrate 退出码 0，跑后核对通过）；**下文的真人验收部分仍待用户本人操作**（排位押中一次、约战 BO3 打到第 2/3 局）
 > 依据：`docs/kb/decision/ranked-challenge.md`（结算口径）、`docs/kb/debugging/known-issues.md` 第 12/13 条
 > 配套测试：`server/test/ranked-settle.test.js`（7 项）、`server/test/challenge-rounds.test.js`（8 项）
 
@@ -224,6 +224,12 @@ SELECT id, name, 'esf_cell', 0, 12, 10, 1 FROM esf_platform.servers WHERE server
    结算存储过程里一条写金币流水的 SQL 误用了不存在的表别名，导致只要有人押中，整场结算失败。
    本次修复。若你之前遇到过「比赛结束了但金币没到账」，就是这个问题，发 2 之后新场次不会再有。
 
-附：管理员手动结算不再累计钱包的「累计收益」数字（本次拍板接受差异，只影响这个展示口径，
-    金币本身照常到账）。
+4) 钱包「累计收益」展示数字的口径差异（已知并接受，本次不改存储过程）
+   发 2 起排位结算统一到存储过程 settle_ranked_match，**管理员手动结算的场次
+   只加 coins、不再累计 total_earned**（过程口径），因此钱包里的「累计收益」
+   这个展示数字在管理员结算的场次上不再增长，与插件结算路径的累计口径不一致。
+   本次按用户决定**不改存储过程**，只在此写明差异。
+   线上钱包基线（发 2 上线时）：**57 个钱包 / sum(total_earned) = 12197**
+   （口径：`SELECT COUNT(*) AS wallets, SUM(total_earned) AS sum_total_earned
+   FROM esf_platform.wallets;`）。金币本身照常到账，受影响的只有这个展示数字。
 ```

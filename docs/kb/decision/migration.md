@@ -2,7 +2,7 @@
 title: 服务器迁移（老 119 → 新 119.29.82.217）
 category: decision
 tags: [migration, infrastructure, mysql, https]
-updated: 2026-12-09T11:55:00+08:00
+updated: 2026-12-10T12:00:00+08:00
 ---
 
 # 服务器迁移
@@ -32,7 +32,30 @@ updated: 2026-12-09T11:55:00+08:00
 - 老机仍可访问（保留回滚能力），但已指向新库；两台 API 都健康（`/health` → `db=up`）。
 - 更新源统一为 `https://119.29.82.217/updates/`；客户端旧默认地址会在启动时自动迁移。
 
-## 发 1 上线前：生产库只读核查（2026-12-08，**未执行**）
+## 发 1 / 发 2 / 发 3 上线结果（2026-12-10 00:03）
+
+三批一次上线，用**服务端 bundle 部署**（本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖
+`C:\esf\server` → `npm install` → `migrate`），**未推 origin、未打 tag**，`migrate` **退出码 0**。
+跑后核对全部通过：6 行 Execute（3 过程 × 2 host）、`uk_game_name` non_unique=0、
+053/054 登记共 **36 条**、`idx_rmp_user` 与三个过程 last_altered 均为 00:03:18、基表 **57 张**、
+昵称查重空集。备份留档：`C:\esf\backups\esf_platform-pre-release-20261210-000213.sql`、
+`server-src-pre-release-20261210-000213.zip`、
+`C:\esf\server-bundles\esf-server-bundle-settle-20260910-000133.zip`。
+发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq`，operator `bunny`）。
+
+**钱包基线（发 2 上线时）**：**57 个钱包 / `sum(total_earned)` = 12197**
+（口径 `SELECT COUNT(*) AS wallets, SUM(total_earned) AS sum_total_earned FROM esf_platform.wallets;`）。
+发 2 起管理员结算的场次**不再累计 `total_earned`**（过程只加 `coins`），这是**已知并接受的差异**，
+按用户决定**不改存储过程**，只在发版说明与 KB 写明。
+
+### 跑 migrate 前必读：迁移文件写死库名，`DB_NAME` 覆盖无效
+
+`server/.env` 的 `DB_NAME` **拦不住**迁移跑错库：13 个迁移文件（`001`–`009`、`044`–`047`）
+在 SQL 里写死了 `USE esf_platform;`，会把 `migrate.js` 按 `env.db.name` 选中的库又切回去。
+2026-12-09 发版准备演练踩过这个坑（一次迁移误跑进本机开发库，已逐行还原并复核）。
+完整机制、文件清单与规避办法见 [[known-issues]] 第 16 条。
+
+## 发 1 上线前：生产库只读核查（2026-12-08 写；**2026-12-10 已执行并发版**）
 
 发 1（baseline 核对式 + `053_ranked_match_players_user_index.sql`）会让 `migrate.js` 第一次
 真正去核对库里的对象，**上线前必须先确认线上库的对象都在**，否则 migrate 会直接报错中止。
@@ -70,7 +93,7 @@ SELECT routine_name FROM information_schema.routines
  ORDER BY routine_name;
 ```
 
-## 发 2 上线前：生产库只读核查（2026-12-08，**未执行**）
+## 发 2 上线前：生产库只读核查（2026-12-08 写；**2026-12-10 已执行并发版**）
 
 发 2（排位结算统一 + 约战回合统一）上线前要在 217 上核对线上三个存储过程的实际定义，
 并查有没有「结算到一半」的排位场次。完整语句与判断分支见 `docs/FA2-ACCEPTANCE-RUNBOOK.md` 第 1 节，
@@ -86,7 +109,7 @@ SHOW CREATE PROCEDURE esf_platform.report_challenge_round;
 INSERT 有没有多余的表别名 `b.`（线上若是错版，说明「有人押中就结算失败」这个缺陷在线上真实存在，
 见 [[known-issues]] 第 12 条）；线上若与仓库有别的差异，**以线上为准**，先抄回仓库再发。
 
-## 发 3 上线前：生产库只读核查（2026-12-09，**未执行**）
+## 发 3 上线前：生产库只读核查（2026-12-09 写；**2026-12-10 已执行并发版**）
 
 发 3（`users.game_name` 唯一索引）上线前必须先查生产库有没有重复昵称：
 **有重复时 migrate 会报错中止**（这是刻意设计，不是故障），要先处理重复再发。

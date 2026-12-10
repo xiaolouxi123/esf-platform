@@ -2,7 +2,7 @@
 title: 账号与凭据（只记位置，不记明文）
 category: environment
 tags: [accounts, secrets, rotation]
-updated: 2026-12-09T15:05:00+08:00
+updated: 2026-12-10T12:00:00+08:00
 ---
 
 # 账号与凭据
@@ -58,7 +58,3 @@ updated: 2026-12-09T15:05:00+08:00
 2. 删除老机 RDP 保存凭据（`cmdkey /delete:...`）与 `%TEMP%` 下的密码文件。
 3. 轮换 `esf_app` / `esf_amxx` / `esf_backup` 密码，并同步 `.env` 与 `amxx.cfg`。（2026-11-09 已执行一轮，见 log）
 4. 确认 `C:\esf\CREDENTIALS.txt` 的 ACL 只给 Administrators。
-5. **生产库密码轮换（2026-12-09，P0，待执行）**：生产库的 `root` 与三个数据库账号（`esf_app` / `esf_amxx` / `esf_backup`）密码在聊天中被截图/粘贴泄露，需全部轮换。
-   - 轮换时同步：新机 `C:\esf\server\.env`（DB_PASSWORD）、新机 `C:\esf\backup\backup.cnf`、两台游戏服 `esf\addons\amxmodx\configs\amxx.cfg`（platform_sql_pass / ranked_sql_pass），并更新 `C:\esf\CREDENTIALS.txt`（更新其顶部时间戳，使其晚于本次轮换）。
-   - 轮换后验证：两机 `/api/health` db=up；`esf_backup` 手动跑备份脚本通过；两服 A2S 在线、心跳恢复；旧密码登录应被拒。
-   - 本条只记「哪个账号、存放在哪、是否失效」，不记录任何密码明文或片段。

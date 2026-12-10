@@ -2,7 +2,7 @@
 title: 账号安全（登录锁定 / 忘记密码 / 邮箱绑定）
 slug: account-security
 status: active
-updated: 2026-12-10
+updated: 2026-12-10T12:00:00+08:00
 tags: [security, auth, email, release]
 ---
 
@@ -78,8 +78,7 @@ anked_sql_pass 已替换（备份 \amxx.cfg.bak-rotate-20261109），杀 rehlds 
 - 轮换后验证：两机 /api/health db=up；登录接口错误码正常（401）；server_status 两服 online=1。
 - 密码不再出现在聊天/文档/KB。
 - **查当前值以各机现行配置文件为准，不要以 CREDENTIALS.txt 为准**：esf_app 看新机 C:\esf\server\.env 的 DB_PASSWORD；esf_backup 看新机 C:\esf\backup\backup.cnf；esf_amxx 看两台游戏服 esf\addons\amxmodx\configs\amxx.cfg。
-- C:\esf\CREDENTIALS.txt 已过期（2026-12-09 实测）：文件顶部更新时间为 2026-11-07，早于 2026-11-09 的密码轮换；其中 esf_backup 的值登录被拒（ERROR 1045，using password: YES），**已失效**；其中 root 的值仍可登录，**仍可用**；文件中其余账号的值未逐个验证，使用前必须实测。该文件在下次轮换时应一并更新（见 accounts-secrets 轮换清单第 5 条）。
-- 待办（2026-12-09）：生产库 root 与三个数据库账号的密码在聊天中泄露，需轮换，并同步 .env / backup.cnf / 两服 amxx.cfg / CREDENTIALS.txt（详见 accounts-secrets 轮换清单第 5 条）。
+- C:\esf\CREDENTIALS.txt 已过期（2026-12-09 实测）：文件顶部更新时间为 2026-11-07，早于 2026-11-09 的密码轮换；其中 esf_backup 的值登录被拒（ERROR 1045，using password: YES），**已失效**；其中 root 的值仍可登录，**仍可用**；文件中其余账号的值未逐个验证，使用前必须实测。该文件在下次轮换时应一并更新（见 accounts-secrets 的轮换/清理清单）。
 
 ## 0.4.16：两步验证、设备会话、密码强度、安全头
 
