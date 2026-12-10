@@ -36,6 +36,7 @@ updated: 2026-12-10T01:40:00+08:00
 | [[lobby-presence-sound]] | 成员状态行与界面音效：status_text 字段、自动活动、7 音效与开关 |
 | [[engine-mode]] | 新引擎（ESF Engine 1.0）：无 hl.exe，参数写 `engine.cfg` 的 `Launcher=` 行 |
 | [[launch-compat]] | 启动兼容包（0.5.1）：重试、无窗口检测与 no_hl 回退、兼容模式、诊断包 |
+| [[hardening-plan]] | 下一批架构硬伤实施计划：批次划分、顺序约束、迁移编号约定 |
 | [[kb-policy]] | 本知识库自身的位置与维护规则 |
 | [[servers]] | 三台服务器清单：角色、路径、服务、任务、端口 |
 | [[accounts-secrets]] | 账号、凭据存放位置、授权与轮换待办（不写明文密码） |
@@ -49,6 +50,7 @@ updated: 2026-12-10T01:40:00+08:00
 ## 交接入口
 
 - [docs/README.md](../README.md)：文档总入口，按“必读 / 按需 / 归档”三档给出阅读路径。
+- [docs/PLAN-HARDENING-2026-12-09.md](../PLAN-HARDENING-2026-12-09.md)：**下一批架构硬伤实施计划**（读路径放大 / 写入一致性 / 发布运维，3 批 16 项，含改动范围、验收口径、风险与回滚）——本轮只出计划，未开工改代码。
 - [docs/FA2-ACCEPTANCE-RUNBOOK.md](../FA2-ACCEPTANCE-RUNBOOK.md)：**发 2（排位结算统一 + 约战回合统一）真人验收清单**与上线前生产库只读核查语句（本地已完成，未上线）。
 - [docs/HANDOFF-2026-12-05.md](../HANDOFF-2026-12-05.md)：**最新交接报告**（2026-12-05）——今天修好的问题、线上现状、验证命令、坑。
 - [docs/HANDOFF-REMAINING-2026-12-05.md](../HANDOFF-REMAINING-2026-12-05.md)：**剩余工作参考交接**（P0 发版前 → P1 设计系统收尾 → P2 其余页面 → P3 未拍板阶段）。
