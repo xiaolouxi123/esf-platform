@@ -202,6 +202,15 @@ function cmdStart(flags) {
     const sc = loadJson(path.resolve(flags.scale));
     if (sc) rec.scale = sc;
   }
+  if (typeof flags['update-tier'] === 'string') {
+    const tier = flags['update-tier'].trim();
+    if (!S.TIERS.includes(tier)) {
+      die('--update-tier 必须是 ' + S.TIERS.join(' / ') + ' 之一');
+    }
+    rec.updateTier = tier;
+  }
+  if (typeof flags['tier-basis'] === 'string') rec.tierBasis = flags['tier-basis'].trim();
+  if (typeof flags.note === 'string') rec.note = flags.note.trim();
   savePending(paths, rec);
   console.log('已创建发布记录 ' + id);
   console.log('  版本: ' + rec.version);
@@ -232,12 +241,37 @@ function cmdStage(positional, flags) {
     const n = Number(flags['duration-sec']);
     if (!Number.isFinite(n) || n < 0) die('--duration-sec 必须是非负数字');
     const nowMs = Date.now();
+    // 显式给了起止时间（补录历史发布时用）：保留给定时刻，不再由 finish 归位。
+    const hasStart = typeof flags['started-at'] === 'string';
+    const hasEnd = typeof flags['ended-at'] === 'string';
+    if (hasStart !== hasEnd) {
+      die('--started-at 与 --ended-at 必须同时给（补录历史发布时给出该阶段的真实起止时刻）');
+    }
+    let explicitStart = null;
+    let explicitEnd = null;
+    if (hasStart) {
+      explicitStart = Date.parse(flags['started-at']);
+      explicitEnd = Date.parse(flags['ended-at']);
+      if (!Number.isFinite(explicitStart) || !Number.isFinite(explicitEnd)) {
+        die('--started-at / --ended-at 必须是合法时间字符串');
+      }
+      if (explicitEnd < explicitStart) die('--ended-at 不能早于 --started-at');
+      const span = Math.round((explicitEnd - explicitStart) / 1000);
+      if (span !== n) {
+        console.warn('[release-log] 注意：--duration-sec 填的是 ' + n + ' 秒，'
+          + '与 --started-at/--ended-at 相差 ' + span + ' 秒；耗数值以 --duration-sec 为准。');
+      }
+    }
     if (entry) {
       // 已有该阶段的记录：就地修正，绝不追加第二条。
       // 追加会造成同一阶段重复，且按「现在 + N」算出的结束时间会落到未来。
       entry.durationSec = n;
       entry.source = 'manual';
-      if (entry.endedAt == null) {
+      if (explicitStart !== null) {
+        entry.startedAt = new Date(explicitStart).toISOString();
+        entry.endedAt = new Date(explicitEnd).toISOString();
+        entry.timeSource = 'explicit';
+      } else if (entry.endedAt == null) {
         const candidate = Date.parse(entry.startedAt) + n * 1000;
         if (candidate <= nowMs) {
           entry.endedAt = new Date(candidate).toISOString();
@@ -257,23 +291,33 @@ function cmdStage(positional, flags) {
       console.log('已人工补填 ' + id + ' 阶段「' + stageName + '」耗时 ' + n + ' 秒（就地更新已有阶段记录，未新增）');
       return 0;
     }
-    // 该阶段还没有记录：新增一条，起止时间落在「本次发布开始」到「现在」之间，绝不落在未来。
-    const startedAt = Math.max(Date.parse(rec.startedAt) || nowMs, nowMs - n * 1000);
-    let endedAt = startedAt + n * 1000;
-    if (endedAt > nowMs) {
-      endedAt = nowMs;
-      console.warn('[release-log] 注意：填入的耗时 ' + n + ' 秒超出本次发布开始到现在的时长，'
-        + '结束时间取当前时刻；耗数值以填入值为准。');
+    let startedAt;
+    let endedAt;
+    if (explicitStart !== null) {
+      startedAt = explicitStart;
+      endedAt = explicitEnd;
+    } else {
+      // 该阶段还没有记录：新增一条，起止时间落在「本次发布开始」到「现在」之间，绝不落在未来。
+      startedAt = Math.max(Date.parse(rec.startedAt) || nowMs, nowMs - n * 1000);
+      endedAt = startedAt + n * 1000;
+      if (endedAt > nowMs) {
+        endedAt = nowMs;
+        console.warn('[release-log] 注意：填入的耗时 ' + n + ' 秒超出本次发布开始到现在的时长，'
+          + '结束时间取当前时刻；耗数值以填入值为准。');
+      }
     }
-    rec.stages.push({
+    const st = {
       name: stageName,
       startedAt: new Date(startedAt).toISOString(),
       endedAt: new Date(endedAt).toISOString(),
       durationSec: n,
       source: 'manual',
-    });
+    };
+    if (explicitStart !== null) st.timeSource = 'explicit';
+    rec.stages.push(st);
     savePending(paths, rec);
-    console.log('已人工补填 ' + id + ' 阶段「' + stageName + '」耗时 ' + n + ' 秒');
+    console.log('已人工补填 ' + id + ' 阶段「' + stageName + '」耗时 ' + n + ' 秒'
+      + (explicitStart !== null ? '（保留给定的起止时间）' : ''));
     return 0;
   }
 
@@ -449,11 +493,14 @@ function cmdFinish(positional, flags) {
   // 人工补填的阶段（source=manual）起止时间归位到本次发布的时间窗内：
   // 补录历史发布时，填入的耗时可能超出墙钟时长，时间戳不能落到发布结束之后。
   // 耗数值本身不变（那是要统计的量），只校正时间戳。
+  // 例外：显式给了 --started-at/--ended-at 的阶段（timeSource=explicit）是补录者给的真实时刻，
+  // 原样保留，不做归位。
   if (rec.startedAt && rec.endedAt) {
     const winStart = Date.parse(rec.startedAt);
     const winEnd = Date.parse(rec.endedAt);
     for (const st of rec.stages) {
       if (st.source !== 'manual' || !Number.isFinite(st.durationSec)) continue;
+      if (st.timeSource === 'explicit') continue;
       let end = Date.parse(st.endedAt);
       if (!Number.isFinite(end)) continue;
       if (end > winEnd) end = winEnd;
@@ -528,16 +575,16 @@ function stats(values) {
   };
 }
 
-function fmtSec(sec) {
-  if (!Number.isFinite(sec)) return '—';
-  const m = Math.round(sec / 60);
-  if (m < 60) return m + ' 分钟';
+// 耗时展示口径：秒级起算。这些发布常常只有几十秒到几分钟，
+// 只按分钟取整会把 7 秒显示成「0 分钟」，看不出真实量级。
+function fmtDur(sec) {
+  if (sec == null || !Number.isFinite(sec)) return '—';
+  const s = Math.round(sec);
+  if (s < 60) return s + ' 秒';
+  const m = Math.floor(s / 60);
+  const rest = s % 60;
+  if (m < 60) return m + ' 分' + (rest ? ' ' + rest + ' 秒' : '');
   return Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分';
-}
-
-function fmtSecShort(sec) {
-  if (!Number.isFinite(sec)) return '—';
-  return Math.round(sec / 60) + ' 分钟';
 }
 
 const BUCKETS = [
@@ -550,6 +597,10 @@ const BUCKETS = [
   { label: '18:00-21:00', from: 18, to: 21 },
   { label: '21:00-24:00', from: 21, to: 24 },
 ];
+
+function pct(v) {
+  return v == null || !Number.isFinite(v) ? '—' : Math.round(v * 100) + '%';
+}
 
 function totalSec(rec) {
   if (!rec.startedAt || !rec.endedAt) return null;
@@ -733,6 +784,7 @@ function buildAnalysis(records, opts) {
       avg: stats(large.map(totalSec).filter(Number.isFinite)).avg,
     });
   }
+  const scaleRecordCount = valid.filter((r) => r.scale).length;
   if (withRebuild.length >= 2) {
     const yes = withRebuild.filter((r) => r.scale.rebuildProcedures === true);
     const no = withRebuild.filter((r) => r.scale.rebuildProcedures !== true);
@@ -841,7 +893,7 @@ function buildAnalysis(records, opts) {
   const stageAdvice = [];
   if (stageRows.length) {
     const slowest = stageRows[0];
-    stageAdvice.push('阶段「' + slowest.name + '」最耗时（平均 ' + fmtSecShort(slowest.avg)
+    stageAdvice.push('阶段「' + slowest.name + '」最耗时（平均 ' + fmtDur(slowest.avg)
       + '，占总量 ' + (slowest.share == null ? '—' : Math.round(slowest.share * 100) + '%')
       + '），建议挪到停服窗口之外提前做或并行做');
     const volatile = stageRows.filter((r) => r.unstable && r.unstable >= 1.5)
@@ -860,14 +912,14 @@ function buildAnalysis(records, opts) {
   const unresolvedSorted = unresolved.slice().sort((a, b) => (b.costSec || 0) - (a.costSec || 0));
   unresolvedSorted.slice(0, 5).forEach((p) => {
     checklist.push('处理未解决痛点 [' + p.code + '] ' + p.stage + '：' + p.title
-      + '（记录 ' + p.id + '，累计代价 ' + fmtSecShort(p.costSec || 0) + '）');
+      + '（记录 ' + p.id + '，累计代价 ' + fmtDur(p.costSec || 0) + '）');
   });
   painRows.slice(0, 3).forEach((p) => {
-    checklist.push('预防高频痛点 [' + p.code + ']：历史出现 ' + p.count + ' 次，平均代价 ' + fmtSecShort(p.avgCost));
+    checklist.push('预防高频痛点 [' + p.code + ']：历史出现 ' + p.count + ' 次，平均代价 ' + fmtDur(p.avgCost));
   });
   if (failRows.length) {
     checklist.push('针对高频失败原因「' + failRows[0].reason + '」预置处理方案（历史 ' + failRows[0].count
-      + ' 次，平均恢复 ' + fmtSecShort(failRows[0].avgCost) + '）');
+      + ' 次，平均恢复 ' + fmtDur(failRows[0].avgCost) + '）');
   }
   stageAdvice.forEach((a) => checklist.push(a));
   if (!checklist.length) checklist.push('（暂无足够历史数据，先补齐记录再谈清单）');
@@ -885,12 +937,199 @@ function buildAnalysis(records, opts) {
     risks.push('停服时长占比偏高，风险集中在停服期，建议安排值班盯服');
   }
 
+  // 分档（更新难度 / 运维评级）：由记录里的 updateTier 字段决定，缺档不猜。
+  const tierGroups = { small: [], medium: [], large: [] };
+  const untiered = [];
+  valid.forEach((rec) => {
+    if (S.TIERS.includes(rec.updateTier)) tierGroups[rec.updateTier].push(rec);
+    else untiered.push(rec);
+  });
+  const tierStats = {};
+  S.TIERS.forEach((t) => {
+    const list = tierGroups[t];
+    const durs = list.map(totalSec).filter((n) => Number.isFinite(n));
+    const ds = stats(durs);
+    const dts = stats(list.map((r) => (Number.isFinite(r.downtimeSec) ? r.downtimeSec : null)).filter((n) => n !== null));
+    const sc = { success: 0, partial: 0, failed: 0 };
+    list.forEach((r) => { if (sc[r.status] !== undefined) sc[r.status] += 1; });
+    const pains = [];
+    const fails = [];
+    let blocker = 0;
+    let unresolvedN = 0;
+    list.forEach((r) => {
+      (r.painPoints || []).forEach((p) => {
+        pains.push({ code: p.code, stage: p.stage, severity: p.severity, costSec: Number.isFinite(p.costSec) ? p.costSec : 0 });
+        if (p.severity === 'blocker') blocker += 1;
+        if (p.resolved === false) unresolvedN += 1;
+      });
+      (r.failures || []).forEach((f) => fails.push({ reason: f.reason, costSec: Number.isFinite(f.costSec) ? f.costSec : 0 }));
+    });
+    const painAgg = new Map();
+    pains.forEach((p) => {
+      const cur = painAgg.get(p.code) || { code: p.code, count: 0, costSum: 0, blockers: 0 };
+      cur.count += 1;
+      cur.costSum += p.costSec;
+      if (p.severity === 'blocker') cur.blockers += 1;
+      painAgg.set(p.code, cur);
+    });
+    const painTop = [...painAgg.values()]
+      .map((x) => Object.assign(x, { avgCost: x.count ? x.costSum / x.count : 0 }))
+      .sort((a, b) => b.count - a.count || b.costSum - a.costSum);
+    const failCount = new Map();
+    fails.forEach((f) => failCount.set(f.reason, (failCount.get(f.reason) || 0) + 1));
+    const failCosts = fails.map((f) => f.costSec);
+    // 阶段分布（按该档自己的记录重算）
+    const stageAcc = new Map();
+    list.forEach((r) => {
+      (r.stages || []).forEach((st) => {
+        if (!Number.isFinite(st.durationSec)) return;
+        if (!stageAcc.has(st.name)) stageAcc.set(st.name, []);
+        stageAcc.get(st.name).push(st.durationSec);
+      });
+    });
+    const stageList = [...stageAcc.keys()].map((name) => {
+      const s = stats(stageAcc.get(name));
+      return { name: name, n: s.n, avg: s.avg, median: s.median, p90: s.p90, sum: s.sum };
+    }).sort((a, b) => (b.avg || 0) - (a.avg || 0));
+    const stageSumTotal = stageList.reduce((acc, x) => acc + x.sum, 0);
+    stageList.forEach((x) => { x.share = stageSumTotal ? x.sum / stageSumTotal : null; });
+    // 迁移 / 存储过程规模（仅大更新用）
+    const scales = list.map((r) => r.scale).filter(Boolean);
+    const migFiles = scales.map((s) => s.migrationFiles).filter((n) => Number.isFinite(n));
+    const rebuildN = scales.filter((s) => s.rebuildProcedures === true).length;
+    // 回滚与核对成本
+    const rollbackRecords = list.filter((r) => (r.stages || []).some((st) => st.name === '备份'));
+    const verifyRecords = list.filter((r) => (r.stages || []).some((st) => st.name === '核对'));
+    const verifySec = verifyRecords.map((r) => {
+      const st = (r.stages || []).find((x) => x.name === '核对');
+      return st && Number.isFinite(st.durationSec) ? st.durationSec : null;
+    }).filter((n) => n !== null);
+    const verifySecStat = stats(verifySec);
+    const verifySecSum = verifySec.reduce((acc, x) => acc + x, 0);
+    const scaleRecords = scales.length;
+    const rebuildRecords = scales.filter((s) => s.rebuildProcedures === true).length;
+    const failTop = [...failCount.entries()].map(([reason, count]) => ({ reason: reason, count: count }))
+      .sort((a, b) => b.count - a.count);
+    const tierBuckets = BUCKETS.map((b) => {
+      const items = list.filter((r) => {
+        const h = new Date(r.startedAt).getHours();
+        return h >= b.from && h < b.to;
+      });
+      const durs = items.map(totalSec).filter((n) => Number.isFinite(n));
+      const s = stats(durs);
+      const failed = items.filter((r) => r.status === 'failed').length;
+      const partial = items.filter((r) => r.status === 'partial').length;
+      const online = items.filter((r) => r.onlineAtStart === true).length;
+      return {
+        label: b.label,
+        n: items.length,
+        avg: s.avg,
+        median: s.median,
+        p90: s.p90,
+        successRate: items.length ? (items.length - failed - partial) / items.length : 0,
+        failRate: items.length ? failed / items.length : 0,
+        onlineHits: online,
+        ids: items.map((r) => r.id),
+        durations: durs,
+      };
+    });
+    // 分档窗口建议：该档样本少于 5 条时一律不给具体窗口，只给描述统计
+    const tierRecs = [];
+    if (list.length >= 5) {
+      const tierMedian = ds.median;
+      const tierBad = list.length ? (sc.failed + sc.partial) / list.length : 0;
+      const cands = tierBuckets.filter((b) => {
+        if (b.n === 0) return false;
+        if (b.n >= 3) {
+          const tooSlow = Number.isFinite(tierMedian) && b.avg >= tierMedian * 1.3;
+          const tooBad = b.failRate >= tierBad + 0.2;
+          if (tooSlow || tooBad) return false;
+        }
+        if (b.onlineHits > 0) return false;
+        return true;
+      }).sort((x, y) => {
+        if (y.successRate !== x.successRate) return y.successRate - x.successRate;
+        const xa = Number.isFinite(x.avg) ? x.avg : Infinity;
+        const ya = Number.isFinite(y.avg) ? y.avg : Infinity;
+        if (ya !== xa) return ya - xa;
+        return (x.median || 0) - (y.median || 0);
+      });
+      cands.slice(0, 3).forEach((b) => {
+        const s = stats(b.durations);
+        const useGlobal = b.n < 3;
+        tierRecs.push({
+          label: b.label,
+          n: b.n,
+          ids: b.ids,
+          avg: b.avg,
+          p50: useGlobal ? ds.median : s.median,
+          p90: useGlobal ? ds.p90 : s.p90,
+          successRate: b.successRate,
+          failRate: b.failRate,
+          basis: useGlobal ? '本档 P50-P90（该时段样本不足）' : '该档该时段样本 P50-P90',
+        });
+      });
+    }
+    const tierChecklist = [];
+    painTop.slice(0, 3).forEach((p) => {
+      tierChecklist.push('预防高频痛点 [' + p.code + ']：本档出现 ' + p.count + ' 次，平均代价 '
+        + fmtDur(p.avgCost) + (p.blockers ? '，其中 blocker ' + p.blockers + ' 次' : ''));
+    });
+    if (unresolvedN) tierChecklist.push('本档还有 ' + unresolvedN + ' 条未解决痛点，发版前先处理');
+    if (failTop.length) {
+      tierChecklist.push('针对失败原因「' + failTop[0].reason + '」预置处理方案（本档出现 ' + failTop[0].count + ' 次）');
+    }
+    if (stageList.length) {
+      tierChecklist.push('本档最耗时阶段「' + stageList[0].name + '」（平均 ' + fmtDur(stageList[0].avg)
+        + '），挪到停服窗口之外提前做或并行做');
+    }
+    if (!tierChecklist.length) tierChecklist.push('（本档暂无足够历史数据，先补齐记录再谈清单）');
+    tierStats[t] = {
+      tier: t,
+      n: list.length,
+      records: list,
+      insufficient: list.length < 5,
+      duration: ds,
+      downtime: dts,
+      downtimeShare: ds.sum && dts.sum ? dts.sum / ds.sum : null,
+      statusCount: sc,
+      successRate: list.length ? sc.success / list.length : null,
+      failRate: list.length ? (sc.failed + sc.partial) / list.length : null,
+      painTop: painTop,
+      painTotal: pains.length,
+      painCostSum: pains.reduce((acc, p) => acc + p.costSec, 0),
+      blockerCount: blocker,
+      unresolvedCount: unresolvedN,
+      failTop: failTop,
+      failCount: fails.length,
+      failCostMedian: stats(failCosts).median,
+      failCostP90: stats(failCosts).p90,
+      stageList: stageList,
+      migrationFiles: migFiles,
+      rebuildProcedures: rebuildN,
+      rollbackPrepared: rollbackRecords.length,
+      verifyCount: verifyRecords.length,
+      verifySec: verifySecStat,
+      verifySecSum: verifySecSum,
+      verifyShare: ds.sum && verifySecSum ? verifySecSum / ds.sum : null,
+      scaleRecords: scaleRecords,
+      rebuildRecords: rebuildRecords,
+      buckets: tierBuckets,
+      recommendations: tierRecs,
+      checklist: tierChecklist,
+      tierBasisList: list.map((r) => ({ id: r.id, version: r.version, basis: r.tierBasis || '', note: r.note || '' })),
+    };
+  });
+
   return {
     sampleSize: sampleSize,
     insufficient: insufficient,
     notes: notes,
     sourceLabel: o.sourceLabel || 'docs/kb/release/releases.jsonl',
     sourceNote: o.sourceNote || '',
+    tierGroups: tierGroups,
+    tierStats: tierStats,
+    untiered: untiered,
     valid: valid,
     total: total,
     downtime: downtime,
@@ -908,6 +1147,7 @@ function buildAnalysis(records, opts) {
     weekdayStat: weekdayStat,
     weekendStat: weekendStat,
     sizeBuckets: sizeBuckets,
+    scaleRecordCount: scaleRecordCount,
     unexpected: unexpected,
     downtimeShare: downtimeShare,
     onlineKnownRecords: onlineKnownRecords,
@@ -954,10 +1194,10 @@ function renderReport(a) {
   L.push('| 成功 / 部分完成 / 失败 | ' + a.statusCount.success + ' / ' + a.statusCount.partial + ' / ' + a.statusCount.failed + ' |');
   L.push('| 成功率 / 部分完成率 / 失败率 | ' + Math.round(a.rate('success') * 100) + '% / '
     + Math.round(a.rate('partial') * 100) + '% / ' + Math.round(a.rate('failed') * 100) + '% |');
-  L.push('| 总时长 平均 / 中位 / P90 | ' + fmtSec(a.total.avg) + ' / ' + fmtSec(a.total.median)
-    + ' / ' + fmtSec(a.total.p90) + ' |');
-  L.push('| 停服时长 平均 / 中位 / P90 | ' + fmtSec(a.downtime.avg) + ' / ' + fmtSec(a.downtime.median)
-    + ' / ' + fmtSec(a.downtime.p90) + ' |');
+  L.push('| 总时长 平均 / 中位 / P90 | ' + fmtDur(a.total.avg) + ' / ' + fmtDur(a.total.median)
+    + ' / ' + fmtDur(a.total.p90) + ' |');
+  L.push('| 停服时长 平均 / 中位 / P90 | ' + fmtDur(a.downtime.avg) + ' / ' + fmtDur(a.downtime.median)
+    + ' / ' + fmtDur(a.downtime.p90) + ' |');
   L.push('| 停服时长占比 | ' + (a.downtimeShare == null ? '—' : Math.round(a.downtimeShare * 100) + '%') + ' |');
   L.push('| 意外代价占比（实际 − 阶段基线中位）/ 总时长 | '
     + (a.unexpected.n ? Math.round(a.unexpected.avg * 100) + '%' : '—') + ' |');
@@ -966,6 +1206,11 @@ function renderReport(a) {
   L.push('- 意外代价占比口径：（该次发布实际总时长 − 各阶段历史中位耗时之和）÷ 该次发布实际总时长；'
     + '结果**下限钳制在 -100%**（表示实际总时长比阶段基线快 100% 以上）。'
     + '人工补填的阶段耗时若大于记录墙钟时长，原始比值会是大幅负值（无实际意义），钳制后只表达方向。');
+  L.push('- 停服与停服窗口是两个口径：「停服」阶段的 durationSec 是停服命令本身的耗时；'
+    + 'downtimeSec 是 API 从停止到重新监听的窗口（跨停服 / 迁移 / 起服）。两者不可互相替代，也不相加。');
+  L.push('- 阶段时间戳分三种来源：source=auto 是自动打点的实测时刻；source=manual 是人工补填耗数值、'
+    + '时间戳默认由工具归位到本次发布窗内；补录历史发布时用 stage --started-at/--ended-at 给出真实时刻的阶段标 '
+    + 'timeSource=explicit，工具不再改写它的时间戳。');
   if (a.unexpected.clampedCount) {
     L.push('- 本次有 ' + a.unexpected.clampedCount + ' 条记录触发了下限钳制（人工补填耗时合计大于该次发布墙钟时长），'
       + '这些记录的意外代价占比按 -100% 计。');
@@ -981,12 +1226,12 @@ function renderReport(a) {
     L.push('| 阶段 | n | 平均 | 中位 | P90 | 占比 | auto | manual | P90/中位 |');
     L.push('|---|---|---|---|---|---|---|---|---|');
     a.stageRows.forEach((r) => {
-      L.push('| ' + r.name + ' | ' + r.n + ' | ' + fmtSecShort(r.avg) + ' | ' + fmtSecShort(r.median)
-        + ' | ' + fmtSecShort(r.p90) + ' | ' + (r.share == null ? '—' : Math.round(r.share * 100) + '%')
+      L.push('| ' + r.name + ' | ' + r.n + ' | ' + fmtDur(r.avg) + ' | ' + fmtDur(r.median)
+        + ' | ' + fmtDur(r.p90) + ' | ' + (r.share == null ? '—' : Math.round(r.share * 100) + '%')
         + ' | ' + r.auto + ' | ' + r.manual + ' | ' + (r.unstable == null ? '—' : r.unstable.toFixed(2)) + ' |');
     });
     L.push('');
-    L.push('- 最耗时阶段：' + a.stageRows[0].name + '（平均 ' + fmtSecShort(a.stageRows[0].avg) + '）。');
+    L.push('- 最耗时阶段：' + a.stageRows[0].name + '（平均 ' + fmtDur(a.stageRows[0].avg) + '）。');
     const volatile = a.stageRows.filter((r) => r.unstable).sort((x, y) => y.unstable - x.unstable)[0];
     if (volatile) L.push('- 最不稳定阶段：' + volatile.name + '（P90/中位 = ' + volatile.unstable.toFixed(2) + '）。');
     L.push('- auto 与 manual 分开计数：自动打点越多的阶段统计越可信，manual 是人工估算，仅作参考。');
@@ -1012,7 +1257,7 @@ function renderReport(a) {
       const topStages = [...stageHits.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3)
         .map((s) => s[0] + '(' + s[1] + ')').join('、');
       L.push('| ' + p.code + ' | ' + p.count + ' | ' + Math.round(p.share * 100) + '% | '
-        + fmtSecShort(p.avgCost) + ' | ' + fmtSecShort(p.totalCost) + ' | ' + p.blockers
+        + fmtDur(p.avgCost) + ' | ' + fmtDur(p.totalCost) + ' | ' + p.blockers
         + ' | ' + (topStages || '—') + ' |');
     });
     L.push('');
@@ -1034,10 +1279,10 @@ function renderReport(a) {
   } else {
     L.push('| 失败原因 | 次数 | 平均恢复耗时 |');
     L.push('|---|---|---|');
-    a.failRows.forEach((f) => L.push('| ' + f.reason + ' | ' + f.count + ' | ' + fmtSecShort(f.avgCost) + ' |'));
+    a.failRows.forEach((f) => L.push('| ' + f.reason + ' | ' + f.count + ' | ' + fmtDur(f.avgCost) + ' |'));
     L.push('');
-    L.push('- 涉及重跑的发布次数：' + a.rerunCount + '；单次失败恢复耗时 中位 ' + fmtSecShort(a.failCost.median)
-      + '、P90 ' + fmtSecShort(a.failCost.p90) + '。');
+    L.push('- 涉及重跑的发布次数：' + a.rerunCount + '；单次失败恢复耗时 中位 ' + fmtDur(a.failCost.median)
+      + '、P90 ' + fmtDur(a.failCost.p90) + '。');
     L.push('');
   }
 
@@ -1048,8 +1293,8 @@ function renderReport(a) {
   L.push('| 时段 | n | 平均总时长 | 中位 | P90 | 成功率 | 失败率 | 玩家在线 |');
   L.push('|---|---|---|---|---|---|---|---|');
   a.bucketRows.forEach((b) => {
-    L.push('| ' + b.label + ' | ' + b.n + ' | ' + fmtSecShort(b.avg) + ' | ' + fmtSecShort(b.median)
-      + ' | ' + fmtSecShort(b.p90) + ' | ' + Math.round(b.successRate * 100) + '% | '
+    L.push('| ' + b.label + ' | ' + b.n + ' | ' + fmtDur(b.avg) + ' | ' + fmtDur(b.median)
+      + ' | ' + fmtDur(b.p90) + ' | ' + Math.round(b.successRate * 100) + '% | '
       + Math.round(b.failRate * 100) + '% | ' + (b.onlineKnown ? b.onlineHits + '/' + b.onlineKnown : '—') + ' |');
   });
   L.push('');
@@ -1057,11 +1302,11 @@ function renderReport(a) {
   L.push('');
   L.push('| 分组 | n | 平均总时长 | 中位 | P90 | 失败率 |');
   L.push('|---|---|---|---|---|---|');
-  L.push('| 工作日 | ' + a.weekdayStat.n + ' | ' + fmtSecShort(a.weekdayStat.avg) + ' | '
-    + fmtSecShort(a.weekdayStat.median) + ' | ' + fmtSecShort(a.weekdayStat.p90) + ' | '
+  L.push('| 工作日 | ' + a.weekdayStat.n + ' | ' + fmtDur(a.weekdayStat.avg) + ' | '
+    + fmtDur(a.weekdayStat.median) + ' | ' + fmtDur(a.weekdayStat.p90) + ' | '
     + Math.round(a.weekdayStat.failRate * 100) + '% |');
-  L.push('| 周末 | ' + a.weekendStat.n + ' | ' + fmtSecShort(a.weekendStat.avg) + ' | '
-    + fmtSecShort(a.weekendStat.median) + ' | ' + fmtSecShort(a.weekendStat.p90) + ' | '
+  L.push('| 周末 | ' + a.weekendStat.n + ' | ' + fmtDur(a.weekendStat.avg) + ' | '
+    + fmtDur(a.weekendStat.median) + ' | ' + fmtDur(a.weekendStat.p90) + ' | '
     + Math.round(a.weekendStat.failRate * 100) + '% |');
   L.push('');
   L.push('### 5.3 规模因素');
@@ -1069,9 +1314,11 @@ function renderReport(a) {
   if (a.sizeBuckets.length) {
     L.push('| 分组 | n | 平均总时长 |');
     L.push('|---|---|---|');
-    a.sizeBuckets.forEach((s) => L.push('| ' + s.label + ' | ' + s.n + ' | ' + fmtSecShort(s.avg) + ' |'));
+    a.sizeBuckets.forEach((s) => L.push('| ' + s.label + ' | ' + s.n + ' | ' + fmtDur(s.avg) + ' |'));
   } else {
-    L.push('- 规模维度需要记录里的 scale 字段（迁移文件数 / 是否重建存储过程）；当前记录没有该字段，无法分析。');
+    L.push('- 规模维度需要记录里的 scale 字段（迁移文件数 / 是否重建存储过程）；'
+      + (a.scaleRecordCount ? '当前只有 ' + a.scaleRecordCount + ' 条记录填了 scale，不足 2 条，无法分组比较。'
+        : '当前记录没有该字段，无法分析。'));
   }
   L.push('- 意外代价占比（实际总时长 − 各阶段基线中位）/ 总时长：'
     + (a.unexpected.n ? Math.round(a.unexpected.avg * 100) + '%（中位 ' + Math.round(a.unexpected.median * 100) + '%）' : '—') + '。');
@@ -1087,14 +1334,15 @@ function renderReport(a) {
     a.recommendations.forEach((r, i) => {
       L.push('### 建议 ' + (i + 1) + '：' + r.label);
       L.push('');
-      L.push('- 理由：该时段 ' + r.n + ' 次发布，平均总时长 ' + fmtSecShort(r.avg) + '，成功率 '
+      L.push('- 理由：该时段 ' + r.n + ' 次发布，平均总时长 ' + fmtDur(r.avg) + '，成功率 '
         + Math.round(r.successRate * 100) + '%，失败率 ' + Math.round(r.failRate * 100) + '%。');
       L.push('- 引用记录：' + (r.ids.join('、') || '—') + '。');
-      L.push('- 预计时长：' + fmtSecShort(r.p50) + ' – ' + fmtSecShort(r.p90) + '（' + r.basis + '）。');
+      L.push('- 预计时长：' + fmtDur(r.p50) + ' – ' + fmtDur(r.p90) + '（' + r.basis + '）。');
       L.push('');
     });
   } else {
-    L.push('- 暂无足够数据给出时段推荐，暂用默认窗口：' + a.defaultWindow.label + '（' + a.defaultWindow.reason + '）。');
+    L.push('- 暂无足够数据给出时段推荐，暂用默认窗口：' + a.defaultWindow.label + '（默认假设：'
+      + (a.insufficient ? '样本不足（少于 5 条）时的兜底' : a.defaultWindow.reason) + '）。');
     L.push('');
   }
   if (a.slowExcluded.length) {
@@ -1135,6 +1383,162 @@ function renderReport(a) {
     L.push('- 无明显风险信号。');
   }
   L.push('');
+
+  L.push('## 10. 按更新难度 / 运维分档的报告');
+  L.push('');
+  L.push('分档字段：记录里的 updateTier（small / medium / large），由发布人在 start 时用 --update-tier 标注，'
+    + '定档依据写在 --tier-basis；工具不自动推断。缺档记录不算错，只是无法分档，不参与任何一档的统计（见 10.4）。');
+  L.push('');
+  L.push('各档看的维度：');
+  L.push('- **小更新（small）**：耗时（总时长 / 停服时长 / 成功率）、痛点 Top 与代价、发布前必做清单。');
+  L.push('- **中更新（medium）**：小更新的全部维度，外加阶段耗时分布与占比、停服窗口（downtimeSec 与占比）、核对耗时占比。');
+  L.push('- **大更新（large）**：中更新的全部维度，外加迁移文件数与是否重建存储过程、回滚准备次数、核对成本、'
+    + '失败恢复耗时（失败原因 Top / 恢复耗时中位与 P90 / 失败条数）。');
+  L.push('- 样本口径不变：任一档样本少于 5 条时，该档只给描述统计，不给具体窗口推荐。');
+  L.push('');
+
+  const TIER_TITLES = {
+    small: '10.1 小更新（small）',
+    medium: '10.2 中更新（medium）',
+    large: '10.3 大更新（large）',
+  };
+  const TIER_DIMS = {
+    small: '耗时与成功率、痛点 Top 与代价、发布前必做清单',
+    medium: '小更新维度 + 阶段耗时分布与占比、停服窗口、核对耗时占比',
+    large: '中更新维度 + 迁移与存储过程规模、回滚准备、核对成本、失败恢复耗时',
+  };
+  S.TIERS.forEach((tier) => {
+    const t = a.tierStats[tier];
+    L.push('### ' + TIER_TITLES[tier]);
+    L.push('');
+    L.push('维度口径：' + TIER_DIMS[tier] + '。');
+    L.push('');
+    if (!t || t.n === 0) {
+      L.push('（本档暂无记录：记录文件里没有 updateTier = ' + tier + ' 的发布。）');
+      L.push('');
+      return;
+    }
+    L.push('样本 n = ' + t.n + (t.insufficient ? '（**不足 5 条**，本档只给描述统计，不给具体窗口推荐）' : '') + '。');
+    L.push('');
+    L.push('| 指标 | 值 |');
+    L.push('|---|---|');
+    L.push('| 成功 / 部分完成 / 失败 | ' + t.statusCount.success + ' / ' + t.statusCount.partial + ' / ' + t.statusCount.failed + ' |');
+    L.push('| 成功率 / 失败率（含部分完成） | ' + pct(t.successRate) + ' / ' + pct(t.failRate) + ' |');
+    L.push('| 总时长 平均 / 中位 / P90 | ' + fmtDur(t.duration.avg) + ' / ' + fmtDur(t.duration.median) + ' / ' + fmtDur(t.duration.p90) + ' |');
+    L.push('| 停服时长 平均 / 中位 / P90 | ' + fmtDur(t.downtime.avg) + ' / ' + fmtDur(t.downtime.median) + ' / ' + fmtDur(t.downtime.p90) + ' |');
+    L.push('| 停服时长占比 | ' + pct(t.downtimeShare) + ' |');
+    L.push('');
+    L.push('**痛点 Top（按出现次数）**');
+    L.push('');
+    if (t.painTop.length) {
+      L.push('| code | 次数 | 平均代价 | 累计代价 | blocker |');
+      L.push('|---|---|---|---|---|');
+      t.painTop.slice(0, 5).forEach((p) => {
+        L.push('| ' + p.code + ' | ' + p.count + ' | ' + fmtDur(p.avgCost) + ' | ' + fmtDur(p.costSum) + ' | ' + p.blockers + ' |');
+      });
+      L.push('');
+      L.push('- 本档痛点 ' + t.painTotal + ' 条，累计代价 ' + fmtDur(t.painCostSum)
+        + '；blocker ' + t.blockerCount + ' 条，未解决 ' + t.unresolvedCount + ' 条。');
+    } else {
+      L.push('（本档暂无痛点记录）');
+    }
+    L.push('');
+    if (tier === 'medium' || tier === 'large') {
+      L.push('**阶段耗时分布（本档）**');
+      L.push('');
+      if (t.stageList.length) {
+        L.push('| 阶段 | n | 平均 | 中位 | P90 | 占比 |');
+        L.push('|---|---|---|---|---|---|');
+        t.stageList.forEach((s) => {
+          L.push('| ' + s.name + ' | ' + s.n + ' | ' + fmtDur(s.avg) + ' | ' + fmtDur(s.median)
+            + ' | ' + fmtDur(s.p90) + ' | ' + pct(s.share) + ' |');
+        });
+        L.push('');
+      } else {
+        L.push('（本档暂无阶段数据）');
+        L.push('');
+      }
+      L.push('- 停服窗口：本档 downtimeSec 平均 ' + fmtDur(t.downtime.avg) + '，中位 ' + fmtDur(t.downtime.median)
+        + '，P90 ' + fmtDur(t.downtime.p90) + '，占本档总时长 ' + pct(t.downtimeShare) + '。');
+      L.push('- 核对耗时：' + t.verifyCount + ' 条记录有核对阶段，平均 ' + fmtDur(t.verifySec.avg)
+        + '，占本档总时长 ' + pct(t.verifyShare) + '。');
+      L.push('');
+    }
+    if (tier === 'large') {
+      L.push('**迁移与存储过程规模**');
+      L.push('');
+      if (t.migrationFiles.length) {
+        const sorted = t.migrationFiles.slice().sort((x, y) => x - y);
+        L.push('- 迁移文件数：n = ' + t.migrationFiles.length + '，中位 ' + sorted[Math.floor(sorted.length / 2)]
+          + '，最大 ' + sorted[sorted.length - 1] + '（取自记录里的 scale.migrationFiles）。');
+      } else {
+        L.push('- 迁移文件数：本档记录没填 scale.migrationFiles，无法统计迁移规模；补录时补上该字段才能算。');
+      }
+      L.push('- 重建存储过程：本档 ' + t.rebuildRecords + ' 条记录重建了存储过程（填了 scale 字段的记录共 '
+        + t.scaleRecords + ' 条）。');
+      L.push('');
+      L.push('**回滚与核对成本**');
+      L.push('');
+      L.push('- 回滚准备：' + t.rollbackPrepared + '/' + t.n + ' 条记录有「备份」阶段（回滚素材已就位）。');
+      L.push('- 核对成本：核对阶段平均 ' + fmtDur(t.verifySec.avg) + '，中位 ' + fmtDur(t.verifySec.median)
+        + '，P90 ' + fmtDur(t.verifySec.p90) + '，累计 ' + fmtDur(t.verifySecSum)
+        + '，占本档总时长 ' + pct(t.verifyShare) + '。');
+      L.push('');
+      L.push('**失败恢复耗时**');
+      L.push('');
+      if (t.failTop.length) {
+        L.push('| 失败原因 | 次数 |');
+        L.push('|---|---|');
+        t.failTop.slice(0, 5).forEach((f) => L.push('| ' + f.reason + ' | ' + f.count + ' |'));
+        L.push('');
+        L.push('- 本档失败 ' + t.failCount + ' 条；恢复耗时 中位 ' + fmtDur(t.failCostMedian)
+          + '、P90 ' + fmtDur(t.failCostP90) + '。');
+      } else {
+        L.push('（本档暂无失败记录）');
+        L.push('');
+      }
+    }
+    L.push('**窗口建议**');
+    L.push('');
+    if (t.insufficient) {
+      L.push('- 样本不足（本档 ' + t.n + ' 条 < 5），不给具体窗口推荐；继续按 start --update-tier 补齐本档记录。');
+    } else if (t.recommendations.length) {
+      t.recommendations.forEach((r, i) => {
+        L.push('- 建议 ' + (i + 1) + '：' + r.label + '（本档 n = ' + r.n + '，平均总时长 ' + fmtDur(r.avg)
+          + '，成功率 ' + pct(r.successRate) + '），预计 ' + fmtDur(r.p50) + ' – ' + fmtDur(r.p90)
+          + '（' + r.basis + '），引用记录 ' + (r.ids.join('、') || '—') + '。');
+      });
+    } else {
+      L.push('- 本档样本分散，没有可推荐的时段；沿用默认窗口：' + a.defaultWindow.label + '（' + a.defaultWindow.reason + '）。');
+    }
+    L.push('');
+    L.push('**本档发布前必做清单**');
+    L.push('');
+    t.checklist.forEach((c) => L.push('- [ ] ' + c));
+    L.push('');
+    L.push('**本档记录与定档依据**');
+    L.push('');
+    t.tierBasisList.forEach((r) => {
+      L.push('- ' + r.id + '（v' + r.version + '）：' + (r.basis || '未填 tierBasis')
+        + (r.note ? '；备注：' + r.note : ''));
+    });
+    L.push('');
+  });
+
+  L.push('### 10.4 无法分档的记录');
+  L.push('');
+  if (a.untiered.length) {
+    L.push('以下 ' + a.untiered.length + ' 条记录没有 updateTier 字段（未分档），工具不猜档，无法归入任何一档：');
+    L.push('');
+    a.untiered.forEach((r) => {
+      L.push('- ' + r.id + '（v' + r.version + '，' + r.status + '，' + r.startedAt + '）');
+    });
+    L.push('');
+    L.push('补录时用 start --update-tier small|medium|large --tier-basis "<定档依据>" 标注后即可参与分档统计。');
+  } else {
+    L.push('（所有记录都已分档。）');
+  }
+  L.push('');
   L.push('---');
   L.push('');
   L.push('记录格式校验：node scripts/check-release-log.cjs');
@@ -1171,29 +1575,41 @@ function cmdAnalyze(flags) {
   console.log('=== 发布耗时分析 ===');
   console.log('样本：' + a.sampleSize + ' 条' + (a.insufficient ? '（样本不足，少于 5 条）' : ''));
   console.log('成功 ' + a.statusCount.success + ' / 部分完成 ' + a.statusCount.partial + ' / 失败 ' + a.statusCount.failed);
-  console.log('总时长：平均 ' + fmtSec(a.total.avg) + '，中位 ' + fmtSec(a.total.median) + '，P90 ' + fmtSec(a.total.p90));
-  console.log('停服时长：平均 ' + fmtSec(a.downtime.avg) + '，占比 '
+  console.log('总时长：平均 ' + fmtDur(a.total.avg) + '，中位 ' + fmtDur(a.total.median) + '，P90 ' + fmtDur(a.total.p90));
+  console.log('停服时长：平均 ' + fmtDur(a.downtime.avg) + '，占比 '
     + (a.downtimeShare == null ? '—' : Math.round(a.downtimeShare * 100) + '%'));
   if (a.stageRows.length) {
     console.log('阶段耗时：');
     a.stageRows.forEach((r) => {
-      console.log('  ' + r.name + ': n=' + r.n + ' 平均 ' + fmtSecShort(r.avg)
-        + ' 中位 ' + fmtSecShort(r.median) + ' P90 ' + fmtSecShort(r.p90));
+      console.log('  ' + r.name + ': n=' + r.n + ' 平均 ' + fmtDur(r.avg)
+        + ' 中位 ' + fmtDur(r.median) + ' P90 ' + fmtDur(r.p90));
     });
   }
   if (a.painRows.length) {
     console.log('高频痛点：');
     a.painRows.slice(0, 5).forEach((p) => {
-      console.log('  ' + p.code + ': ' + p.count + ' 次，累计 ' + fmtSecShort(p.totalCost));
+      console.log('  ' + p.code + ': ' + p.count + ' 次，累计 ' + fmtDur(p.totalCost));
     });
   }
   if (a.recommendations.length) {
     console.log('建议窗口：');
     a.recommendations.forEach((r) => {
-      console.log('  ' + r.label + '：预计 ' + fmtSecShort(r.p50) + ' – ' + fmtSecShort(r.p90) + '（n=' + r.n + '）');
+      console.log('  ' + r.label + '：预计 ' + fmtDur(r.p50) + ' – ' + fmtDur(r.p90) + '（n=' + r.n + '）');
     });
   } else {
     console.log('建议窗口：暂无足够数据，默认 ' + a.defaultWindow.label);
+  }
+  console.log('分档统计：');
+  S.TIERS.forEach((tier) => {
+    const t = a.tierStats[tier];
+    console.log('  ' + tier + ': n=' + t.n
+      + (t.n === 0 ? '（本档暂无记录）' : (t.insufficient ? '（样本不足 5 条，不给窗口推荐）' : ''))
+      + '  总时长平均 ' + fmtDur(t.duration.avg) + '  停服平均 ' + fmtDur(t.downtime.avg)
+      + '  成功率 ' + pct(t.successRate));
+  });
+  if (a.untiered.length) {
+    console.log('  未分档：' + a.untiered.length + ' 条（缺 updateTier，无法分档）：'
+      + a.untiered.map((r) => r.id).join('、'));
   }
   console.log('报告已写入：' + outFile);
   return 0;
@@ -1203,7 +1619,9 @@ const HELP = [
   '发布流程记录与发布时间优化工具',
   '',
   '  start   --version <ver> [--content <描述>...] [--env prod] [--operator <人>] [--online-at-start true|false]',
+  '          [--update-tier small|medium|large] [--tier-basis <定档依据>] [--note <备注>]',
   '  stage   <id> <阶段> [--end | --duration-sec <秒>]',
+  '          补录历史发布：--duration-sec <秒> --started-at <时刻> --ended-at <时刻>（保留真实起止时间，finish 不再归位）',
   '  run     <id> --stage <阶段> -- <命令>',
   '  pain    <id> --stage <阶段> --code <code> --title <标题> --severity <blocker|high|low> [--cost-sec <秒>] [--resolution <处理>] [--resolved true|false] [--category <分类>]',
   '  fail    <id> --stage <阶段> --reason <原因> --error <报错> --handling <处理> --result <结果> [--cost-sec <秒>]',

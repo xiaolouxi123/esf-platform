@@ -24,6 +24,8 @@ const SEVERITIES = ['blocker', 'high', 'low'];
 const SOURCES = ['auto', 'manual'];
 const CATEGORIES = ['配置', '权限', '网络', '工具', '流程', '沟通', '外部依赖'];
 const CUSTOM_CODE = 'custom';
+// 更新难度 / 运维分档（小 / 中 / 大），由发布人在记录里标注，工具不自动推断
+const TIERS = ['small', 'medium', 'large'];
 
 const ROOT = path.resolve(__dirname, '..');
 const DEFAULT_DIR = path.join(ROOT, 'docs', 'kb', 'release');
@@ -118,6 +120,17 @@ function validateRecord(rec, vocab, opts = {}) {
       if (isIso(st.endedAt) && Date.parse(st.endedAt) > Date.now()) {
         push(`${at}.endedAt 落在未来（${st.endedAt}），不应记录尚未发生的结束时间`);
       }
+      // 显式给了起止时间的阶段（补录历史发布）：时刻必须落在本次发布的时间窗内
+      if (st.timeSource === 'explicit') {
+        if (!isIso(st.startedAt) || !isIso(st.endedAt)) {
+          push(`${at} 标了 timeSource=explicit，必须同时有 startedAt 与 endedAt`);
+        } else if (isIso(rec.startedAt) && isIso(rec.endedAt)) {
+          if (Date.parse(st.startedAt) < Date.parse(rec.startedAt)
+            || Date.parse(st.endedAt) > Date.parse(rec.endedAt)) {
+            push(`${at} 的显式起止时间落在本次发布的时间窗（${rec.startedAt} ~ ${rec.endedAt}）之外`);
+          }
+        }
+      }
     });
   }
 
@@ -128,6 +141,19 @@ function validateRecord(rec, vocab, opts = {}) {
 
   if (rec.onlineAtStart !== null && rec.onlineAtStart !== undefined && typeof rec.onlineAtStart !== 'boolean') {
     push('字段 onlineAtStart 必须是 true / false / null');
+  }
+
+  // 更新难度 / 运维分档：缺档允许（旧记录没有这个字段），但写了必须是合法档位
+  if (rec.updateTier !== undefined && rec.updateTier !== null) {
+    if (typeof rec.updateTier !== 'string' || !TIERS.includes(rec.updateTier)) {
+      push('字段 updateTier 必须是 ' + TIERS.join(' / ') + ' 之一');
+    }
+  }
+  if (rec.tierBasis !== undefined && rec.tierBasis !== null && typeof rec.tierBasis !== 'string') {
+    push('字段 tierBasis 必须是字符串');
+  }
+  if (rec.note !== undefined && rec.note !== null && typeof rec.note !== 'string') {
+    push('字段 note 必须是字符串');
   }
 
   if (!Array.isArray(rec.painPoints)) push('字段 painPoints 必须是数组');
@@ -197,6 +223,7 @@ module.exports = {
   STAGES,
   STAGE_SET,
   STATUSES,
+  TIERS,
   SEVERITIES,
   SOURCES,
   CATEGORIES,

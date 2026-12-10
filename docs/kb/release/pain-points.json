@@ -10,6 +10,7 @@
     { "code": "tag_conflict", "title": "tag 已存在或推送冲突", "category": "工具" },
     { "code": "release_workflow_failed", "title": "GitHub Actions 发布流程失败", "category": "工具" },
     { "code": "db_migration_failed", "title": "数据库迁移脚本报错", "category": "工具" },
+    { "code": "lockfile_rewritten", "title": "npm install 重写了 package-lock.json", "category": "工具" },
     { "code": "service_start_timeout", "title": "服务启动超时", "category": "工具" },
     { "code": "service_restart_failed", "title": "服务重启失败", "category": "工具" },
     { "code": "notice_update_failed", "title": "平台公告写入失败", "category": "工具" },
