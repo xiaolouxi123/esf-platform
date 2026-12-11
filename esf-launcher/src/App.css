@@ -4307,6 +4307,12 @@ select:focus {
 /* ============================ 全局背景统一 ============================ */
 /* app 级底纹也换成纯色分层：同一张照片铺满全站，等于每个页面都在用同一张底图。 */
 .app-shell::after {
+  /* 氛围底纹用视口定位：原来是 position:absolute，appDrift 的 scale(1.02~1.08)
+     会把伪元素放大到外壳之外，让 .app-shell 多出 9~11px 可滚余量，
+     页面里任何一次祖先滚动都会把整屏（连标题栏）顶走。
+     fixed 的包含块是视口，不计入任何祖先的可滚溢出，外壳余量回到 0；
+     外壳本就铺满窗口，视觉不变。 */
+  position: fixed;
   background:
     radial-gradient(900px 520px at 88% -10%, var(--amber-070), transparent 64%),
     linear-gradient(180deg, var(--shade-390) 0%, var(--shade-240) 60%, var(--shade-110) 100%);

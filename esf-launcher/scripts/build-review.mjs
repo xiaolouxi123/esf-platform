@@ -11,8 +11,48 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(here, '..');
-const target = path.join(os.homedir(), 'Desktop', 'ESF平台-审核版');
 const electronDist = path.join(pkgRoot, 'node_modules', 'electron', 'dist');
+
+const CLI_ARGS = process.argv.slice(2);
+function cliValue(flag) {
+  const i = CLI_ARGS.indexOf(flag);
+  return i >= 0 && CLI_ARGS[i + 1] ? CLI_ARGS[i + 1] : '';
+}
+
+// 审核版目录名带上「提交短号 + 时间戳」。
+// 旧版固定输出到 桌面\ESF平台-审核版：并行跑第二个会话时，两边都 rmSync 再重建同一个目录，
+// 谁后出包谁覆盖谁，验收的人打开的可能是别人的版本，还查不出来。
+// 现在默认每个提交/每次构建各占一个目录，互不覆盖。
+// --legacy 保留旧固定目录（确实要用时再显式指定），--out <目录> 可自定义。
+function gitInfo() {
+  const info = { sha: 'nogit', branch: 'unknown' };
+  const read = (args) => {
+    const res = spawnSync('git', args, { cwd: pkgRoot, encoding: 'utf8', shell: true });
+    return res.status === 0 ? String(res.stdout || '').trim() : '';
+  };
+  const sha = read(['rev-parse', '--short=7', 'HEAD']);
+  if (/^[0-9a-f]{7,40}$/.test(sha)) info.sha = sha;
+  const branch = read(['rev-parse', '--abbrev-ref', 'HEAD']);
+  if (branch) info.branch = branch;
+  return info;
+}
+
+const git = gitInfo();
+function buildStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
+const desktop = path.join(os.homedir(), 'Desktop');
+const legacy = CLI_ARGS.includes('--legacy');
+const outDir = cliValue('--out');
+const target = outDir
+  ? path.resolve(outDir)
+  : legacy
+    ? path.join(desktop, 'ESF平台-审核版')
+    : path.join(desktop, `ESF平台-审核版-${git.sha}-${buildStamp()}`);
+const lnkName = legacy ? 'ESF 平台 - 审核版.lnk' : `ESF 平台 - 审核版(${git.sha}).lnk`;
 
 const APP_FILES = [
   'main.cjs',
@@ -121,8 +161,26 @@ if (!fs.existsSync(mapJson)) {
 // file:// 下不能 fetch JSON，所以把映射写成 map.js 交给 viewer.html 直接 <script> 引入。
 fs.writeFileSync(path.join(designDest, 'map.js'), 'window.__DESIGN_MAP = ' + fs.readFileSync(mapJson, 'utf8') + ';\n', 'utf8');
 
+// 审核版自证信息：验收的人先看这个文件，就知道自己跑的是哪一版。
+const buildInfo = [
+  'ESF 平台 · 审核版构建信息',
+  '',
+  '构建时间: ' + new Date().toLocaleString('zh-CN'),
+  '版本: ' + (pkgJson.version || 'unknown'),
+  '提交: ' + git.sha,
+  '分支: ' + git.branch,
+  '目录: ' + target,
+  '',
+  '怎么确认自己跑的是这一版：',
+  '1. 用桌面快捷方式「' + lnkName + '」启动（每个提交一个快捷方式，指向各自的目录）。',
+  '2. 本目录名带提交号，与其它审核版目录并存，互不覆盖。',
+  '3. 前端产物在 resources\\app\\dist\\，主进程代码在 resources\\app\\ 下的 *.cjs。',
+  ''
+].join('\r\n');
+fs.writeFileSync(path.join(target, '构建信息.txt'), buildInfo, 'utf8');
+
 console.log('[6/6] desktop shortcut (--review-build)');
-const lnk = path.join(os.homedir(), 'Desktop', 'ESF 平台 - 审核版.lnk');
+const lnk = path.join(desktop, lnkName);
 const ps = [
   '$s=(New-Object -ComObject WScript.Shell).CreateShortcut(' + JSON.stringify(lnk) + ');',
   '$s.TargetPath=' + JSON.stringify(exe) + ';',
@@ -148,6 +206,8 @@ function dirSize(dir) {
 console.log('');
 console.log('DONE');
 console.log('  folder  : ' + target);
+console.log('  commit  : ' + git.sha + ' (' + git.branch + ')');
 console.log('  exe     : ' + exe + ' --review-build');
 console.log('  shortcut: ' + lnk);
+console.log('  info    : ' + path.join(target, '构建信息.txt'));
 console.log('  size    : ' + Math.round(dirSize(target) / 1048576) + ' MB');

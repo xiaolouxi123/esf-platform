@@ -34,7 +34,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
   const [loadError, setLoadError] = useState('');
   const [chatError, setChatError] = useState('');
 
-  const bottomRef = useRef(null);
+  const messagesRef = useRef(null);
   const listRef = useRef(null);
   const activeRef = useRef(null);
   const lastIdRef = useRef(0);
@@ -191,8 +191,13 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
     };
   }, [activeId, applyPeerState, markRead, openConversation, refreshList, user?.id]);
 
+  // 新消息滚到底：只滚聊天消息容器（.dm-messages）。
+  // 原来用 scrollIntoView({ block: 'end' })，它会连带滚动所有可滚祖先，
+  // 私聊页所在的主内容区/外壳会跟着被顶走（标题栏被切掉一截）。
   useEffect(() => {
-    if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end' });
+    const box = messagesRef.current;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
   }, [messages.length, peerTyping]);
 
   const handleDraft = (value) => {
@@ -402,7 +407,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
                 </div>
               </header>
 
-              <div className="dm-messages">
+              <div className="dm-messages" ref={messagesRef}>
                 {chatError && messages.length === 0 && (
                   <EmptyState
                     compact
@@ -442,7 +447,7 @@ export default function DmPage({ user, toast, initialPeer, onPeerConsumed, onBac
                     {readState.peerReadId >= Number(lastOwnMessage.id) ? '已读' : '已送达'}
                   </p>
                 )}
-                <div ref={bottomRef} />
+                <div />
               </div>
 
               <footer className="dm-compose">

@@ -135,11 +135,28 @@ export default function ServerHall({
   const [footOpen, setFootOpen] = useState(false);
   const customRef = useRef(null);
 
+  // 「添加服务器」：只把自建服面板滚进主内容区（.center），绝不碰窗口和标题栏。
+  // 原来用 scrollIntoView，它会连带滚动所有可滚祖先；紧接着的 focus() 又会把祖先
+  // 滚到「能看见输入框」的位置，于是整页（连标题栏）被顶走一截。
+  // 现在只滚 .center，聚焦时用 preventScroll 禁止浏览器再滚任何祖先。
   const openCustom = () => {
     setCustomOpen(true);
     requestAnimationFrame(() => {
-      customRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      customRef.current?.querySelector('input')?.focus();
+      const panel = customRef.current;
+      if (!panel) return;
+      const scroller = panel.closest('.center');
+      if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+        const gap = 12;
+        const box = scroller.getBoundingClientRect();
+        const rect = panel.getBoundingClientRect();
+        const below = rect.top - box.top - gap;
+        const overflowBottom = rect.bottom - (box.bottom - gap);
+        const delta = below > 0 ? below : (overflowBottom > 0 ? overflowBottom : 0);
+        if (delta > 0) {
+          scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' });
+        }
+      }
+      panel.querySelector('input')?.focus({ preventScroll: true });
     });
   };
 
