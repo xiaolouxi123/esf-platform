@@ -24,6 +24,8 @@ const argOf = (name, fallback) => {
 };
 
 const SCENE_NAME = argOf('scene', 'login-hero');
+// --dist=<dir>：改用「审核版里打包好的那份 dist」渲染，验证的是真正出货的那份产物
+const DIST_DIR = path.resolve(argOf('dist', path.join(__dirname, '..', 'dist')));
 const OUT_DIR = path.resolve(__dirname, '..', argOf('out', 'shots/ui-polish/before'));
 const WIDTH = Number(argOf('width', 1320));
 const HEIGHT = Number(argOf('height', 900));
@@ -161,7 +163,7 @@ app.whenReady().then(async () => {
   win.setAlwaysOnTop(true, 'screen-saver');
   win.moveTop();
 
-  await win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  await win.loadFile(path.join(DIST_DIR, 'index.html'));
   await sleep(1900);
 
   for (const step of scene.steps || []) {
