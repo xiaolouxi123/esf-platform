@@ -29,7 +29,9 @@ const env = {
   jwtTtlSeconds: num(process.env.JWT_TTL_SECONDS, 7 * 24 * 3600),
 
   inviteCode: str(process.env.INVITE_CODE),
-  launchTokenTtlSeconds: num(process.env.LAUNCH_TOKEN_TTL_SECONDS, 120),
+  // 连服凭证有效期：2026-12-12 从 120 调大到 300（FCX 客户端加载慢时 120 秒不够，
+  // 而 platform_allow_guest 归 0 后过期就是直接拒人，见 known-issues 第 19 条）。
+  launchTokenTtlSeconds: num(process.env.LAUNCH_TOKEN_TTL_SECONDS, 300),
   bcryptRounds: num(process.env.BCRYPT_ROUNDS, 10),
 
   // 登录锁定：连续失败 N 次锁 M 分钟

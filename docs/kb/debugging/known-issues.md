@@ -286,11 +286,11 @@ updated: 2026-12-09T18:30:00+08:00
 - 修复现状：**插件侧已修**（0.71 起 `platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒周期心跳，`amxx_builds` 实测 age 0 秒）；**平台侧「心跳偏旧且平台自己也拿不到服务器状态才算 stale」的判定还没上线**——实现只存在于**未合并的分支 `fix/heartbeat-session-20261210`**（`server/src/lib/heartbeat.js` + `server/src/routes/plugins.js`），**没有进 main、没有部署到 217**（2026-12-12 用户决定暂缓上线）。插件侧周期心跳已让误报自然消失，平台侧改动可缓。
 - 遗留：`test_ranked` 不写心跳 → 插件中心对所有房间显示 `missing`，房间总状态因此是 `attention`（老问题，与本次无关）。
 
-## 19. 连服 token 只有 120 秒有效期（2026-12-12 观察，**未修**）
+## 19. 连服 token 有效期偏短（2026-12-12 观察并已调大）
 
-- 现象：`server/src/env.js` 的 `launchTokenTtlSeconds` 默认 120 秒（生产 `.env` 未覆盖），插件校验要求 `t.expires_at > NOW()`。
+- 现象：`server/src/env.js` 的 `launchTokenTtlSeconds` 原本默认 120 秒（生产 `.env` 未覆盖），插件校验要求 `t.expires_at > NOW()`。
 - 风险：客户端是**点「加入房间」时才签 token**（`esf-launcher/main.cjs` 的 `launch:join`），FCX 客户端加载慢时可能超过 120 秒才连上 → 凭证过期 → `platform_allow_guest 0` 下会直接把人拒掉（错误码 `PLATFORM_TOKEN_EXPIRED`），而不再是按 guest 放行。
 - 缓解：token 被消费时同时写 `authorized_until = NOW() + 12 HOUR`，同一会话换图/重连可复用。
-- 待办：把 TTL 调大（如 300 秒）属平台侧配置变更，需要用户拍板。
+- 修复（2026-12-12，用户拍板）：生产 `.env` 加 `LAUNCH_TOKEN_TTL_SECONDS=300`（改前备份 `C:\\esf\\backups\\env-pre-ttl300-20261212-004831.bak`），重启 `ESFAPI` 生效；仓库侧 `server/src/env.js` 默认值同步改成 300、`deploy/deploy-esf-server.ps1` 的 `.env` 模板补上该键（两份部署脚本都只备份/保留既有 `.env`，不会把这行冲掉）。实测：签出的 token `created_at`→`expires_at` 恰好 300 秒，真实客户端带凭证进服正常。
   与 C2「回滚不回滚数据库」会碰到同一片迁移代码。
 

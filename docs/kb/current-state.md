@@ -31,6 +31,7 @@ updated: 2026-12-11T23:45:00+08:00
 | 服务端代码 | `C:\esf\server`（API）、`C:\esf\updates`（更新 feed / AMXX）、`C:\esf\caddy` |
 | 运行时 | `C:\esf\node\node.exe` 18.20.8、npm 10.8.2（不在 PATH）；`package.json` engines 写 node>=20，实际 18 仅警告 |
 | 计划任务 | `ESFMySQL`、`ESFAPI`、`ESFCaddy`（开机自启）；另有 5 分钟看护任务 |
+| 连服 token 有效期 | `LAUNCH_TOKEN_TTL_SECONDS=300`（2026-12-12 从 120 调大；改前备份 `C:\esf\backups\env-pre-ttl300-20261212-004831.bak`，仓库默认同步为 300，见 [[known-issues]] 第 19 条） |
 
 ## 发布链路
 
