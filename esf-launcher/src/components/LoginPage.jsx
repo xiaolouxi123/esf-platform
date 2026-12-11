@@ -1,9 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
 import stageLogin from '../assets/stage-login.webp';
 import coreMark from '../assets/mark-super.webp';
 import { errorText } from '../lib/errorText';
+
+/**
+ * 找回密码 / 登录失败时，后端给的是业务事实（例如「该账号还没有绑定邮箱」、
+ * 「验证码不正确」）。通用错误文案表会按状态码把它们换成「和当前状态冲突了」
+ * 这类没有下一步的句子，玩家看完不知道该干嘛，所以这里优先保留中文业务文案，
+ * 拿不到中文业务文案再退回通用文案。
+ */
+const businessText = (err, fallback = '操作没成功，请稍后再试') => {
+  const raw = String(err?.message || '').trim();
+  return /[\u4e00-\u9fa5]/.test(raw) && raw.length <= 60 ? raw : errorText(err, fallback);
+};
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
 const passwordClasses = (value) =>
@@ -20,13 +31,53 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
   const [forgotBusy, setForgotBusy] = useState(false);
   const [forgotError, setForgotError] = useState('');
   const [forgotInfo, setForgotInfo] = useState('');
+  // 重发冷却：发一次验证码后 60 秒内不能再点，避免把邮箱刷爆
+  const [resendIn, setResendIn] = useState(0);
   const [two, setTwo] = useState(null);
+  const passwordRef = useRef(null);
   const noticeLong = String(notice || '').length > 46;
 
   const openForgot = () => {
-    setForgot({ step: 1, account: username.trim(), code: '', token: '', password: '', confirm: '' });
+    setForgot({
+      step: 1,
+      account: username.trim(),
+      code: '',
+      token: '',
+      password: '',
+      confirm: '',
+      mail: '',
+    });
     setForgotError('');
     setForgotInfo('');
+    setResendIn(0);
+  };
+
+  // 倒计时跑完就允许再发一次
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = setTimeout(() => setResendIn((value) => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  /** 验证码页上的「重新发送」：走同一个发码接口，不换流程 */
+  const resendCode = async () => {
+    if (forgotBusy || !forgot || resendIn > 0) return;
+    const api = window.electronAPI?.auth;
+    setForgotBusy(true);
+    setForgotError('');
+    try {
+      const res = await api.forgotSend(String(forgot.account || '').trim());
+      const data = res?.data || res || {};
+      const mail = data.maskedEmail
+        ? `验证码已发送到 ${data.maskedEmail}`
+        : '如果该账号已绑定邮箱，验证码会在 1 分钟内送达';
+      setForgot({ ...forgot, mail });
+      setResendIn(60);
+    } catch (err) {
+      setForgotError(businessText(err, '验证码没发出去，请稍后再试'));
+    } finally {
+      setForgotBusy(false);
+    }
   };
 
   const runForgot = async (event) => {
@@ -41,8 +92,12 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         if (!account) throw new Error('请输入账号或邮箱');
         const res = await api.forgotSend(account);
         const data = res?.data || res || {};
-        setForgotInfo(data.maskedEmail ? `验证码已发送到 ${data.maskedEmail}` : '如果该账号已绑定邮箱，验证码会在 1 分钟内送达');
-        setForgot({ ...forgot, step: 2 });
+        const mail = data.maskedEmail
+          ? `验证码已发送到 ${data.maskedEmail}`
+          : '如果该账号已绑定邮箱，验证码会在 1 分钟内送达';
+        setForgotInfo(mail);
+        setForgot({ ...forgot, step: 2, mail });
+        setResendIn(60);
       } else if (forgot.step === 2) {
         if (!/^\d{6}$/.test(forgot.code)) throw new Error('请输入 6 位数字验证码');
         const res = await api.forgotVerify(forgot.account.trim(), forgot.code);
@@ -61,13 +116,16 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
           throw new Error('新密码不能包含账号名');
         if (forgot.password !== forgot.confirm) throw new Error('两次输入的密码不一致');
         await api.forgotReset(forgot.token, forgot.password);
+        // 改密成功后把账号回填到登录框并聚焦密码框：玩家不用再输一遍账号
         setForgot(null);
+        setUsername(String(forgot.account || '').trim());
         setPassword('');
         setError('');
         setForgotInfo('密码已重置，请用新密码登录');
+        setTimeout(() => passwordRef?.current?.focus(), 60);
       }
     } catch (err) {
-      setForgotError(errorText(err, '操作没成功，请稍后再试'));
+      setForgotError(businessText(err, '操作没成功，请稍后再试'));
     } finally {
       setForgotBusy(false);
     }
@@ -91,7 +149,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         setTwo({ challengeToken: result.challengeToken, code: '', busy: false, error: '' });
       }
     } catch (err) {
-      setError(errorText(err, '登录没成功，请稍后再试'));
+      setError(businessText(err, '登录没成功，请稍后再试'));
     } finally {
       setBusy(false);
     }
@@ -215,6 +273,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
             <div className="field-input">
               <Icon name="shield" size={16} />
               <input
+                ref={passwordRef}
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 autoComplete="current-password"
@@ -271,78 +330,93 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
             </p>
           ) : null}
 
-          {two ? (
-            <div className="auth-forgot">
-              <form className="auth-forgot-card" onSubmit={submitTwo}>
-                <header className="auth-forgot-head">
-                  <span className="eyebrow">两步验证</span>
-                  <h3>输入动态码</h3>
-                  <p>打开验证器 App，输入当前 6 位数字；也可以用备用码</p>
-                </header>
+          <footer className="auth-foot">
+            <span className={`dot dot--${backend?.ok ? 'on' : 'off'}`} />
+            {backend?.ok
+              ? backend.maintenance
+                ? '平台维护中，部分功能暂不可用'
+                : '平台服务在线'
+              : backend?.message || '平台服务未连接'}
+          </footer>
+        </form>
+
+        {two ? (
+          <div className="auth-forgot">
+            <form className="auth-forgot-card" onSubmit={submitTwo}>
+              <header className="auth-forgot-head">
+                <span className="eyebrow">两步验证</span>
+                <h3>输入动态码</h3>
+                <p>打开验证器 App，输入当前 6 位数字；也可以用备用码</p>
+              </header>
+              <label className="field">
+                <span className="field-label">动态码 / 备用码</span>
+                <div className="field-input">
+                  <Icon name="shield" size={16} />
+                  <input
+                    type="text"
+                    value={two.code}
+                    autoFocus
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6 位数字，或 XXXX-XXXX"
+                    onChange={(event) => setTwo({ ...two, code: event.target.value.trim() })}
+                  />
+                </div>
+              </label>
+              {two.error ? (
+                <p className="form-error">
+                  <Icon name="alert" size={14} /> {two.error}
+                </p>
+              ) : null}
+              <button type="submit" className="btn btn-primary btn-block" disabled={two.busy}>
+                {two.busy ? <span className="spinner" /> : null}
+                {two.busy ? '验证中…' : '完成登录'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                onClick={() => setTwo(null)}
+                disabled={two.busy}
+              >
+                返回账号密码登录
+              </button>
+            </form>
+          </div>
+        ) : null}
+
+        {forgot ? (
+          <div className="auth-forgot">
+            <form className="auth-forgot-card" onSubmit={runForgot}>
+              <header className="auth-forgot-head">
+                <span className="eyebrow">找回密码</span>
+                <h3>
+                  {forgot.step === 1 ? '确认账号' : forgot.step === 2 ? '输入验证码' : '设置新密码'}
+                </h3>
+                <p>第 {forgot.step} / 3 步</p>
+              </header>
+
+              {forgot.step === 1 ? (
                 <label className="field">
-                  <span className="field-label">动态码 / 备用码</span>
+                  <span className="field-label">账号或已绑定邮箱</span>
                   <div className="field-input">
-                    <Icon name="shield" size={16} />
+                    <Icon name="user" size={16} />
                     <input
                       type="text"
-                      value={two.code}
+                      value={forgot.account}
                       autoFocus
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      placeholder="6 位数字，或 XXXX-XXXX"
-                      onChange={(event) => setTwo({ ...two, code: event.target.value.trim() })}
+                      placeholder="例如 yun 或 you@qq.com"
+                      onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
                     />
                   </div>
                 </label>
-                {two.error ? (
-                  <p className="form-error">
-                    <Icon name="alert" size={14} /> {two.error}
+              ) : null}
+
+              {forgot.step === 2 ? (
+                <>
+                  <p className="auth-forgot-mail">
+                    <Icon name="check" size={14} />
+                    {forgot.mail || '如果该账号已绑定邮箱，验证码会在 1 分钟内送达'}
                   </p>
-                ) : null}
-                <button type="submit" className="btn btn-primary btn-block" disabled={two.busy}>
-                  {two.busy ? <span className="spinner" /> : null}
-                  {two.busy ? '验证中…' : '完成登录'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-block"
-                  onClick={() => setTwo(null)}
-                  disabled={two.busy}
-                >
-                  返回账号密码登录
-                </button>
-              </form>
-            </div>
-          ) : null}
-
-          {forgot ? (
-            <div className="auth-forgot">
-              <form className="auth-forgot-card" onSubmit={runForgot}>
-                <header className="auth-forgot-head">
-                  <span className="eyebrow">找回密码</span>
-                  <h3>
-                    {forgot.step === 1 ? '确认账号' : forgot.step === 2 ? '输入验证码' : '设置新密码'}
-                  </h3>
-                  <p>第 {forgot.step} / 3 步</p>
-                </header>
-
-                {forgot.step === 1 ? (
-                  <label className="field">
-                    <span className="field-label">账号或已绑定邮箱</span>
-                    <div className="field-input">
-                      <Icon name="user" size={16} />
-                      <input
-                        type="text"
-                        value={forgot.account}
-                        autoFocus
-                        placeholder="例如 yun 或 you@qq.com"
-                        onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
-                      />
-                    </div>
-                  </label>
-                ) : null}
-
-                {forgot.step === 2 ? (
                   <label className="field">
                     <span className="field-label">6 位验证码</span>
                     <div className="field-input">
@@ -360,75 +434,78 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
                       />
                     </div>
                   </label>
-                ) : null}
+                  <p className="auth-forgot-note">验证码 15 分钟内有效，只能用一次。</p>
+                </>
+              ) : null}
 
-                {forgot.step === 3 ? (
-                  <>
-                    <label className="field">
-                      <span className="field-label">新密码</span>
-                      <div className="field-input">
-                        <Icon name="shield" size={16} />
-                        <input
-                          type="password"
-                          value={forgot.password}
-                          autoFocus
-                          placeholder="至少 10 位，含大小写 / 数字 / 符号"
-                          onChange={(e) => setForgot({ ...forgot, password: e.target.value })}
-                        />
-                      </div>
-                    </label>
-                    <label className="field">
-                      <span className="field-label">再输一次</span>
-                      <div className="field-input">
-                        <Icon name="shield" size={16} />
-                        <input
-                          type="password"
-                          value={forgot.confirm}
-                          placeholder="确认新密码"
-                          onChange={(e) => setForgot({ ...forgot, confirm: e.target.value })}
-                        />
-                      </div>
-                    </label>
-                  </>
-                ) : null}
+              {forgot.step === 3 ? (
+                <>
+                  <label className="field">
+                    <span className="field-label">新密码</span>
+                    <div className="field-input">
+                      <Icon name="shield" size={16} />
+                      <input
+                        type="password"
+                        value={forgot.password}
+                        autoFocus
+                        placeholder="至少 10 位，含大小写 / 数字 / 符号"
+                        onChange={(e) => setForgot({ ...forgot, password: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">再输一次</span>
+                    <div className="field-input">
+                      <Icon name="shield" size={16} />
+                      <input
+                        type="password"
+                        value={forgot.confirm}
+                        placeholder="确认新密码"
+                        onChange={(e) => setForgot({ ...forgot, confirm: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                </>
+              ) : null}
 
-                {forgotError ? (
-                  <p className="form-error">
-                    <Icon name="alert" size={14} /> {forgotError}
-                  </p>
-                ) : null}
+              {forgotError ? (
+                <p className="form-error">
+                  <Icon name="alert" size={14} /> {forgotError}
+                </p>
+              ) : null}
 
-                <button type="submit" className="btn btn-primary btn-block" disabled={forgotBusy}>
-                  {forgotBusy ? <span className="spinner" /> : null}
-                  {forgotBusy
-                    ? '处理中…'
-                    : forgot.step === 1
-                      ? '发送验证码'
-                      : forgot.step === 2
-                        ? '验证'
-                        : '重置密码'}
-                </button>
+              <button type="submit" className="btn btn-primary btn-block" disabled={forgotBusy}>
+                {forgotBusy ? <span className="spinner" /> : null}
+                {forgotBusy
+                  ? '处理中…'
+                  : forgot.step === 1
+                    ? '发送验证码'
+                    : forgot.step === 2
+                      ? '验证'
+                      : '重置密码'}
+              </button>
+              {forgot.step === 2 ? (
                 <button
                   type="button"
                   className="btn btn-ghost btn-block"
-                  onClick={() => setForgot(null)}
-                  disabled={forgotBusy}
+                  onClick={resendCode}
+                  disabled={forgotBusy || resendIn > 0}
                 >
-                  返回登录
+                  {resendIn > 0 ? `没收到？${resendIn} 秒后可重新发送` : '没收到验证码？重新发送'}
                 </button>
-              </form>
-            </div>
-          ) : null}
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                onClick={() => setForgot(null)}
+                disabled={forgotBusy}
+              >
+                返回登录
+              </button>
+            </form>
+          </div>
+        ) : null}
 
-          <footer className="auth-foot">
-            <span className={`dot dot--${backend?.ok ? 'on' : 'off'}`} />
-            {backend?.ok
-              ? backend.maintenance
-                ? '平台维护中，部分功能暂不可用'
-                : '平台服务在线'
-              : backend?.message || '平台服务未连接'}
-          </footer>
-        </form>
       </div>
     </div>
   );

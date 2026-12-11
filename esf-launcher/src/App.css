@@ -9792,6 +9792,26 @@ select:focus {
   color: var(--dim);
 }
 
+/* 验证码发到哪个邮箱 + 有效期提示：放在弹层卡片里，不要被遮在登录卡后面 */
+.auth-forgot-mail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line, var(--w-110));
+  background: var(--shade-700-980);
+  font-size: var(--fs-caption);
+  color: var(--green, var(--green));
+}
+
+.auth-forgot-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-micro);
+  color: var(--dim);
+}
+
 .drawer-actions {
   display: flex;
   gap: 8px;
