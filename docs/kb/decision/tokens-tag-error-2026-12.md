@@ -2,7 +2,7 @@
 title: 令牌归并 + 房间标签对齐 + 错误文案收口（2026-12-10）
 category: decision
 tags: [design, tokens, ui, copy, 2026-12]
-updated: 2026-12-10T01:40:00+08:00
+updated: 2026-12-12T01:50:00+08:00
 ---
 
 # 令牌归并 + 房间标签对齐 + 错误文案收口（2026-12-10）
@@ -71,6 +71,86 @@ updated: 2026-12-10T01:40:00+08:00
 
 规则上写死了一句：**数据色（段位 / 头衔）不进设计令牌**，但角色色（owner/admin/ops/creator/user）
 改成了走 `--role-*`（MemberSidebar / PresencePanel 各 5 处）。
+
+### 逐处明细（2026-12-12 复核，可复算）
+
+新增脚本 `esf-launcher/scripts/list-hardcode-detail.cjs`：与 `count-hardcode.cjs` **同一口径**
+（文件集 = `git ls-files` + 未跟踪新文件，排除 `tokens.css` 里的令牌定义本身），
+逐处输出 `文件:行号 | 字面量 | 归类 | 该行代码`，并支持 `--md` 直接出 Markdown 表格。
+
+```powershell
+cd esf-launcher
+node scripts/list-hardcode-detail.cjs        # 逐处明细
+node scripts/list-hardcode-detail.cjs --md  # 按文件汇总
+```
+
+**复核结果：52 处（hex 46 / rgba 6），与 2026-12-10 收工时完全一致** ——
+后续三轮成果（2K 主视觉、徽标、神龙、设置宫格）与本轮改动（滚动隐患）**没有带进新的写死色**。
+按文件汇总：
+
+| 文件 | 处数 | 归类 |
+|---|---|---|
+| `src/lib/rankLadder.js` | 30 | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） |
+| `src/components/RankMedal.jsx` | 13 | canvas 绘制色：龙珠球高光/描边/金属底 |
+| `src/lib/ranks.js` | 8 | 数据色：格斗等级默认配色（数据层 + 色值输入框） |
+| `src/components/AdminPanel.jsx` | 1 | 头衔默认色常量：喂 <input type="color">，浏览器只接受真实 hex |
+
+逐处明细（52 行）：
+
+| 位置 | 字面量 | 归类 | 该行代码 |
+|---|---|---|---|
+| `components/AdminPanel.jsx:22` | `#FF8A1F` | 头衔默认色常量：喂 <input type="color">，浏览器只接受真实 hex | const DEFAULT_TITLE_COLOR = '#FF8A1F'; |
+| `components/RankMedal.jsx:83` | `rgba(255,255,255,0.95)` | canvas 绘制色：龙珠球高光/描边/金属底 | grad.addColorStop(0, 'rgba(255,255,255,0.95)'); |
+| `components/RankMedal.jsx:84` | `rgba(255,255,255,0.5)` | canvas 绘制色：龙珠球高光/描边/金属底 | grad.addColorStop(0.7, 'rgba(255,255,255,0.5)'); |
+| `components/RankMedal.jsx:85` | `rgba(255,255,255,0.16)` | canvas 绘制色：龙珠球高光/描边/金属底 | grad.addColorStop(0.9, 'rgba(255,255,255,0.16)'); |
+| `components/RankMedal.jsx:86` | `rgba(255,255,255,0)` | canvas 绘制色：龙珠球高光/描边/金属底 | grad.addColorStop(1, 'rgba(255,255,255,0)'); |
+| `components/RankMedal.jsx:102` | `#0b0e14` | canvas 绘制色：龙珠球高光/描边/金属底 | grad.addColorStop(1, '#0b0e14'); |
+| `components/RankMedal.jsx:105` | `#eb6c36` | canvas/WebGL 绘制色：不解析 CSS 变量 | g.fillStyle = '#eb6c36'; |
+| `components/RankMedal.jsx:109` | `rgba(255,255,255,0.32)` | canvas/WebGL 绘制色：不解析 CSS 变量 | g.fillStyle = 'rgba(255,255,255,0.32)'; |
+| `components/RankMedal.jsx:127` | `#141821` | canvas 绘制色：龙珠球高光/描边/金属底 | bg.addColorStop(1, '#141821'); |
+| `components/RankMedal.jsx:136` | `#ffb35c` | canvas 绘制色：龙珠球高光/描边/金属底 | ball.addColorStop(0, '#ffb35c'); |
+| `components/RankMedal.jsx:137` | `#eb6c36` | canvas 绘制色：龙珠球高光/描边/金属底 | ball.addColorStop(0.55, '#eb6c36'); |
+| `components/RankMedal.jsx:138` | `#b3441a` | canvas 绘制色：龙珠球高光/描边/金属底 | ball.addColorStop(1, '#b3441a'); |
+| `components/RankMedal.jsx:143` | `rgba(255,255,255,0.38)` | canvas/WebGL 绘制色：不解析 CSS 变量 | g.fillStyle = 'rgba(255,255,255,0.38)'; |
+| `components/RankMedal.jsx:147` | `#7a2c0c` | canvas/WebGL 绘制色：不解析 CSS 变量 | g.fillStyle = '#7a2c0c'; |
+| `lib/rankLadder.js:18` | `#a3b58f` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#a3b58f', |
+| `lib/rankLadder.js:19` | `#e6eedb` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e6eedb', '#7c9169'], |
+| `lib/rankLadder.js:19` | `#7c9169` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e6eedb', '#7c9169'], |
+| `lib/rankLadder.js:27` | `#c98f5a` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#c98f5a', |
+| `lib/rankLadder.js:28` | `#f3d8b0` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#f3d8b0', '#96602f'], |
+| `lib/rankLadder.js:28` | `#96602f` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#f3d8b0', '#96602f'], |
+| `lib/rankLadder.js:36` | `#6fd3a3` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#6fd3a3', |
+| `lib/rankLadder.js:37` | `#d3f7e6` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#d3f7e6', '#2f8f66'], |
+| `lib/rankLadder.js:37` | `#2f8f66` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#d3f7e6', '#2f8f66'], |
+| `lib/rankLadder.js:45` | `#46c7ff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#46c7ff', |
+| `lib/rankLadder.js:46` | `#c8ecff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#c8ecff', '#1f8fc4'], |
+| `lib/rankLadder.js:46` | `#1f8fc4` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#c8ecff', '#1f8fc4'], |
+| `lib/rankLadder.js:54` | `#a78bfa` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#a78bfa', |
+| `lib/rankLadder.js:55` | `#e2d8ff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e2d8ff', '#6d4fd0'], |
+| `lib/rankLadder.js:55` | `#6d4fd0` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e2d8ff', '#6d4fd0'], |
+| `lib/rankLadder.js:63` | `#ffd166` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#ffd166', |
+| `lib/rankLadder.js:64` | `#fff2c6` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#fff2c6', '#c99a1c'], |
+| `lib/rankLadder.js:64` | `#c99a1c` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#fff2c6', '#c99a1c'], |
+| `lib/rankLadder.js:72` | `#ff9f1a` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#ff9f1a', |
+| `lib/rankLadder.js:73` | `#ffe0ae` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#ffe0ae', '#d9700f'], |
+| `lib/rankLadder.js:73` | `#d9700f` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#ffe0ae', '#d9700f'], |
+| `lib/rankLadder.js:81` | `#ff4d8d` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#ff4d8d', |
+| `lib/rankLadder.js:82` | `#ffd3e2` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#ffd3e2', '#c01f5c'], |
+| `lib/rankLadder.js:82` | `#c01f5c` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#ffd3e2', '#c01f5c'], |
+| `lib/rankLadder.js:90` | `#67e8f9` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#67e8f9', |
+| `lib/rankLadder.js:91` | `#e8feff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e8feff', '#0e7490'], |
+| `lib/rankLadder.js:91` | `#0e7490` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#e8feff', '#0e7490'], |
+| `lib/rankLadder.js:99` | `#b45cff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | color: '#b45cff', |
+| `lib/rankLadder.js:100` | `#efdcff` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#efdcff', '#5b21b6'], |
+| `lib/rankLadder.js:100` | `#5b21b6` | 数据色：段位配色表（管理台可改并落库，下游要拼透明档、喂色值框、给 canvas 画） | metal: ['#efdcff', '#5b21b6'], |
+| `lib/ranks.js:5` | `#7C879E` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 0, name: '未定级', color: '#7C879E', sortOrder: 0 }, |
+| `lib/ranks.js:6` | `#9AA7BD` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 1, name: 'D', color: '#9AA7BD', sortOrder: 1 }, |
+| `lib/ranks.js:7` | `#64D8A2` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 2, name: 'C', color: '#64D8A2', sortOrder: 2 }, |
+| `lib/ranks.js:8` | `#5DBBFF` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 3, name: 'B', color: '#5DBBFF', sortOrder: 3 }, |
+| `lib/ranks.js:9` | `#B18CFF` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 4, name: 'A', color: '#B18CFF', sortOrder: 4 }, |
+| `lib/ranks.js:10` | `#FF8A5B` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 5, name: 'X', color: '#FF8A5B', sortOrder: 5 }, |
+| `lib/ranks.js:11` | `#FFD166` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | { level: 6, name: 'S', color: '#FFD166', sortOrder: 6 }, |
+| `lib/ranks.js:20` | `#94A0B8` | 数据色：格斗等级默认配色（数据层 + 色值输入框） | color: String(rank.color // '#94A0B8'), |
 
 ## 3. 大厅「比赛服」标签与「加入」按钮对齐服务器列表
 
@@ -178,7 +258,7 @@ updated: 2026-12-10T01:40:00+08:00
 fetch failed / socket hang up …）。业务中文按原样放行，例如「账号或密码错误」
 「房间已被锁定」照旧给玩家看。
 
-**改动清单**（**22 个组件文件、133 个调用点**；把 `errorText.js` 自身的声明算进去是 134 处字面出现）
+**改动清单**（**23 个组件文件、134 个调用点**；把 `errorText.js` 自身的声明算进去是 135 处字面出现。2026-12-12 复核：`ErrorBoundary.jsx` 2026-12-11 改成走 `errorText()` 后，比 2026-12-10 那版多 1 个文件 1 处，其余逐文件处数未变）
 
 | 文件 | 处数 | 文件 | 处数 |
 |---|---|---|---|
@@ -193,6 +273,7 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 | ByosServers.jsx | 5 | AdminRanks.jsx | 2 |
 | RegisterPage.jsx | 1 | ServerSetting.jsx | 1 |
 | GameDirCallout.jsx | 1 | ServerRoomList.jsx | 1 |
+| ErrorBoundary.jsx | 1 | | |
 
 **顺带统一的两处**
 
@@ -228,7 +309,7 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 | `npm run check:overflow` | 通过（1366×768、1180×780、1100×760 × 8 页） |
 | `npm run check:layout` | 通过（1366×768、1180×780 版面基线一致）。2026-12-11 修了守门脚本的量测时机：改视口后界面要过一轮 resize 才按新宽度重排（实测 0.5~1.5s 不定），原来只等 350ms 会量到上一档的栅格列宽 |
 | `npm run test` | **22/22 全绿**（2026-12-11 修复 `challenge-flow.test.cjs` 的回归，详见第 7 节） |
-| `npm run check:tag-align` | 改前 4 项 FAIL → 改后 **7 项 PASS**（三类标签 + 加入按钮 + 三个色点） |
+| `npm run check:tag-align` | 改前 4 项 FAIL → 改后 **7 项 PASS**（三类标签 + 加入按钮 + 三个色点）。**2026-12-12 01:43 在当前工作树源码上复跑仍是 7/7 PASS**，截图与 `probe.json` 已刷新到 `esf-launcher/shots/local/tag-align/{lobby,servers}.png`；复跑环境 = Vite 5173 + 真 Electron + 副本库 API 3021（`DB_NAME=esf_platform_tagalign`、`DISABLE_SERVER_POLLER=1`）|
 
 **`check:tag-align` 怎么跑**（已接进 `package.json`，不接 CI）：
 

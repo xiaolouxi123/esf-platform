@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-12T01:25:00+08:00
+updated: 2026-12-12T01:52:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+
+- 2026-12-12 · **四条完成标准逐条补齐佐证：剩余写死色逐处明细 + 标签对齐复跑 7/7 + 错误文案清单复核（未推送、未合并 main、未发版、未打 tag）**：工作树 `feat/auto-20261209-043a2bbb`，在 `de3c036` 之后另起新提交。①**剩余写死色**：新增 `esf-launcher/scripts/list-hardcode-detail.cjs`（与 `count-hardcode.cjs` **同一口径**：文件集 = `git ls-files` + 未跟踪新文件，排除 `tokens.css` 里的令牌定义本身），逐处输出「文件:行号 | 字面量 | 归类 | 该行代码」，`--md` 可直接出表。复核结果 **52 处（hex 46 / rgba 6）**，与 2026-12-10 收工时**完全一致** —— 后续三轮成果（2K 主视觉、徽标、神龙、设置宫格）与本轮滚动隐患改动**没有带进新的写死色**；分布 `lib/rankLadder.js` 30（段位/金属配色数据色）、`components/RankMedal.jsx` 13（canvas 绘制色，CSS 变量不解析）、`lib/ranks.js` 8（格斗等级默认配色）、`components/AdminPanel.jsx` 1（头衔默认色常量，喂 `<input type="color">`）。逐处明细与「为什么归不了」的归类已写进 KB `docs/kb/decision/tokens-tag-error-2026-12.md` 第 2 节附录。②**标签对齐复跑**：`npm run check:tag-align` 在当前工作树源码上复跑 **7/7 PASS**（比赛服/约战服/公开服标签 + 加入按钮 + 三个色点），截图与 `probe.json` 已刷新到 `esf-launcher/shots/local/tag-align/{lobby,servers}.png`（2026-12-12 01:43）；复跑环境 = Vite 5173 + 真 Electron + 副本库 API 3021（`DB_NAME=esf_platform_tagalign`、`DISABLE_SERVER_POLLER=1`，三类房各 1~2 间在线，`ip:port` 列只做展示用）。③**错误文案清单复核**：`errorText()` 调用点现为 **23 个组件文件、134 个调用点**（含 `errorText.js` 自身声明共 135 处字面出现），比 2026-12-10 那版多 1 文件 1 处（`ErrorBoundary.jsx`，2026-12-11 改的），其余逐文件处数未变。**「已退出却仍显示在服务器状态」这条误导仍不存在**：`src/lib/errorText.js` 头部写死了硬约束（错误文案里不出现「服务器状态 / 还在服务器里 / 已退出」），全站只有两处非错误语境出现「已退出」（`App.jsx` 的「已退出登录」、`Lobby.jsx` 的「已退出对局，按判负结算」，后者先 `await launch.stop()` 再弹结果），登录页那句「实时服务器状态与延迟」是功能说明不是错误文案。④**git**：改动只提交在本分支，未推送、未合并 main、未发版、无新 tag（最新仍 v0.6.68），四个占位素材 `hero-dragon.webp`/`login-bg.jpg`/`dragon-ball.webp`/`hero.png` 仍在。
 
 - 2026-12-12 · **审核版输出根目录改到 `C:\Users\Administrator\ESF审核版\`，不再往桌面写（未发版、未推送、未合并 main、未打 tag）**：用户 2026-12-12 拍板桌面整理 —— 桌面只保留最后那一个审核版（等各条线合并后由协调侧统一放），任务自用的审核版一律收进 `C:\Users\Administrator\ESF审核版\`；桌面上原有的 6 个审核版已由用户整体搬入该目录、桌面 5 个审核版快捷方式也已挪走。改动只在 `esf-launcher/scripts/build-review.mjs`（该脚本归本条线维护）：输出根目录由 `os.homedir()\Desktop` 换成 `os.homedir()\ESF审核版`（建目录时 `mkdirSync` 兜底），**提交号-时间戳的子目录命名保持不变**（`ESF平台-审核版-<短提交号>-<时间戳>`），`--legacy` 的固定目录随之落到 `ESF审核版\ESF平台-审核版`，`--out <目录>` 不变；快捷方式不再建在桌面，改建在 `ESF审核版\` 根目录里（`ESF 平台 - 审核版(<短提交号>).lnk`），包内《构建信息.txt》的说明同步改成新路径。本条线当前三个包的新位置：`ESF审核版\ESF平台-审核版-43aad69-2026-12-12-0056`、`ESF审核版\ESF平台-审核版-0.6.68-含bug修复`、`ESF审核版\ESF平台-审核版`。
 
