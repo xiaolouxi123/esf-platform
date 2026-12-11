@@ -1,7 +1,9 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import { isStaff, roleLabel } from '../lib/format';
-import dragonBall from '../assets/dragon-ball.webp';
+import dragonLoop from '../assets/brand-dragon.mp4';
+import dragonPoster from '../assets/brand-dragon-poster.webp';
 
 /**
  * 自定义标题栏。
@@ -16,8 +18,58 @@ export default function TitleBar({
   online = 0,
   onOpenSettings,
   minimal = false,
+  reduceMotion = false,
+  appInfo = null,
 }) {
   const staff = isStaff(user?.role);
+  // 审核版标识：顶栏常驻，提醒这台连的是哪套数据（生产 / 本地）。
+  const reviewOnProd = Boolean(appInfo?.review) && String(appInfo.apiBaseUrl || '').includes('119.29.82.217');
+  const reviewBadge = appInfo?.review
+    ? { text: reviewOnProd ? '审核版 · 生产数据' : '审核版 · 本地', prod: reviewOnProd }
+    : null;
+  const brandRef = useRef(null);
+  const navRef = useRef(null);
+  // 2026-12-09 顶栏神龙动画：顶栏徽章已移除，神龙从品牌文字左缘起画（龙在品牌文字前层），
+  // 宽度按「品牌文字左缘 → 导航左缘」自适应，绝不压到导航按钮
+  const [dragonBox, setDragonBox] = useState({ left: 0, width: 0 });
+  const [motionOff, setMotionOff] = useState(Boolean(reduceMotion));
+
+  // 「关闭动效」有三条来源：设置开关（.app-root.is-static-motion）、系统偏好、调用方传入的 prop
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const root = document.querySelector('.app-root');
+    const sync = () =>
+      setMotionOff(Boolean(reduceMotion) || Boolean(mq?.matches) || Boolean(root?.classList.contains('is-static-motion')));
+    sync();
+    mq?.addEventListener?.('change', sync);
+    const mo = root && typeof MutationObserver !== 'undefined' ? new MutationObserver(sync) : null;
+    mo?.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      mq?.removeEventListener?.('change', sync);
+      mo?.disconnect();
+    };
+  }, [reduceMotion]);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const brand = brandRef.current;
+      if (!brand) return;
+      const b = brand.getBoundingClientRect();
+      const nav = navRef.current;
+      const limit = nav ? nav.getBoundingClientRect().left - 10 : b.right + 120;
+      const width = Math.max(0, Math.min(216, Math.round(limit - b.left)));
+      setDragonBox({ left: 0, width });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(document.documentElement);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [minimal, staff]);
 
   const navItems = [
     { key: 'lobby', label: '大厅', icon: 'home' },
@@ -39,18 +91,33 @@ export default function TitleBar({
 
   return (
     <header className={`titlebar${minimal ? ' titlebar--minimal' : ''}`}>
-      <div className="brand">
-        <span className="brand-mark">
-          <img src={dragonBall} alt="" />
-        </span>
+      <div className="brand" ref={brandRef}>
         <span className="brand-text">
           <b>ESF PLATFORM</b>
           <small>DRAGON BALL · ONLINE</small>
         </span>
+        {dragonBox.width > 60 ? (
+          <span className="brand-dragon-stage" style={{ left: dragonBox.left, width: dragonBox.width }}>
+            {motionOff ? (
+              <img className="brand-dragon brand-dragon--still" src={dragonPoster} alt="" aria-hidden="true" />
+            ) : (
+              <video
+                className="brand-dragon"
+                src={dragonLoop}
+                poster={dragonPoster}
+                autoPlay
+                loop
+                muted
+                playsInline
+                aria-hidden="true"
+              />
+            )}
+          </span>
+        ) : null}
       </div>
 
       {!minimal && (
-        <nav className="nav" aria-label="主导航">
+        <nav className="nav" ref={navRef} aria-label="主导航">
           {navItems.map((item) => (
             <button
               key={item.key}
@@ -89,6 +156,15 @@ export default function TitleBar({
             </span>
           </button>
         )}
+
+        {reviewBadge ? (
+          <span
+            className={`tb-review-badge${reviewBadge.prod ? ' is-prod' : ''}`}
+            title={`审核版：当前后端 ${appInfo.apiBaseUrl || '未知'}；只读复核，不要改生产数据`}
+          >
+            {reviewBadge.text}
+          </span>
+        ) : null}
 
         <div className="win-btns">
           <button

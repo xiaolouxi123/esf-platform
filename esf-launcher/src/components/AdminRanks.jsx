@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from './Icon';
 import { DEFAULT_RANKS, normalizeRanks } from '../lib/ranks';
+import { errorText } from '../lib/errorText';
 
 const LEVEL_HINTS = {
   0: '未定级 / 新手',
@@ -25,7 +26,7 @@ export default function AdminRanks({ toast, onRanksChanged }) {
       setRanks(normalizeRanks(data?.ranks));
       setDirty(false);
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '保存失败，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
@@ -75,7 +76,7 @@ export default function AdminRanks({ toast, onRanksChanged }) {
       await onRanksChanged?.();
       toast?.('格斗等级配置已保存', 'ok');
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '保存失败，请稍后再试'), 'error');
     } finally {
       setSaving(false);
     }

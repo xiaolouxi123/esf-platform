@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 import RankedResultModal from './RankedResultModal';
 import RankMedal from './RankMedal';
 import RankTip from './RankTip';
 import Pager from './Pager';
-import Sheet from './Sheet';
+import { Sheet } from './Overlay';
 import { RANK_TIERS, rankOf } from '../lib/rankLadder';
 import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
+import { errorText } from '../lib/errorText';
 
 const MODE_META = {
   '1v1': { label: '1v1', sub: '单排', desc: '单人匹配，纯个人实力', slots: 1 },
@@ -394,85 +396,75 @@ function HistoryModal({ history, user, rank, onClose, onOpen }) {
   const losses = history.length - wins;
 
   return createPortal(
-    <div className="history-modal-backdrop" onClick={onClose}>
-      <section
-        className="history-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="历史战绩"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="history-modal-head">
-          <div>
-            <span className="history-modal-kicker">RANKED · HISTORY</span>
-            <h2>历史战绩</h2>
-            <p>最近 {history.length} 场 · 点任意一场查看结算</p>
-          </div>
-          <button type="button" className="history-modal-close" onClick={onClose} aria-label="关闭历史战绩">
-            <Icon name="close" size={16} />
-          </button>
-        </header>
-        <div className="history-modal-summary">
-          <span>
-            近 {history.length} 场 <b>{wins} 胜 {losses} 负</b>
-          </span>
-          <span>
-            胜率 <b>{history.length ? Math.round((wins / history.length) * 100) : 0}%</b>
-          </span>
-          <span>
-            段位 <b style={{ color: rank?.color || 'var(--accent)' }}>{rank?.name || '未定级'}</b>
-          </span>
-        </div>
-        <div className="history-modal-list">
-          {history.map((row) => {
-            const opponents = historyOpponents(row, user?.id);
-            const duration = historyDuration(row);
-            const before = Number.isFinite(row.ratingBefore) ? row.ratingBefore : '—';
-            const after = Number.isFinite(row.ratingAfter) ? row.ratingAfter : '—';
-            const delta = Number.isFinite(row.ratingDelta) ? row.ratingDelta : null;
-            return (
-              <button
-                type="button"
-                className={'rank-history-row rank-history-row--modal is-' + (row.result === 'win' ? 'win' : 'loss')}
-                key={String(row.matchId) + ':' + (row.finishedAt || '')}
-                onClick={() => onOpen(row)}
-              >
-                <span className={'rank-history-tag' + (row.result === 'win' ? ' is-win' : ' is-loss')}>
-                  {row.result === 'win' ? '胜' : '负'}
+    <Sheet
+      open
+      size="lg"
+      className="history-modal"
+      eyebrow="RANKED · HISTORY"
+      title="历史战绩"
+      subtitle={`最近 ${history.length} 场 · 点任意一场查看结算`}
+      onClose={onClose}
+    >
+      <div className="history-modal-summary">
+        <span>
+          近 {history.length} 场 <b>{wins} 胜 {losses} 负</b>
+        </span>
+        <span>
+          胜率 <b>{history.length ? Math.round((wins / history.length) * 100) : 0}%</b>
+        </span>
+        <span>
+          段位 <b style={{ color: rank?.color || 'var(--accent)' }}>{rank?.name || '未定级'}</b>
+        </span>
+      </div>
+      <div className="history-modal-list">
+        {history.map((row) => {
+          const opponents = historyOpponents(row, user?.id);
+          const duration = historyDuration(row);
+          const before = Number.isFinite(row.ratingBefore) ? row.ratingBefore : '—';
+          const after = Number.isFinite(row.ratingAfter) ? row.ratingAfter : '—';
+          const delta = Number.isFinite(row.ratingDelta) ? row.ratingDelta : null;
+          return (
+            <button
+              type="button"
+              className={'rank-history-row rank-history-row--modal is-' + (row.result === 'win' ? 'win' : 'loss')}
+              key={String(row.matchId) + ':' + (row.finishedAt || '')}
+              onClick={() => onOpen(row)}
+            >
+              <span className={'rank-history-tag' + (row.result === 'win' ? ' is-win' : ' is-loss')}>
+                {row.result === 'win' ? '胜' : '负'}
+              </span>
+              {row.afk ? <span className="rank-history-afk">AFK</span> : null}
+              <span className="rank-history-main">
+                <span className="rank-history-line">
+                  <b>{row.mode} 排位</b>
+                  <em>
+                    <Icon name="map" size={11} /> {row.map || row.server?.map || '随机地图'}
+                  </em>
                 </span>
-                {row.afk ? <span className="rank-history-afk">AFK</span> : null}
-                <span className="rank-history-main">
-                  <span className="rank-history-line">
-                    <b>{row.mode} 排位</b>
-                    <em>
-                      <Icon name="map" size={11} /> {row.map || row.server?.map || '随机地图'}
-                    </em>
-                  </span>
-                  <span className="rank-history-sub">
-                    {opponents.length ? (
-                      <span>
-                        对手 <b>{opponents.map((player) => player.gameName).join('、')}</b>
-                      </span>
-                    ) : (
-                      <span>{row.players?.length || 0} 人对局</span>
-                    )}
-                    {duration ? <span className="rank-history-sep">{duration}</span> : null}
-                    <span className="rank-history-sep">{formatFinishedAt(row.finishedAt) || '刚刚'}</span>
-                  </span>
+                <span className="rank-history-sub">
+                  {opponents.length ? (
+                    <span>
+                      对手 <b>{opponents.map((player) => player.gameName).join('、')}</b>
+                    </span>
+                  ) : (
+                    <span>{row.players?.length || 0} 人对局</span>
+                  )}
+                  {duration ? <span className="rank-history-sep">{duration}</span> : null}
+                  <span className="rank-history-sep">{formatFinishedAt(row.finishedAt) || '刚刚'}</span>
                 </span>
-                <span className="rank-history-rate">
-                  <b className={delta !== null && delta >= 0 ? 'is-up' : 'is-down'}>
-                    {delta === null ? '—' : (delta > 0 ? '+' : '') + delta}
-                  </b>
-                  <small>{before} → {after}</small>
-                </span>
-                <Icon name="chevronRight" size={13} className="rank-history-chevron" />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-    </div>,
+              </span>
+              <span className="rank-history-rate">
+                <b className={delta !== null && delta >= 0 ? 'is-up' : 'is-down'}>
+                  {delta === null ? '—' : (delta > 0 ? '+' : '') + delta}
+                </b>
+                <small>{before} → {after}</small>
+              </span>
+              <Icon name="chevronRight" size={13} className="rank-history-chevron" />
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>,
     document.body
   );
 }
@@ -703,7 +695,11 @@ export default function RankedPage({ user, toast, servers = [] }) {
       if (data?.match?.mode) setMode(data.match.mode);
       await consumeResult(data?.lastResult);
     } catch (err) {
-      setState((prev) => ({ ...prev, state: prev.state === 'loading' ? 'error' : prev.state, error: err.message }));
+      setState((prev) => ({
+        ...prev,
+        state: prev.state === 'loading' ? 'error' : prev.state,
+        error: errorText(err, '排位数据加载失败，请稍后再试'),
+      }));
     }
   }, [consumeResult]);
 
@@ -764,7 +760,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
         });
         toast?.('已进入排位比赛，平台已收进托盘', 'ok');
       } catch (err) {
-        toast?.(err.message, 'error');
+        toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
       }
     },
     [toast]
@@ -799,7 +795,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       if (okMessage) toast?.(okMessage, 'ok');
       await loadLeaderboard();
     } catch (err) {
-      toast?.(err.message, 'error');
+      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setBusy('');
     }
@@ -1081,10 +1077,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
           )}
 
           {state.state === 'error' && (
-            <div className="empty empty--inline">
-              <Icon name="alert" size={18} />
-              <p>{state.error || '排位服务暂不可用'}</p>
-            </div>
+            <EmptyState icon="alert" tone="error" title={state.error || '排位服务暂不可用'} compact />
           )}
 
           {state.state !== 'loading' && (

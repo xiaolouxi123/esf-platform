@@ -40,6 +40,9 @@ import destroyerArt from './assets/esf-rank-destroyer.jpg';
 // 所有徽章共用一个 WebGL 上下文（getShared），各自 blit 到自己的 2D canvas，
 // 避免页面上出现几十个上下文被浏览器回收。
 
+/* 本文件里的颜色字面量是 canvas / WebGL 绘制色：
+   canvas 2D 的 fillStyle / createRadialGradient 不解析 CSS 变量，
+   所以这里保留 hex 与 rgba 字面量（详见 lib/rankLadder.js 的同款说明）。 */
 const ART = {
   villager: villagerArt,
   apprentice: apprenticeArt,

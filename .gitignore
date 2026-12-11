@@ -65,3 +65,6 @@ design/2026-12-redesign/*.mp4
 
 # 设计稿的单文件预览产物（可由 preview/ 重新生成）
 design/**/preview.html
+
+# 图像/视频生成的临时中间产物（不入库）
+.tmp/

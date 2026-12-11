@@ -3,6 +3,7 @@ import Icon from './Icon';
 import ServerRoomList from './ServerRoomList';
 import ByosServers from './ByosServers';
 import { pingTone } from '../lib/format';
+import { errorText } from '../lib/errorText';
 
 /** 直连查询：输入 IP:端口 现场查一次，不依赖后台是否登记 */
 function LookupBar({ onJoin, busyKey }) {
@@ -20,7 +21,7 @@ function LookupBar({ onJoin, busyKey }) {
       const server = await window.electronAPI.servers.lookup(value);
       setResult(server);
     } catch (err) {
-      setResult({ error: err.message, address: value });
+      setResult({ error: errorText(err, '操作没成功，请稍后再试'), address: value });
     } finally {
       setBusy(false);
     }
@@ -171,7 +172,7 @@ export default function ServerHall({
       setCustomOpen(false);
       toast?.(`已添加 ${customForm.address.trim()}`, 'ok');
     } catch (err) {
-      setCustomError(err.message);
+      setCustomError(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setCustomBusy(false);
     }
@@ -182,7 +183,7 @@ export default function ServerHall({
       const data = await window.electronAPI.servers.customRemove(address);
       setCustomServers(data.servers || []);
     } catch (err) {
-      setCustomError(err.message);
+      setCustomError(errorText(err, '操作没成功，请稍后再试'));
     }
   };
 

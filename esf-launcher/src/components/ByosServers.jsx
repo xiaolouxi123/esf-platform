@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import Icon from './Icon';
+import { errorText } from '../lib/errorText';
 
 const STATUS = {
   pending: { label: '待验证', tone: 'warn' },
@@ -34,7 +35,7 @@ export default function ByosServers({ toast }) {
       setMine(Array.isArray(data?.servers) ? data.servers : []);
       setError('');
     } catch (err) {
-      setError(err.message || '加载失败');
+      setError(errorText(err, '加载失败，请稍后再试'));
     } finally {
       setLoading(false);
     }
@@ -50,7 +51,7 @@ export default function ByosServers({ toast }) {
         setMine(Array.isArray(data?.servers) ? data.servers : []);
         setError('');
       } catch (err) {
-        if (alive) setError(err.message || '加载失败');
+        if (alive) setError(errorText(err, '加载失败，请稍后再试'));
       } finally {
         if (alive) setLoading(false);
       }
@@ -76,7 +77,7 @@ export default function ByosServers({ toast }) {
       setOpen(false);
       await refresh();
     } catch (err) {
-      setError(err.message || '登记失败');
+      setError(errorText(err, '登记失败，请稍后再试'));
     } finally {
       setBusy(false);
     }
@@ -91,14 +92,14 @@ export default function ByosServers({ toast }) {
     try {
       const data = await bridge.claimVerify({ serverKey, code: issued.code });
       if (data?.server?.claimStatus === 'verified' || data?.verified) {
-        toast?.('已验证，可以开放约战了', 'success');
+        toast?.('已验证，可以开放约战了', 'ok');
         setIssued(null);
       } else {
         toast?.('服务器还没联机，开好服再点验证', 'error');
       }
       await refresh();
     } catch (err) {
-      toast?.(err.message || '验证失败', 'error');
+      toast?.(errorText(err, '验证没通过，请重新试一次'), 'error');
     } finally {
       setBusy(false);
     }
@@ -119,10 +120,10 @@ export default function ByosServers({ toast }) {
     try {
       await bridge.mineSettings({ serverKey, ...draft });
       setEditing(null);
-      toast?.('已保存', 'success');
+      toast?.('已保存', 'ok');
       await refresh();
     } catch (err) {
-      toast?.(err.message || '保存失败', 'error');
+      toast?.(errorText(err, '保存失败，请稍后再试'), 'error');
     } finally {
       setBusy(false);
     }

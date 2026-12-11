@@ -21,7 +21,8 @@
     "dev:3": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\dev-3client.ps1",
     "check:overflow": "node scripts/check-overflow.cjs",
     "check:focus": "node scripts/check-focus.cjs",
-    "check:release-log": "node ../scripts/check-release-log.cjs"
+    "check:release-log": "node ../scripts/check-release-log.cjs",
+    "check:tag-align": "node scripts/check-tag-align.cjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.3",
@@ -116,5 +117,5 @@
       "shortcutName": "ESF 平台"
     }
   },
-  "version": "0.6.66"
+  "version": "0.6.68"
 }

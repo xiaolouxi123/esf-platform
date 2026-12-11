@@ -71,7 +71,9 @@ async function main() {
       deviceScaleFactor: 1,
       mobile: false,
     });
-    await sleep(350);
+    // 改完视口后，界面要过一轮 resize 才按新宽度重排（实测 0.5~1.5s 不定，
+    // 媒体查询先匹配、栅格列宽后到）。这里等到布局落定再量，避免量到上一档的值。
+    await sleep(1500);
     const key = `${width}x${height}`;
     snapshot[key] = {};
     for (const label of PAGES) {

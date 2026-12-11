@@ -3,6 +3,7 @@ import Avatar from './Avatar';
 import Icon from './Icon';
 import { formatRelative } from '../lib/format';
 import { askConfirm } from '../lib/dialog';
+import { errorText } from '../lib/errorText';
 
 const POLL_MS = 6000;
 const TAGS = ['全部'];
@@ -52,7 +53,7 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
         merge(data.messages || []);
         setError('');
       } catch (err) {
-        setError(err.message || '频道暂时不可用');
+        setError(errorText(err, '频道暂时不可用，请稍后再试'));
       }
     },
     [merge]
@@ -108,7 +109,7 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
       await window.electronAPI.chat.report(message.id, '不当言论');
       toast('已提交，管理员会在 24 小时内处理', 'ok');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '频道暂时不可用，请稍后再试'), 'error');
     }
   };
 
@@ -122,7 +123,7 @@ export default function ChatPanel({ user, toast, titles = [], showIntro = false 
       merge([data.message]);
       setError('');
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '频道暂时不可用，请稍后再试'), 'error');
     } finally {
       setSending(false);
     }

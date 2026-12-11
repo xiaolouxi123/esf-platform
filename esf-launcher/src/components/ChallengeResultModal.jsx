@@ -1,5 +1,6 @@
 import Icon from './Icon';
 import Avatar from './Avatar';
+import { Sheet } from './Overlay';
 import { DEFAULT_RANKS, rankFor } from '../lib/ranks';
 
 const victoryLabel = (result) => {
@@ -81,25 +82,36 @@ export default function ChallengeResultModal({ result, onClose, onOpenChallenges
   ].filter(Boolean);
 
   return (
-    <div className="update-modal-backdrop challenge-result-backdrop" onMouseDown={onClose}>
-      <div
-        className={
-          'update-modal challenge-result-modal' + (winnerA ? ' is-win-a' : winnerB ? ' is-win-b' : '')
-        }
-        role="dialog"
-        aria-modal="true"
-        aria-label="约战战绩"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <button type="button" className="update-modal-close" onClick={onClose} aria-label="关闭战绩">
-          <Icon name="close" size={14} />
-        </button>
-        <div className="update-modal-kicker">MATCH RESULT · 约战战绩</div>
-        <div className="crm-head">
-          <h2>{result.winner ? (winnerA ? 'A 队获胜' : 'B 队获胜') : '约战已结束'}</h2>
-          <span className="crm-when">{formatWhen(result.endedAt)}</span>
-        </div>
-        <p className="update-modal-sub">{result.title || '约战房间'}</p>
+    <Sheet
+      open
+      size="result"
+      className="challenge-result-modal"
+      eyebrow="MATCH RESULT · 约战战绩"
+      title={result.winner ? (winnerA ? 'A 队获胜' : 'B 队获胜') : '约战已结束'}
+      subtitle={result.title || '约战房间'}
+      onClose={onClose}
+      actions={
+        <>
+          {canRematch && (
+            <button type="button" className="btn btn-primary" onClick={onRematch} disabled={rematchBusy}>
+              {rematchBusy ? <span className="spinner" /> : <Icon name="refresh" size={14} />}
+              {rematchBusy ? '正在开房…' : '再来一局'}
+            </button>
+          )}
+          <button type="button" className={canRematch ? 'btn btn-ghost' : 'btn btn-primary'} onClick={onOpenChallenges}>
+            查看约战大厅
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            知道了
+          </button>
+        </>
+      }
+    >
+      {/* 结算时间：.crm-head/.crm-when 原本挂在 .challenge-result-modal 下，
+          换成 Sheet 后需要 CSS 补一条右对齐规则（见交付说明）*/}
+      <div className="crm-head">
+        <span className="crm-when">{formatWhen(result.endedAt)}</span>
+      </div>
 
         <div className="crm-score">
           <span className={'crm-score-side' + (winnerA ? ' is-winner' : '')}>
@@ -153,22 +165,6 @@ export default function ChallengeResultModal({ result, onClose, onOpenChallenges
             ? `${bestOf === 1 ? '本局' : '三局两胜'}战绩已回写平台；本场约战不计排位分，也不会影响天梯徽章。`
             : '战绩已回写平台，本场约战不计排位分，也不会影响天梯徽章。'}
         </p>
-
-        <div className="update-modal-actions">
-          {canRematch && (
-            <button type="button" className="btn btn-primary" onClick={onRematch} disabled={rematchBusy}>
-              {rematchBusy ? <span className="spinner" /> : <Icon name="refresh" size={14} />}
-              {rematchBusy ? '正在开房…' : '再来一局'}
-            </button>
-          )}
-          <button type="button" className={canRematch ? 'btn btn-ghost' : 'btn btn-primary'} onClick={onOpenChallenges}>
-            查看约战大厅
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            知道了
-          </button>
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

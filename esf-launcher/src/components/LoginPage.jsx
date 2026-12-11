@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
-import dragonArt from '../assets/hero-dragon.webp';
-import dragonBall from '../assets/dragon-ball.webp';
+import stageLogin from '../assets/stage-login.webp';
+import coreMark from '../assets/mark-super.webp';
+import { errorText } from '../lib/errorText';
 
 /** 与 server/src/lib/password.js 一致：至少 10 位、至少三类字符。 */
 const passwordClasses = (value) =>
@@ -66,7 +67,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         setForgotInfo('密码已重置，请用新密码登录');
       }
     } catch (err) {
-      setForgotError(err.message || '操作失败');
+      setForgotError(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setForgotBusy(false);
     }
@@ -90,7 +91,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
         setTwo({ challengeToken: result.challengeToken, code: '', busy: false, error: '' });
       }
     } catch (err) {
-      setError(err.message || '登录失败');
+      setError(errorText(err, '登录没成功，请稍后再试'));
     } finally {
       setBusy(false);
     }
@@ -108,16 +109,16 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
       await onLogin({ challengeToken: two.challengeToken, code: two.code });
       setTwo(null);
     } catch (err) {
-      setTwo({ ...two, busy: false, error: err.message || '验证失败' });
+      setTwo({ ...two, busy: false, error: errorText(err, '验证没通过，请重新试一次') });
     }
   };
 
   return (
     <div className="auth auth--cinematic auth--login">
-      {/* 02 §4：登录用龙图 72% 42%，与注册页的 login-bg 区分开 */}
+      {/* 2026-12-09 新素材：登录页专用舞台（体积光 + 能量核心），与注册页、大厅 hero 各一套独立构图 */}
       <div
         className="auth-bg"
-        style={{ backgroundImage: `url(${dragonArt})`, backgroundPosition: '72% 42%' }}
+        style={{ backgroundImage: `url(${stageLogin})`, backgroundPosition: 'center 46%' }}
         aria-hidden="true"
       />
       <div className="auth-veil" aria-hidden="true" />
@@ -165,13 +166,22 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
       <div className="auth-panel">
         <form className="auth-card auth-card--cinematic" onSubmit={submit}>
           <div className="auth-emblem">
-            <img src={dragonBall} alt="" />
+            <img src={coreMark} alt="" />
           </div>
 
           <header className="auth-card-head">
             <h2>登录平台</h2>
             <p>使用你的 ESF 账号进入大厅</p>
           </header>
+
+          {appInfo?.review ? (
+            <p className="auth-review-note">
+              审核版：当前连接 <b>{appInfo.apiBaseUrl || '生产服务器'}</b>，
+              {String(appInfo.apiBaseUrl || '').includes('119.29.82.217')
+                ? '看到的是线上真实数据。复核请只做只读操作（看页面、读列表），不要创建对局、下注或改设置。'
+                : '这是本机开发库。要看线上真实效果，请用不带 --api-base 的默认方式启动。'}
+            </p>
+          ) : null}
 
           {notice ? (
             <div className={`notice-strip${noticeOpen ? ' is-open' : ''}`}>

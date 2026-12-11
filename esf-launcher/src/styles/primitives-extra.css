@@ -1,0 +1,36 @@
+
+/* ============================ 浮层原语 Pop（设计 v2 §3）============================
+   锚定小浮层：成员菜单、雷达面板。基座用原成员菜单的观感，
+   .pop--rail 保留雷达面板原来的圆角与内边距。 */
+.pop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  border: 0;
+  background: var(--shade-50-250);
+  cursor: default;
+}
+
+.pop {
+  position: fixed;
+  z-index: 130;
+  width: 230px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--w-140);
+  background: var(--cobalt-100);
+  box-shadow: 0 24px 60px var(--k-650);
+}
+
+.pop--rail {
+  left: 82px;
+  bottom: 74px;
+  width: 214px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--shade-770-980);
+  box-shadow: 0 24px 60px var(--k-600);
+}

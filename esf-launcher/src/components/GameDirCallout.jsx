@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './Icon';
+import { errorText } from '../lib/errorText';
 
 /**
  * 游戏目录引导：登录页用的自包含组件。
@@ -75,7 +76,7 @@ export default function GameDirCallout({ onResolved }) {
         setMessage('找到主程序了，但没找到 esf 模组文件夹，请手动选择整合包根目录');
       }
     } catch (err) {
-      if (err?.code !== 'CANCELED') setMessage(err?.message || '操作失败，请重试');
+      if (err?.code !== 'CANCELED') setMessage(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setBusy('');
     }

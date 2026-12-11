@@ -47,11 +47,11 @@
 }
 
 .dm-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--w-050);
 }
 
 .dm-row.is-active {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--w-080);
 }
 
 .dm-row-main {
@@ -105,8 +105,8 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #ff4d5e;
-  color: #fff;
+  background: var(--crimson-30);
+  color: var(--white);
   font-size: var(--fs-2xs);
   display: grid;
   place-items: center;
@@ -156,7 +156,7 @@
   height: 28px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--w-030);
   color: var(--muted);
   display: grid;
   place-items: center;
@@ -176,8 +176,8 @@
   padding: 6px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #1a1f2b;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  background: var(--cobalt-150);
+  box-shadow: 0 12px 30px var(--k-450);
 }
 
 .dm-menu button {
@@ -194,8 +194,8 @@
 }
 
 .dm-menu button:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: var(--w-060);
+  color: var(--white);
 }
 
 .dm-messages {
@@ -221,8 +221,8 @@
 .dm-bubble {
   padding: 8px 12px;
   border-radius: 12px;
-  border-left: 2px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.06);
+  border-left: 2px solid var(--w-150);
+  background: var(--w-060);
   font-size: var(--fs-caption);
   line-height: 1.55;
   white-space: pre-wrap;
@@ -232,12 +232,12 @@
 /* 自己的气泡用行动色（v2 里蓝色不再代表「我」，橙色只给主动作/我的进度） */
 .dm-msg.is-mine .dm-bubble {
   border-left: 0;
-  border-right: 2px solid rgba(255, 138, 31, 0.62);
-  background: rgba(255, 138, 31, 0.14);
+  border-right: 2px solid var(--amber-620);
+  background: var(--amber-140);
 }
 
 .dm-bubble.is-failed {
-  border-color: #ff4d5e;
+  border-color: var(--crimson-30);
   opacity: 0.75;
 }
 
@@ -277,7 +277,7 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--k-220);
   color: inherit;
   font: inherit;
   font-size: var(--fs-caption);
@@ -287,7 +287,7 @@
 
 .dm-compose textarea:focus {
   outline: none;
-  border-color: rgba(122, 162, 255, 0.55);
+  border-color: var(--focus-border);
 }
 
 .dm-send {

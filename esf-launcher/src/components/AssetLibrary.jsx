@@ -5,9 +5,11 @@ import EmptyState from './EmptyState';
 import Avatar from './Avatar';
 import SelectMenu from './SelectMenu';
 import AssetDetailExtras from './AssetDetailExtras';
+import { Sheet } from './Overlay';
 import Pager from './Pager';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
 import { askConfirm, askText } from '../lib/dialog';
+import { errorText } from '../lib/errorText';
 
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
@@ -156,7 +158,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         preview: `data:${picked.mime};base64,${picked.base64}`,
       });
     } catch (err) {
-      if (err.code !== 'CANCELED') toast(err.message, 'error');
+      if (err.code !== 'CANCELED') toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -195,12 +197,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setStats(data.stats || null);
       await loadReceipts();
     } catch (err) {
-      const message = String(err.message || '');
-      setLoadError(
-        /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|网络|连接/i.test(message)
-          ? '连接平台服务失败，请检查网络后重试。'
-          : message || '资源加载失败'
-      );
+      setLoadError(errorText(err, '资源加载失败，请稍后再试'));
       setAssets([]);
       setPageTotal(0);
       setStats(null);
@@ -227,7 +224,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal(list.length);
       setActiveId(list[0]?.id ?? null);
     } catch (err) {
-      setLoadError(err.message || '读取已安装资源失败');
+      setLoadError(errorText(err, '读取已安装资源失败，请稍后再试'));
       setAssets([]);
       setPageTotal(0);
     } finally {
@@ -247,7 +244,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal(Number(data.total) || assets.length);
       if (data.stats) setStats(data.stats);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoadingMore(false);
     }
@@ -287,7 +284,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         setPageTotal((data.assets || []).length);
         setActiveId(data.assets?.[0]?.id ?? null);
       } catch (err) {
-        setLoadError(err.message || '加载我的投稿失败');
+        setLoadError(errorText(err, '加载我的投稿失败，请稍后再试'));
         setAssets([]);
       } finally {
         setLoading(false);
@@ -312,7 +309,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setPageTotal((data.assets || []).length);
       setActiveId(data.assets?.[0]?.id ?? null);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
@@ -332,9 +329,33 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     };
   }, [uploadOpen]);
 
+  const trapUploadFocus = (event) => {
+    if (event.key !== 'Tab') return;
+    // 焦点循环范围是整个 Sheet（头部关闭键 + 正文 + 页脚按钮）
+    const sheet = uploadRef.current?.closest('.sheet');
+    const nodes = sheet?.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    );
+    if (!nodes?.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   useEffect(() => {
     if (!uploadOpen) return undefined;
     const onKeyDown = (event) => {
+      // Tab 焦点循环：范围是整张 Sheet（关闭键 + 正文 + 页脚按钮）
+      if (event.key === 'Tab') {
+        trapUploadFocus(event);
+        return;
+      }
       if (event.key !== 'Escape' || uploading) return;
       event.stopPropagation();
       setUploadOpen(false);
@@ -492,7 +513,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     setUploadProgress(null);
     setUploadOpen(true);
     window.setTimeout(() => {
-      uploadRef.current?.querySelector('.asset-upload-grid button, .asset-upload-grid input')?.focus();
+      uploadRef.current?.querySelector('button, input')?.focus();
     }, 40);
   };
 
@@ -523,7 +544,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       );
       await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setInstallingId(null);
     }
@@ -555,7 +576,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const data = await window.electronAPI.assets.author(asset.authorId);
       setAuthorModal(data);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -576,7 +597,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       toast('说明已更新', 'ok');
       await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -590,7 +611,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'installed') await loadInstalled();
       else await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setUninstallingId(null);
     }
@@ -609,7 +630,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'mine') await switchView('mine');
       else await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -630,7 +651,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'mine') await switchView('mine');
       else await refresh();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
   };
 
@@ -644,7 +665,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       if (view === 'installed') await loadInstalled();
       else await loadReceipts();
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setRestoringId(null);
     }
@@ -671,7 +692,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const items = await window.electronAPI.assets.pick(form.kind);
       mergePicked(items);
     } catch (err) {
-      if (err.code !== 'CANCELED') toast(err.message, 'error');
+      if (err.code !== 'CANCELED') toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPicking(false);
     }
@@ -695,7 +716,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const items = await window.electronAPI.assets.addDropped(paths, form.kind);
       mergePicked(items);
     } catch (err) {
-      toast(err.message, 'error');
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setPicking(false);
     }
@@ -777,28 +798,27 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       await refresh();
     } catch (err) {
       if (err.code === 'CANCELED') toast('已取消选择文件');
-      else toast(err.message, 'error');
+      else toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setUploading(false);
     }
   };
 
-  const trapUploadFocus = (event) => {
-    if (event.key !== 'Tab') return;
-    const nodes = uploadRef.current?.querySelectorAll(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
-    );
-    if (!nodes?.length) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  // 上传状态提示：原 footer 左侧说明，改由 Sheet 的 note 承载
+  const uploadStatusText =
+    uploading && uploadProgress
+      ? uploadProgress.phase === 'prepare'
+        ? '正在准备上传…'
+        : uploadProgress.phase === 'upload'
+          ? `正在上传 ${uploadProgress.percent || 0}%${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
+          : '上传完成，正在校验…'
+      : uploadMode === 'files'
+        ? pickedFiles.length
+          ? `${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
+          : ''
+        : uploadMode === 'folder'
+          ? '整包保留相对路径'
+          : 'ZIP 会先解压再上传';
 
   return (
     <div className="assets-page assets-v2">
@@ -1395,25 +1415,17 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       </div>
 
       {authorModal ? (
-        <div
-          className="asset-author-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setAuthorModal(null);
-          }}
+        <Sheet
+          open
+          size="sm"
+          eyebrow={
+            <Avatar user={{ gameName: authorModal.author?.gameName || authorModal.author?.username || '?' }} size="md" />
+          }
+          title={authorModal.author?.gameName || authorModal.author?.username || '作者'}
+          subtitle={`${authorModal.assets?.length || 0} 个资源 · 共 ${formatNumber((authorModal.assets || []).reduce((sum, item) => sum + Number(item.downloads || 0), 0))} 次下载`}
+          onClose={() => setAuthorModal(null)}
         >
-          <section className="asset-author-card" role="dialog" aria-modal="true" aria-label="作者主页">
-            <header>
-              <Avatar user={{ gameName: authorModal.author?.gameName || authorModal.author?.username || '?' }} size="md" />
-              <div>
-                <h3>{authorModal.author?.gameName || authorModal.author?.username || '作者'}</h3>
-                <p>{authorModal.assets?.length || 0} 个资源 · 共 {formatNumber((authorModal.assets || []).reduce((sum, item) => sum + Number(item.downloads || 0), 0))} 次下载</p>
-              </div>
-              <button type="button" className="icon-btn icon-btn--sm" aria-label="关闭作者主页" onClick={() => setAuthorModal(null)}>
-                <Icon name="close" size={13} />
-              </button>
-            </header>
-            <div className="asset-author-list">
+          <div className="asset-author-list">
               {(authorModal.assets || []).map((item) => (
                 <button
                   key={item.id}
@@ -1433,52 +1445,55 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                 </button>
               ))}
               {!authorModal.assets?.length ? <p>这个作者还没有已上架资源。</p> : null}
-            </div>
-          </section>
-        </div>
+          </div>
+        </Sheet>
       ) : null}
 
       {uploadOpen
         ? createPortal(
-            <div
-              className="asset-upload-backdrop"
-              role="presentation"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) closeUpload();
-              }}
-            >
-              <section
-                className="asset-upload-modal"
-                ref={uploadRef}
-                role="dialog"
-                aria-modal="true"
-                aria-busy={uploading}
-                aria-labelledby="asset-upload-title"
-                aria-describedby="asset-upload-desc"
-                onMouseDown={(event) => event.stopPropagation()}
-                onKeyDown={trapUploadFocus}
-              >
-                <header className="asset-upload-head">
-                  <div>
-                    <h2 id="asset-upload-title">{form.assetId ? '发布新版本' : '上传资源'}</h2>
-                    <p id="asset-upload-desc">
-                      {form.assetId
-                        ? `当前资源：${form.name}。新版本审核通过后才会替换线上版本。`
-                        : '作者提交后由管理员审核，通过后才会出现在资源库。'}
-                    </p>
-                  </div>
+            <Sheet
+              open
+              size="lg"
+              className="asset-upload-modal"
+              title={form.assetId ? '发布新版本' : '上传资源'}
+              subtitle={
+                form.assetId
+                  ? `当前资源：${form.name}。新版本审核通过后才会替换线上版本。`
+                  : '作者提交后由管理员审核，通过后才会出现在资源库。'
+              }
+              onClose={closeUpload}
+              note={uploadStatusText}
+              actions={
+                <>
+                  {formError ? (
+                    <span id="asset-upload-error" className="asset-upload-error" role="alert">
+                      {formError.message}
+                    </span>
+                  ) : null}
+                  <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>
+                    取消
+                  </button>
                   <button
                     type="button"
-                    className="icon-btn icon-btn--sm"
-                    aria-label="关闭上传"
-                    onClick={closeUpload}
-                    disabled={uploading}
+                    className="btn btn-primary"
+                    onClick={submit}
+                    disabled={uploading || (uploadMode === 'files' && !pickedFiles.length)}
                   >
-                    <Icon name="close" size={14} />
+                    {uploading ? <span className="spinner" /> : <Icon name="folder" size={15} />}
+                    {uploading
+                      ? '上传中…'
+                      : uploadMode === 'files'
+                        ? pickedFiles.length
+                          ? `提交 ${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
+                          : '选择文件并提交'
+                        : uploadMode === 'folder'
+                          ? '选择文件夹并提交'
+                          : '选择 ZIP 并提交'}
                   </button>
-                </header>
-
-                <div className="asset-upload-grid">
+                </>
+              }
+            >
+              <div className="asset-upload-grid" ref={uploadRef}>
                   {!form.assetId ? (
                     <div className="field asset-upload-span">
                       <span className="field-label">上传方式</span>
@@ -1739,54 +1754,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                   </div>
                 ) : null}
 
-                <footer className="asset-upload-foot">
-                  <span>
-                    {uploading && uploadProgress
-                      ? uploadProgress.phase === 'prepare'
-                        ? '正在准备上传…'
-                        : uploadProgress.phase === 'upload'
-                          ? `正在上传 ${uploadProgress.percent || 0}%${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
-                          : '上传完成，正在校验…'
-                      : uploadMode === 'files'
-                        ? pickedFiles.length
-                          ? `${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
-                          : ''
-                        : uploadMode === 'folder'
-                          ? '整包保留相对路径'
-                          : 'ZIP 会先解压再上传'}
-                  </span>
-                  <div className="asset-upload-actions">
-                    {formError ? (
-                      <span id="asset-upload-error" className="asset-upload-error" role="alert">
-                        {formError.message}
-                      </span>
-                    ) : null}
-                    <div className="admin-actions">
-                      <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>
-                        取消
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={submit}
-                        disabled={uploading || (uploadMode === 'files' && !pickedFiles.length)}
-                      >
-                        {uploading ? <span className="spinner" /> : <Icon name="folder" size={15} />}
-                        {uploading
-                          ? '上传中…'
-                          : uploadMode === 'files'
-                            ? pickedFiles.length
-                              ? `提交 ${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
-                              : '选择文件并提交'
-                            : uploadMode === 'folder'
-                              ? '选择文件夹并提交'
-                              : '选择 ZIP 并提交'}
-                      </button>
-                    </div>
-                  </div>
-                </footer>
-              </section>
-            </div>,
+            </Sheet>,
             document.body
           )
         : null}

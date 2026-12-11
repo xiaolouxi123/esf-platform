@@ -1,3 +1,6 @@
+/* 段位色是「数据色」：管理员可在管理台改色并落库，前端这里只是默认值。
+   下游要拿真实 hex 拼透明档（rank.color + '55'）、喂给 <input type="color">，
+   CSS 变量在这两处都不成立，所以段位色保留字面量，不进设计令牌。 */
 export const DEFAULT_RANKS = [
   { level: 0, name: '未定级', color: '#7C879E', sortOrder: 0 },
   { level: 1, name: 'D', color: '#9AA7BD', sortOrder: 1 },
