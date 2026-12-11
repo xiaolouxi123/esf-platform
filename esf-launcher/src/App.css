@@ -17444,23 +17444,51 @@ select:focus {
    （原 99 帧像素级精确，接缝用 6 帧溶解过渡），工具见 scripts/gif-reverse.cjs。
    只作用于大厅对局 hero；排位 / 约战 / 服务器 / 资源库 / 管理台仍用 stage-lobby-hero.webp。 */
 .center--lobby .hero.hero--dragon .hero-art {
-  background-image: url('./assets/stage-lobby-hero-dragon.gif');
-  /* 原图 240×240，平铺铺满整张 hero 卡：贴卡高做等比平铺（约 1.23× 放大，接近原生），
-     横向铺满、纵向正好一行，不留空也不出现横向断层 */
+  /* 2K 场景底图：创意工坊 3751548282「未来 Gohan」的背景废墟图层（2560×1440 原始贴图）。
+     按卡高贴一次、横向平铺铺满整卡；源是 2K，落到卡片上是缩小，细节不糊。 */
+  background-image: url('./assets/hero-stage-ruins-2k.webp');
   background-size: auto 100%;
   background-position: center 50%;
   background-repeat: repeat-x;
-  filter: saturate(1.04) brightness(.94) contrast(1.04);
-  /* 运动交给 GIF 本身：去掉 CSS 推镜，避免两层运动叠加和二次缩放重采样 */
+  /* 压暗成深色舞台，鼠标靠近时（--hero-near 由 Lobby.jsx 按指针距离写入）轻微提亮 */
+  filter: saturate(0.92) brightness(calc(0.6 + var(--hero-near, 0) * 0.08)) contrast(1.08);
+  /* 底图本身静止：去掉 CSS 推镜，避免与视差叠成两层运动 */
   animation: none;
-  will-change: auto;
+  /* 鼠标靠近时的视差位移（cameraparallax：amount 0.07 / mouseinfluence 0.27 的等效手感） */
+  transform: translate3d(var(--hero-shift-x, 0px), var(--hero-shift-y, 0px), 0) scale(1.05);
+  transform-origin: 50% 50%;
+  transition: transform 140ms var(--ease-out), filter 260ms var(--ease-out);
+  will-change: transform;
 }
-/* 动效偏好（系统减少动效 / 应用静态模式）：退回静态底图，GIF 不再自动播放 */
+/* 人像靠右：独立前景图层。视差比底图更强且方向相反，对应场景里的
+   parallaxDepth（人像 -0.77/-0.67，底图 0.08/0.06），鼠标一动就有前后景分层。 */
+.center--lobby .hero .hero-figure {
+  position: absolute;
+  right: -1.5%;
+  bottom: -4%;
+  z-index: 1;
+  height: 116%;
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  filter: saturate(0.98) brightness(calc(0.88 + var(--hero-near, 0) * 0.12)) contrast(1.04);
+  transform: translate3d(calc(var(--hero-shift-x, 0px) * -2.2), calc(var(--hero-shift-y, 0px) * -1.3), 0);
+  transition: transform 160ms var(--ease-out), filter 260ms var(--ease-out);
+  will-change: transform;
+}
+/* 动效偏好（系统减少动效 / 应用静态模式）：退回静态底图，GIF 不再自动播放，视差也停 */
 .app-root.is-static-motion .center--lobby .hero.hero--dragon .hero-art,
 html[data-motion="reduced"] .center--lobby .hero.hero--dragon .hero-art {
   background-image: url('./assets/stage-lobby-hero.webp');
   background-size: cover;
   background-position: 78% 50%;
+  transform: none !important;
+}
+/* 减少动效时人像层也停住（保持静止，不跟随指针） */
+.app-root.is-static-motion .center--lobby .hero .hero-figure,
+html[data-motion="reduced"] .center--lobby .hero .hero-figure {
+  transform: none !important;
 }
 .hero--dragon .hero-mask {
   z-index: 2;

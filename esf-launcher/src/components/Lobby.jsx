@@ -29,6 +29,7 @@ import DragonHeroBackdrop from './DragonHeroBackdrop';
 import { Sheet } from './Overlay';
 import { playSfx } from '../lib/sfx';
 import coreMark from '../assets/mark-super.webp';
+import heroFigureGoku17 from '../assets/hero-figure-goku17.webp';
 import {
   isStaff,
   loadFavoriteSet,
@@ -94,6 +95,8 @@ export default function Lobby({
   const [rematchBusy, setRematchBusy] = useState(false);
   const autoJoinRef = useRef(null);
   const joinServerRef = useRef(null);
+  // 大厅对局 hero 卡：鼠标靠近时画面轻微跟随（参数参照创意工坊场景的 cameraparallax）
+  const heroRef = useRef(null);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [releaseNotice, setReleaseNotice] = useState(null);
   const [hideUpdateStrip, setHideUpdateStrip] = useState(false);
@@ -165,6 +168,53 @@ export default function Lobby({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 异步读取后台等级配置后落地
     loadRanks();
   }, [loadRanks]);
+
+  // 鼠标靠近 hero 卡 → 画面轻微平移并提亮，离开后回位。
+  // 用 rAF 节流，避免每次 pointermove 都读写布局。
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return undefined;
+    let raf = 0;
+    let next = null;
+    const apply = () => {
+      raf = 0;
+      if (!next) return;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dx = next.x - cx;
+      const dy = next.y - cy;
+      // 靠近半径：半个卡宽再加 140px，鼠标未进入卡片也能先有反应
+      const reach = Math.max(r.width, r.height) * 0.5 + 140;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const near = Math.max(0, Math.min(1, 1 - dist / reach));
+      const nx = Math.max(-1, Math.min(1, dx / (r.width / 2 || 1)));
+      const ny = Math.max(-1, Math.min(1, dy / (r.height / 2 || 1)));
+      el.style.setProperty('--hero-shift-x', (nx * near * 10).toFixed(2) + 'px');
+      el.style.setProperty('--hero-shift-y', (ny * near * 6).toFixed(2) + 'px');
+      el.style.setProperty('--hero-near', near.toFixed(3));
+    };
+    const onMove = (e) => {
+      next = { x: e.clientX, y: e.clientY };
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const onLeave = () => {
+      next = null;
+      el.style.setProperty('--hero-shift-x', '0px');
+      el.style.setProperty('--hero-shift-y', '0px');
+      el.style.setProperty('--hero-near', '0');
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerleave', onLeave);
+    window.addEventListener('blur', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('blur', onLeave);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
 
   useEffect(() => {
     let alive = true;
@@ -1544,8 +1594,10 @@ export default function Lobby({
 
 
 
-              <section className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
+              <section ref={heroRef} className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
                 <DragonHeroBackdrop />
+                {/* 人像靠右：独立前景图层，视差比底图更强、方向相反 */}
+                <img className="hero-figure" src={heroFigureGoku17} alt="" aria-hidden="true" draggable="false" />
 
                 <div className="hero-content">
                 <span className="eyebrow">

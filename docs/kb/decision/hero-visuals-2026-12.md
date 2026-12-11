@@ -47,7 +47,7 @@ updated: 2026-12-09T17:40:00+08:00
 |---|---|---|---|---|
 | `src/assets/stage-login.webp` | 2560×1440 | 82 KB | 登录页全屏背景 | 焦点（暗玻璃能量核心 + 斜射光柱）落在画面正中略偏上，左侧四分之一刻意留暗给文案 |
 | `src/assets/stage-register.webp` | 2560×1440 | 136 KB | 注册页全屏背景 | 对称深色殿堂，暖色光柱自顶落下，低处核心居中，景别更近更对称 |
-| `src/assets/stage-lobby-hero.webp` | 1760×660 | 19 KB | 大厅 hero 卡主视觉 | 极宽横幅，低角度掠视，光束与核心在右侧，左侧三分之二保持低对比留字 |
+| `src/assets/stage-lobby-hero.webp` | 1760×660 | 19 KB | 排位 / 约战 / 服务器 / 资源库 / 管理台的 hero 底图 | 极宽横幅，低角度掠视，光束与核心在右侧，左侧三分之二保持低对比留字。**2026-12-11 起大厅 hero 卡不再用它**（换成 2K 场景素材，见 [[review-hero-2k-2026-12]]） |
 | `src/assets/mark-super.webp` | 512×510 | 68 KB | 顶栏品牌标 / 左轨大厅图标 / 登录注册卡徽标 | 琥珀水晶龙珠四星 + 铬银能量环（带龙珠超元素），透明底。**2026-12-09 徽标重设计后由 `mark-core.webp` 换成它**，详见 [[emblem-super-2026-12]] |
 
 **分辨率依据**：登录/注册背景是全屏铺底（`background-size: cover`），
@@ -64,7 +64,7 @@ updated: 2026-12-09T17:40:00+08:00
 | `src/components/RegisterPage.jsx` | 背景换 `stage-register.webp`（去掉旧的 `brightness(1.55)` 提亮，因为新素材本身就是暗调），卡徽标换 `mark-super.webp` |
 | `src/components/TitleBar.jsx` | 品牌标换 `mark-super.webp` |
 | `src/components/Lobby.jsx` | 左轨大厅图标换 `mark-super.webp` |
-| `src/App.css` | `.hero--dragon .hero-art` 底图换 `stage-lobby-hero.webp`（改为 `cover` + 右对齐，滤色从 `brightness(.64)` 放宽到 `.92`）；`.hero--dragon .hero-mask` 压暗梯度重配（左侧深、右侧浅，让光束透出来）；`.auth-bg` 的 `brightness` 从 1.22 收到 1.12 |
+| `src/App.css` | `.hero--dragon .hero-art` 底图换 `stage-lobby-hero.webp`（改为 `cover` + 右对齐，滤色从 `brightness(.64)` 放宽到 `.92`）；`.hero--dragon .hero-mask` 压暗梯度重配（左侧深、右侧浅，让光束透出来）；`.auth-bg` 的 `brightness` 从 1.22 收到 1.12。**2026-12-11 起大厅作用域另有覆盖**：`.center--lobby .hero.hero--dragon .hero-art` 换成 2K 场景平铺底图 + `.hero-figure` 人像层（见 [[review-hero-2k-2026-12]]），本条规则仍服务其余页面 |
 
 **没有改的**：`PageStage.jsx`（内页纯色分层舞台原样保留）、
 顶栏地图侧柜（`.map-drawer`）、右侧 Discord 风格成员栏（`MemberSidebar.jsx`）、
