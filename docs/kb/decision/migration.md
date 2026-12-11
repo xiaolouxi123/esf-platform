@@ -2,7 +2,7 @@
 title: 服务器迁移（老 119 → 新 119.29.82.217）
 category: decision
 tags: [migration, infrastructure, mysql, https]
-updated: 2026-12-10T12:00:00+08:00
+updated: 2026-12-11T18:50:00+08:00
 ---
 
 # 服务器迁移
@@ -35,7 +35,7 @@ updated: 2026-12-10T12:00:00+08:00
 ## 发 1 / 发 2 / 发 3 上线结果（2026-12-10 00:03）
 
 三批一次上线，用**服务端 bundle 部署**（本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖
-`C:\esf\server` → `npm install` → `migrate`），**未推 origin、未打 tag**，`migrate` **退出码 0**。
+`C:\esf\server` → `npm install` → `migrate`），**当时未推 origin、未打 tag**（2026-12-11 已随 main 推送 origin 并打 tag `v0.6.67`），`migrate` **退出码 0**。
 跑后核对全部通过：6 行 Execute（3 过程 × 2 host）、`uk_game_name` non_unique=0、
 053/054 登记共 **36 条**、`idx_rmp_user` 与三个过程 last_altered 均为 00:03:18、基表 **57 张**、
 昵称查重空集。备份留档：`C:\esf\backups\esf_platform-pre-release-20261210-000213.sql`、

@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-10T12:00:00+08:00
+updated: 2026-12-11T18:50:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -14,8 +14,8 @@ updated: 2026-12-10T12:00:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 启动器线上版本 | **0.6.66**（tag `v0.6.66` → `58b0738`；安装包 134,486,540 B；2026-12-05 18:58 发布；3D 金属段位勋章、大厅保持正式版布局 + 单行公告、系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一） |
-| 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**migrate 退出码 0**；未推 origin、未打 tag）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**跑后核对通过**：6 行 Execute（3 过程 × 2 host）、`uk_game_name` non_unique=0、053/054 登记共 36 条、`idx_rmp_user` 与三个过程 last_altered 均为 00:03:18、基表 57 张、昵称查重空集。备份留档：`C:\esf\backups\esf_platform-pre-release-20261210-000213.sql`、`server-src-pre-release-20261210-000213.zip`、`C:\esf\server-bundles\esf-server-bundle-settle-20260910-000133.zip`（103 文件 / 207,262 B）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq`，operator `bunny`，停服窗口 67 秒）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
+| 启动器线上版本 | **0.6.66**（tag `v0.6.66` → `58b0738`；安装包 134,486,540 B；2026-12-05 18:58 发布；3D 金属段位勋章、大厅保持正式版布局 + 单行公告、系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一。**2026-12-11 的服务端发布提交打 tag `v0.6.67`**：客户端代码相对 0.6.66 无改动，217 更新源与 `/api/config` 仍是 0.6.66（公告未改）；该 tag 会触发 GitHub Actions 在公开仓库产出 v0.6.67 安装包，未部署到 217 更新源 |
+| 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线；2026-12-11 18:44 按同一流程再次整包部署，main 已推 origin 并打 tag `v0.6.67`**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**两次 migrate 退出码均为 0**）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**2026-12-11 那次的增量**：`server/scripts/migrate.js` 日志落盘改 UTF-8（`7e3c8e8`）在 217 生效，`C:\esf\logs\migrate.log` 已是 UTF-8 无 BOM、数字不再被转码成 `?`；预检逐文件哈希对比显示线上 103 个文件与仓库字节不一致（`core.autocrlf=true` 的换行差异，内容差异只有 `migrate.js`），整包覆盖后与 main 逐字节一致。**跑后核对通过（2026-12-11 18:44）**：`schema_migrations` 36 条、基表 57 张、3 个存储过程 `last_altered=18:44:36`（重建）、`uk_game_name` non_unique=0、`idx_rmp_user` 在、昵称查重 0 行、已结束未结算押注 0 行、超时未关约战房 0 行、`play_sessions_30m=0`；对外 `/api/health` `ok=true db=up`、`/api/config` 与 `/updates/latest.yml` 仍是 0.6.66（**公告未改**）。备份留档：`C:\esf\backups\esf_platform-pre-release-20261211-184421.sql`（890,687 B）、`server-src-pre-release-20261211-184421.zip`（372,498 B）、`env-20261211-184421.bak`（3,540 B）、`C:\esf\server-bundles\esf-server-bundle-20261211-184421.zip`（103 文件 / 208,627 B / sha256 `69db3ab3…e8a`）；**回滚** = 杀 3000 端口 → `Expand-Archive server-src-pre-release-20261211-184421.zip -DestinationPath C:\esf\server -Force` → `schtasks /run /tn ESFAPI`（本次无新迁移，DB 无需回滚；2026-12-10 那次的备份 `esf_platform-pre-release-20261210-000213.sql` / `server-src-pre-release-20261210-000213.zip` 仍在原处）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq` 停服 67 秒；`r-20261211-184801-0.6.67-wfs` 停服 9 秒，operator 均为 `bunny`）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
 | AMXX 插件 | **0.70**（0.69 的全部行为 + 排位/擂台对 `purpose=spectate` 放行）；已应用到 114 两台游戏服，`fcx-1v1-1` 心跳 2026-12-05 12:45:20 上报 0.70 |
 | 更新源 | https://119.29.82.217/updates/ |
 
