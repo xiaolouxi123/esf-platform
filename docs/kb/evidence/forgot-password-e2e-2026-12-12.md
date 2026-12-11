@@ -14,7 +14,7 @@ updated: 2026-12-12T00:55:00+08:00
 | 项 | 值 |
 |---|---|
 | 客户端 | 已打包桌面审核版（Electron 45 + React 19），工作树 `feat-auto-20261212-35646dea` |
-| 审核版路径（本任务专用） | `C:\Users\Administrator\Desktop\ESF平台-审核版-找回密码-20261212-0045`（桌面快捷方式 `ESF 平台 - 审核版-找回密码-20261212.lnk`） |
+| 审核版路径（本任务专用） | 统一收在 `C:\Users\Administrator\ESF审核版\` 下按提交号-时间建子目录（第一轮 `ESF平台-审核版-找回密码-20261212-0045`、第二轮 `ESF平台-审核版-邮箱绑定-20261212-0115`、第三轮 `ESF平台-审核版-2b4cfd6-2026-12-12-0140`）；**不写桌面、不建桌面快捷方式** |
 | 后端 | 生产 `https://119.29.82.217`（审核版默认连生产；抓接口响应用本机 3100 端口转发到生产的记录代理，不改后端配置） |
 | 驱动方式 | 真 Electron + CDP（`Input.dispatchMouseEvent` 真实鼠标事件，不是脚本点击） |
 | 测试账号 | 生产库专门建 `esf_pwreset_1213`（id=122，绑定一次性收信信箱），**没动任何真实玩家账号** |
@@ -99,8 +99,8 @@ users                  id=122 esf_pwreset_1213  email=ajmvkjsi@guerrillamailbloc
 
 ## 6. 交付审核版（最终那次实跑，`c` 系列）
 
-交付包：`C:\Users\Administrator\Desktop\ESF平台-审核版-找回密码-20261212-0045`
-（桌面快捷方式 `ESF 平台 - 审核版-找回密码-20261212.lnk`）。
+交付包：`C:\Users\Administrator\ESF审核版\ESF平台-审核版-找回密码-20261212-0045`
+（按桌面整理约定收在 `ESF审核版\` 下；桌面快捷方式已按约定不再新建）。
 **这一版默认连生产**（不带 `--api-base`），截图 `c0-login.png` 顶栏徽标是「审核版 · 生产数据」、
 登录页写明「当前连接 https://119.29.82.217」、右下角 `v0.6.68 · 审核版`（版本号未动）。
 
@@ -124,8 +124,11 @@ users                  id=122 esf_pwreset_1213  token_version=4  failed_login_co
 
 - 最终那轮的验证码「697951」在 217 上重算 `sha256(code + ":" + JWT_SECRET)` 与库里的 `code_hash` **完全相同**（`99b3a3a6…85c6`）→ **FINAL_CODE_MATCH YES**；
 - 两次独立实跑（`b` 系列经记录代理、`c` 系列直连生产默认入口）结果一致；
-- 测试账号 `esf_pwreset_1213`（id=122）与早期那个 `esf_pwreset_1212`（id=121，邮箱已失效）留在生产库，
-  需要清理时由管理员从管理台注销（平台注销只允许管理员删别人的账号）。
+- 测试账号 `esf_pwreset_1213`（id=122）与早期那个 `esf_pwreset_1212`（id=121，邮箱已失效）**已按用户 2026-12-12 的规矩在验收后删净**：
+  两者名下 8 张表的记录（`email_codes` / `password_reset_tokens` / `login_logs` / `user_sessions` / `wallets` /
+  `coin_transactions` / `presence` / `ranked_profiles`）按外键顺序在同一个事务里先删子表再删 `users`，
+  复核为 users 0 行、8 张子表均 0 行、全库文本列搜账号名 0 命中、登录接口 401。
+  生产库里**没有留下本任务的测试账号**；后续几轮（`esf_bind_1212`、`esf_set_1213`）同样用完即删。
 
 ## 7. 验收自查
 

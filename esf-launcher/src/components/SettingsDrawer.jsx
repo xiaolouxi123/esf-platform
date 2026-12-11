@@ -172,6 +172,27 @@ export default function SettingsDrawer({
   const [codeSent, setCodeSent] = useState(false);
   const [boundEmail, setBoundEmail] = useState(user?.email || '');
 
+  // 打开设置面板时刷一次账号资料（只在这个时机刷一次）：
+  // 玩家在另一台设备绑了邮箱后，这台机器的「绑定邮箱后可以自助找回密码」提示
+  // 必须跟着更新，否则要重新登录才消失。刷不到就沿用当前显示，不影响其它功能。
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await window.electronAPI.auth.me();
+        const fresh = res?.user || res?.data?.user;
+        if (alive && fresh && typeof fresh.email !== 'undefined') {
+          setBoundEmail(fresh.email || '');
+        }
+      } catch {
+        /* 资料刷不到不影响设置页其它功能 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // ---- 0.4.16 两步验证 / 设备会话 ----
   const [totp, setTotp] = useState({
     enabled: Boolean(user?.totpEnabled),
