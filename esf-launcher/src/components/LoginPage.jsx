@@ -495,28 +495,19 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
               </header>
 
               {forgot.step === 1 ? (
-                <>
-                  <label className="field">
-                    <span className="field-label">账号或已绑定邮箱</span>
-                    <div className="field-input">
-                      <Icon name="user" size={16} />
-                      <input
-                        type="text"
-                        value={forgot.account}
-                        autoFocus
-                        placeholder="例如 yun 或 you@qq.com"
-                        onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
-                      />
-                    </div>
-                  </label>
-                  <p className="auth-forgot-note">
-                    还没绑定邮箱？
-                    <button type="button" className="link" onClick={openBind}>
-                      先绑定邮箱
-                    </button>
-                    ，绑完就能自己重置密码。
-                  </p>
-                </>
+                <label className="field">
+                  <span className="field-label">账号或已绑定邮箱</span>
+                  <div className="field-input">
+                    <Icon name="user" size={16} />
+                    <input
+                      type="text"
+                      value={forgot.account}
+                      autoFocus
+                      placeholder="例如 yun 或 you@qq.com"
+                      onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
+                    />
+                  </div>
+                </label>
               ) : null}
 
               {forgot.step === 2 ? (
