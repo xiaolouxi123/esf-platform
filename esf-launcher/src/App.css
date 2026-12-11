@@ -17439,6 +17439,29 @@ select:focus {
   animation: dragonHeroPan 26s var(--ease-in-out) infinite alternate;
   will-change: transform;
 }
+/* 大厅对局 hero 卡换成神龙循环动画（2026-12-11）
+   素材：Steam 创意工坊 2856190813「龙珠 神龙与悟空」的 preview.gif，帧序倒放后重编码
+   （原 99 帧像素级精确，接缝用 6 帧溶解过渡），工具见 scripts/gif-reverse.cjs。
+   只作用于大厅对局 hero；排位 / 约战 / 服务器 / 资源库 / 管理台仍用 stage-lobby-hero.webp。 */
+.center--lobby .hero.hero--dragon .hero-art {
+  background-image: url('./assets/stage-lobby-hero-dragon.gif');
+  /* 原图 240×240，平铺铺满整张 hero 卡：贴卡高做等比平铺（约 1.23× 放大，接近原生），
+     横向铺满、纵向正好一行，不留空也不出现横向断层 */
+  background-size: auto 100%;
+  background-position: center 50%;
+  background-repeat: repeat-x;
+  filter: saturate(1.04) brightness(.94) contrast(1.04);
+  /* 运动交给 GIF 本身：去掉 CSS 推镜，避免两层运动叠加和二次缩放重采样 */
+  animation: none;
+  will-change: auto;
+}
+/* 动效偏好（系统减少动效 / 应用静态模式）：退回静态底图，GIF 不再自动播放 */
+.app-root.is-static-motion .center--lobby .hero.hero--dragon .hero-art,
+html[data-motion="reduced"] .center--lobby .hero.hero--dragon .hero-art {
+  background-image: url('./assets/stage-lobby-hero.webp');
+  background-size: cover;
+  background-position: 78% 50%;
+}
 .hero--dragon .hero-mask {
   z-index: 2;
   /* 左侧压暗保文字可读，右侧少压一点让光束透出来 */
