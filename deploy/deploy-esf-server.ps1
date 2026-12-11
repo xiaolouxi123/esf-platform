@@ -285,6 +285,15 @@ INVITE_CODE=$inviteCode
 LOGIN_MAX_FAILURES=10
 LOGIN_LOCK_MINUTES=15
 
+# Mail (QQ SMTP): required for email binding / password reset; empty = cannot send codes (API returns 503)
+# QQ Mail needs an AUTH CODE, not the account password.
+SMTP_HOST=smtp.qq.com
+SMTP_PORT=465
+SMTP_SECURE=1
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+
 DB_HOST=127.0.0.1
 DB_PORT=$DbPort
 DB_NAME=esf_platform
@@ -320,6 +329,27 @@ DOWNLOAD_URL=https://github.com/xiaolouxi123/esf-platform/releases/download/v${L
   Write-Host "已生成 $envFile"
 } else {
   Write-Host "$envFile 已存在，保留原配置"
+  # 老机器的 .env 可能是 SMTP_* 出现之前生成的 —— 缺了就静默发不出验证码。
+  # 只补「文件里完全没有的键」，已经填好的值一律不覆盖（不动 217 现有配置）。
+  $envText = Get-Content $envFile -Raw
+  if ($envText -notmatch '(?m)^SMTP_HOST=') {
+    Add-Content -Path $envFile -Encoding ASCII -Value @"
+
+# ---- Mail (QQ SMTP) ----
+# Required for email binding / password reset; empty = cannot send codes (API returns 503).
+# QQ Mail needs an AUTH CODE, not the account password.
+SMTP_HOST=smtp.qq.com
+SMTP_PORT=465
+SMTP_SECURE=1
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+"@
+    Write-Host '已在 .env 末尾补上 SMTP_* 占位，请填 SMTP_USER / SMTP_PASS（授权码）'
+  }
+  if ($envText -notmatch '(?m)^SMTP_USER=\s*\S') {
+    Write-Host '注意：.env 里 SMTP_USER / SMTP_PASS 仍为空 —— 绑定邮箱与找回密码会返回 503'
+  }
 }
 
 # ---------- 4. 部署代码 ----------

@@ -137,7 +137,10 @@ async function findAccount(account) {
 /** 发一个验证码并落库（同一邮箱+用途只保留最新一条未用码） */
 async function issueCode(user, email, purpose) {
   if (!mail.mailEnabled()) {
-    throw Object.assign(badRequest('邮件服务尚未配置，请联系管理员重置密码'), { status: 503 });
+    throw Object.assign(badRequest('邮件服务还没配好，暂时发不了验证码，请联系管理员'), {
+      status: 503,
+      code: 'MAIL_DISABLED',
+    });
   }
 
   const code = sixDigits();
@@ -148,13 +151,29 @@ async function issueCode(user, email, purpose) {
       WHERE email = ? AND purpose = ? AND used_at IS NULL`,
     [email, purpose]
   );
-  await q(
+  const inserted = await q(
     `INSERT INTO email_codes (user_id, email, code_hash, purpose, expires_at)
      VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND))`,
     [user ? user.id : null, email, hashCode(code), purpose, Math.floor(ttlMs / 1000)]
   );
 
-  await mail.sendCode(email, code, purpose);
+  try {
+    await mail.sendCode(email, code, purpose);
+  } catch (err) {
+    // 投递失败（授权码失效 / 对方拒收 / 网络不通）要给玩家看得懂的话，不要只丢一个 500；
+    // 同时把刚落的码撤掉，别留下一个根本发不出去的验证码。
+    console.error('[mail] 验证码投递失败:', err.message);
+    try {
+      await q('DELETE FROM email_codes WHERE id = ?', [inserted.insertId]);
+    } catch (cleanupErr) {
+      // 清理失败不能盖住真正的失败原因
+      console.error('[mail] 清理未发出的验证码失败:', cleanupErr.message);
+    }
+    throw Object.assign(badRequest('验证码邮件没发出去，请稍后再试，或联系管理员'), {
+      status: 503,
+      code: 'MAIL_DELIVERY_FAILED',
+    });
+  }
   return ttlMs / 60000;
 }
 

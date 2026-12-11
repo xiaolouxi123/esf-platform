@@ -31,6 +31,12 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
   const [forgotBusy, setForgotBusy] = useState(false);
   const [forgotError, setForgotError] = useState('');
   const [forgotInfo, setForgotInfo] = useState('');
+  // 绑定邮箱（登录页自助）：账号+密码换临时 token，再复用服务端同一套发码/绑定接口
+  const [bind, setBind] = useState(null);
+  const [bindBusy, setBindBusy] = useState(false);
+  const [bindError, setBindError] = useState('');
+  const [bindInfo, setBindInfo] = useState('');
+  const [bindResendIn, setBindResendIn] = useState(0);
   // 重发冷却：发一次验证码后 60 秒内不能再点，避免把邮箱刷爆
   const [resendIn, setResendIn] = useState(0);
   const [two, setTwo] = useState(null);
@@ -79,6 +85,89 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
       setForgotBusy(false);
     }
   };
+
+  // ---- 绑定邮箱（登录页自助）----
+  const openBind = () => {
+    setBind({
+      step: 1,
+      account: username.trim(),
+      password: '',
+      email: '',
+      code: '',
+      mail: '',
+    });
+    setBindError('');
+    setBindInfo('');
+    setBindResendIn(0);
+    setForgot(null);
+  };
+
+  const runBind = async (event) => {
+    event.preventDefault();
+    if (bindBusy || !bind) return;
+    const api = window.electronAPI?.auth;
+    setBindBusy(true);
+    setBindError('');
+    try {
+      if (bind.step === 1) {
+        if (!String(bind.account || '').trim()) throw new Error('请输入账号');
+        if (!bind.password) throw new Error('请输入密码');
+        setBind({ ...bind, step: 2 });
+      } else if (bind.step === 2) {
+        const email = String(bind.email || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('邮箱格式不正确');
+        await api.bindEmailCodeWithPassword(
+          String(bind.account || '').trim(),
+          bind.password,
+          email
+        );
+        setBind({ ...bind, step: 3, mail: `验证码已发送到 ${email}` });
+        setBindResendIn(60);
+      } else {
+        const code = String(bind.code || '').trim();
+        if (!/^\d{6}$/.test(code)) throw new Error('请输入 6 位数字验证码');
+        await api.bindEmailWithPassword(
+          String(bind.account || '').trim(),
+          bind.password,
+          String(bind.email || '').trim(),
+          code
+        );
+        setBind(null);
+        setUsername(String(bind.account || '').trim());
+        setPassword('');
+        setBindInfo('邮箱已绑定，现在可以用「忘记密码」自助重置了');
+      }
+    } catch (err) {
+      setBindError(businessText(err, '绑定没成功，请稍后再试'));
+    } finally {
+      setBindBusy(false);
+    }
+  };
+
+  const resendBindCode = async () => {
+    if (bindBusy || !bind || bindResendIn > 0) return;
+    const api = window.electronAPI?.auth;
+    setBindBusy(true);
+    setBindError('');
+    try {
+      await api.bindEmailCodeWithPassword(
+        String(bind.account || '').trim(),
+        bind.password,
+        String(bind.email || '').trim()
+      );
+      setBindResendIn(60);
+    } catch (err) {
+      setBindError(businessText(err, '验证码没发出去，请稍后再试'));
+    } finally {
+      setBindBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (bindResendIn <= 0) return undefined;
+    const timer = setTimeout(() => setBindResendIn((value) => Math.max(0, value - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [bindResendIn]);
 
   const runForgot = async (event) => {
     event.preventDefault();
@@ -322,11 +411,21 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
             <button type="button" className="link" onClick={openForgot}>
               忘记密码
             </button>
+            <span className="auth-switch-sep">·</span>
+            <button type="button" className="link" onClick={openBind}>
+              绑定邮箱
+            </button>
           </p>
 
           {forgotInfo ? (
             <p className="form-hint">
               <Icon name="check" size={14} /> {forgotInfo}
+            </p>
+          ) : null}
+
+          {bindInfo ? (
+            <p className="form-hint">
+              <Icon name="check" size={14} /> {bindInfo}
             </p>
           ) : null}
 
@@ -396,19 +495,28 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
               </header>
 
               {forgot.step === 1 ? (
-                <label className="field">
-                  <span className="field-label">账号或已绑定邮箱</span>
-                  <div className="field-input">
-                    <Icon name="user" size={16} />
-                    <input
-                      type="text"
-                      value={forgot.account}
-                      autoFocus
-                      placeholder="例如 yun 或 you@qq.com"
-                      onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
-                    />
-                  </div>
-                </label>
+                <>
+                  <label className="field">
+                    <span className="field-label">账号或已绑定邮箱</span>
+                    <div className="field-input">
+                      <Icon name="user" size={16} />
+                      <input
+                        type="text"
+                        value={forgot.account}
+                        autoFocus
+                        placeholder="例如 yun 或 you@qq.com"
+                        onChange={(e) => setForgot({ ...forgot, account: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                  <p className="auth-forgot-note">
+                    还没绑定邮箱？
+                    <button type="button" className="link" onClick={openBind}>
+                      先绑定邮箱
+                    </button>
+                    ，绑完就能自己重置密码。
+                  </p>
+                </>
               ) : null}
 
               {forgot.step === 2 ? (
@@ -499,6 +607,139 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
                 className="btn btn-ghost btn-block"
                 onClick={() => setForgot(null)}
                 disabled={forgotBusy}
+              >
+                返回登录
+              </button>
+            </form>
+          </div>
+        ) : null}
+
+        {bind ? (
+          <div className="auth-forgot">
+            <form className="auth-forgot-card" onSubmit={runBind}>
+              <header className="auth-forgot-head">
+                <span className="eyebrow">绑定邮箱</span>
+                <h3>
+                  {bind.step === 1 ? '确认账号' : bind.step === 2 ? '填写邮箱' : '输入验证码'}
+                </h3>
+                <p>第 {bind.step} / 3 步</p>
+              </header>
+
+              {bind.step === 1 ? (
+                <>
+                  <label className="field">
+                    <span className="field-label">账号</span>
+                    <div className="field-input">
+                      <Icon name="user" size={16} />
+                      <input
+                        type="text"
+                        value={bind.account}
+                        autoFocus
+                        autoComplete="username"
+                        placeholder="你的账号"
+                        onChange={(e) => setBind({ ...bind, account: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">密码</span>
+                    <div className="field-input">
+                      <Icon name="shield" size={16} />
+                      <input
+                        type="password"
+                        value={bind.password}
+                        autoComplete="current-password"
+                        placeholder="输入密码"
+                        onChange={(e) => setBind({ ...bind, password: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                  <p className="auth-forgot-note">用账号和密码确认身份，绑定后就能自助重置密码。</p>
+                </>
+              ) : null}
+
+              {bind.step === 2 ? (
+                <>
+                  <label className="field">
+                    <span className="field-label">要绑定的邮箱</span>
+                    <div className="field-input">
+                      <Icon name="shield" size={16} />
+                      <input
+                        type="email"
+                        value={bind.email}
+                        autoFocus
+                        autoComplete="email"
+                        placeholder="you@qq.com"
+                        onChange={(e) => setBind({ ...bind, email: e.target.value })}
+                      />
+                    </div>
+                  </label>
+                  <p className="auth-forgot-note">
+                    验证码会发到这个邮箱；以后忘记密码就用它自己重置。
+                  </p>
+                </>
+              ) : null}
+
+              {bind.step === 3 ? (
+                <>
+                  <p className="auth-forgot-mail">
+                    <Icon name="check" size={14} />
+                    {bind.mail || '验证码已发送'}
+                  </p>
+                  <label className="field">
+                    <span className="field-label">6 位验证码</span>
+                    <div className="field-input">
+                      <Icon name="shield" size={16} />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={bind.code}
+                        autoFocus
+                        placeholder="123456"
+                        onChange={(e) =>
+                          setBind({ ...bind, code: e.target.value.replace(/\D/g, '').slice(0, 6) })
+                        }
+                      />
+                    </div>
+                  </label>
+                  <p className="auth-forgot-note">验证码 15 分钟内有效，只能用一次。</p>
+                </>
+              ) : null}
+
+              {bindError ? (
+                <p className="form-error">
+                  <Icon name="alert" size={14} /> {bindError}
+                </p>
+              ) : null}
+
+              <button type="submit" className="btn btn-primary btn-block" disabled={bindBusy}>
+                {bindBusy ? <span className="spinner" /> : null}
+                {bindBusy
+                  ? '处理中…'
+                  : bind.step === 1
+                    ? '下一步'
+                    : bind.step === 2
+                      ? '发送验证码'
+                      : '绑定邮箱'}
+              </button>
+              {bind.step === 3 ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-block"
+                  onClick={resendBindCode}
+                  disabled={bindBusy || bindResendIn > 0}
+                >
+                  {bindResendIn > 0
+                    ? `没收到？${bindResendIn} 秒后可重新发送`
+                    : '没收到验证码？重新发送'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-ghost btn-block"
+                onClick={() => setBind(null)}
+                disabled={bindBusy}
               >
                 返回登录
               </button>
