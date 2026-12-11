@@ -199,6 +199,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     addDropped: (paths, kind) => call('assets:add-dropped', { paths, kind }),
     upload: (fields) => call('assets:upload', fields),
+    uploadCancel: (uploadId) => call('assets:upload-cancel', { uploadId }),
     pickCover: () => call('assets:pick-cover'),
     install: (id) => call('assets:install', { id }),
     uninstall: (id) => call('assets:uninstall', { id }),

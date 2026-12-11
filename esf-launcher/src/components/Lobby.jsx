@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TitleBar from './TitleBar';
 import Icon from './Icon';
+import EsfWaitMatrix from './EsfWaitMatrix';
 import ServerHall from './ServerHall';
 import SettingsDrawer from './SettingsDrawer';
 import AdminPanel from './AdminPanel';
@@ -1687,8 +1688,8 @@ export default function Lobby({
                 disabled={queueBusy === 'join'}
                 title={(rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0) ? '进入排位服务器' : '全员准备后才能进入，可先在场内热身'}
                 >
-                {queueBusy === 'join' ? <span className="spinner" /> : <Icon name="play" size={16} />}
-                进入比赛
+                {queueBusy === 'join' ? <EsfWaitMatrix variant="micro" label="正在进入排位服务器" /> : <Icon name="play" size={16} />}
+                {queueBusy === 'join' ? '正在进入…' : '进入比赛'}
                 </button>
                 ) : rankedQueued ? (
                 <button
@@ -1697,8 +1698,8 @@ export default function Lobby({
                 onClick={cancelMatch}
                 disabled={queueBusy === 'cancel'}
                 >
-                {queueBusy === 'cancel' ? <span className="spinner" /> : <Icon name="close" size={16} />}
-                取消匹配
+                {queueBusy === 'cancel' ? <EsfWaitMatrix variant="micro" label="正在取消匹配" /> : <Icon name="close" size={16} />}
+                {queueBusy === 'cancel' ? '正在取消…' : '取消匹配'}
                 </button>
                 ) : (
                 <button
@@ -1708,8 +1709,8 @@ export default function Lobby({
                 disabled={Boolean(queueBusy)}
                 title={onlinePlayers > 0 ? `${onlinePlayers} 人在线，按段位匹配对手` : '当前没有在线玩家，排队后有人上线会自动配对；也可以去约战房间约一局'}
                 >
-                {queueBusy === 'queue' || queueBusy === 'prep' ? <span className="spinner" /> : <Icon name="swords" size={16} />}
-                {queueBusy === 'prep' ? '正在准备…' : '快速匹配'}
+                {queueBusy === 'queue' || queueBusy === 'prep' ? <EsfWaitMatrix variant="micro" label={queueBusy === 'prep' ? '正在准备对局' : '正在匹配对手'} /> : <Icon name="swords" size={16} />}
+                {queueBusy === 'prep' ? '正在准备…' : queueBusy === 'queue' ? '正在匹配…' : '快速匹配'}
                 </button>
                 )}
                 </div>
@@ -1719,9 +1720,9 @@ export default function Lobby({
 
               {(rankedQueued || rankedMatched) && (
                 <section className={`lobby-match${rankedMatched ? ' is-found' : ''}`}>
-                  <span className="lobby-match-icon">{rankedQueued ? <span className="spinner" /> : <Icon name="swords" size={16} />}</span>
+                  <span className={"lobby-match-icon" + (rankedQueued ? ' is-waiting' : '')}>{rankedQueued ? <EsfWaitMatrix variant="card" label="正在匹配对手" /> : <Icon name="swords" size={16} />}</span>
                   <div className="lobby-match-text">
-                    <b>{rankedMatched ? (rankedMatch.status === 'live' ? '比赛进行中' : '对局已找到') : '正在为你找对手'}</b>
+                    <b>{rankedMatched ? (rankedMatch.status === 'live' ? '比赛进行中' : '对局已找到') : '正在匹配对手'}</b>
                     <small>
                       {rankedMatched
                         ? rankedMatch.status === 'live'

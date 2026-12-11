@@ -2368,6 +2368,11 @@ handle('assets:upload', async (payload = {}) => {
   }
 });
 
+handle('assets:upload-cancel', async ({ uploadId } = {}) => {
+  requireToken();
+  return api.cancelAssetUpload(uploadId);
+});
+
 function backupFile(modDir, relative, absolute) {
   const backup = path.join(modDir, '.esf-backup', ...relative.split('/'));
   const existed = fs.existsSync(absolute);
