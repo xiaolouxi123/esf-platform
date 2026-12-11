@@ -33,7 +33,8 @@ updated: 2026-12-11T20:20:00+08:00
 ## 217 服务端 bundle 部署（操作侧脚本）
 
 - **唯一来源：仓库跟踪的 `deploy/deploy-server-bundle.ps1`**（2026-12-11 新增）。流程 PRECHECK → BACKUP → STOP → MIGRATE → START → VERIFY，失败自动回滚源码 zip。
-- 凭据：Windows 凭据管理器普通凭据 `esf-deploy-217`（账号 `administrator`），脚本免交互；未录入即明确报错并 exit 2。位置与录入方式见 [[accounts-secrets]]。
+- 凭据：Windows 凭据管理器条目 `esf-deploy-217`（账号 `administrator`），脚本免交互；读不到即明确报错并 exit 2。位置与录入方式见 [[accounts-secrets]]。
+- 读取方式：`CredRead` 按 `CRED_TYPE_GENERIC` 与 `CRED_TYPE_DOMAIN_PASSWORD` × 两种名字（`esf-deploy-217` / `LegacyGeneric:target=` / `Domain:target=`）共 4 种组合查找。**2026-12-11 实测：本机所有 Domain Password 凭据都读不到口令块**（`CredentialBlobSize=0`），只有 Generic 类型返回口令块；域凭据命中时 `-SelfCheck` 以 `win32=-1 / the stored credential has an empty password blob` 干净退出，不提示、不连 217。
 - 发版前先自检（**不连 217**）：
   `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\deploy-server-bundle.ps1 -SelfCheck`
   只做本地校验：凭据是否可读、bundle 与 manifest 的 sha256、本地 `server/` 文件哈希；不建 WinRM 会话、不发任何远端命令。

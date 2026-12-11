@@ -9,7 +9,7 @@
 
   Flow: PRECHECK -> BACKUP -> STOP -> MIGRATE -> START -> VERIFY
 
-  Credential: Windows Credential Manager, generic credential, default target
+  Credential: Windows Credential Manager (generic OR domain-password entry), default target
   "esf-deploy-217", read through CredRead (advapi32). The script NEVER prompts for a
   password and never reads a plaintext password file or an environment variable.
   When the credential is not registered it prints an explicit error and exits with 2.
@@ -95,7 +95,7 @@ namespace EsfDeploy {
 '@
 
 function Get-DeployCredential {
-  param([string]$Target)
+  param([string]$Target, [int]$Type = 1)
   if (-not ('EsfDeploy.Native' -as [type])) { Add-Type -TypeDefinition $CredSource -Language CSharp }
   $ptr = [IntPtr]::Zero
   $found = $false
@@ -104,7 +104,7 @@ function Get-DeployCredential {
   $psCred = $null
   $detail = ''
   try {
-    $found = [EsfDeploy.Native]::CredRead($Target, 1, 0, [ref]$ptr)
+    $found = [EsfDeploy.Native]::CredRead($Target, $Type, 0, [ref]$ptr)
     if (-not $found) {
       $code = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
     } else {
@@ -135,31 +135,41 @@ function Get-DeployCredential {
   return [pscustomobject]@{ Found = $found; ErrorCode = $code; UserName = $user; Credential = $psCred; Detail = $detail }
 }
 
-$credInfo = Get-DeployCredential -Target $CredentialTarget
+# Try both credential types and both name forms (cmdkey stores generic credentials under the
+# plain or the legacy prefixed name, and domain credentials under 'Domain:target=<name>'):
+#   CRED_TYPE_GENERIC (1)          : <target>, LegacyGeneric:target=<target>
+#   CRED_TYPE_DOMAIN_PASSWORD (2)  : <target>, Domain:target=<target>
+$credInfo = $null
 $credName = $CredentialTarget
-if (-not $credInfo.Found) {
-  # cmdkey on some Windows builds stores a generic credential under the legacy prefixed name.
-  $legacyName = 'LegacyGeneric:target=' + $CredentialTarget
-  $legacyInfo = Get-DeployCredential -Target $legacyName
-  if ($legacyInfo.Found) { $credInfo = $legacyInfo; $credName = $legacyName }
+$credType = 0
+foreach ($cand in @(
+  @{ Name = $CredentialTarget; Type = 1 },
+  @{ Name = ('LegacyGeneric:target=' + $CredentialTarget); Type = 1 },
+  @{ Name = $CredentialTarget; Type = 2 },
+  @{ Name = ('Domain:target=' + $CredentialTarget); Type = 2 }
+)) {
+  $try = Get-DeployCredential -Target $cand.Name -Type $cand.Type
+  if ($try.Found) { $credInfo = $try; $credName = $cand.Name; $credType = $cand.Type; break }
+  $credInfo = $try
 }
 if (-not $credInfo.Found -or -not $credInfo.Credential) {
   Log ("ERROR credential target={0} win32={1} detail={2}" -f $CredentialTarget, $credInfo.ErrorCode, $credInfo.Detail)
   Write-Host ''
-  Write-Host ("[ERROR] Windows Credential Manager has no usable generic credential named '{0}'." -f $CredentialTarget) -ForegroundColor Red
-  if ($credInfo.Detail) { Write-Host ("        reason: {0}" -f $credInfo.Detail) -ForegroundColor Red }
+  Write-Host ("[ERROR] No usable Windows Credential Manager entry for '{0}'." -f $CredentialTarget) -ForegroundColor Red
+  Write-Host '        Tried 4 lookups: CRED_TYPE_GENERIC and CRED_TYPE_DOMAIN_PASSWORD, each under the plain name' -ForegroundColor Red
+  Write-Host '        and under its prefixed form (LegacyGeneric:target= / Domain:target=).' -ForegroundColor Red
+  Write-Host ("        last win32 error code: {0}" -f $credInfo.ErrorCode) -ForegroundColor Red
+  if ($credInfo.Detail) { Write-Host ("        detail: {0}" -f $credInfo.Detail) -ForegroundColor Red }
   if ($credInfo.ErrorCode -eq 1168) {
-    Write-Host '        win32 1168 = ERROR_NOT_FOUND: the credential is not registered on this machine.' -ForegroundColor Red
+    Write-Host '        win32 1168 = ERROR_NOT_FOUND: nothing is stored under that name and type.' -ForegroundColor Red
   }
-  Write-Host '        This script never prompts for a password. Register the credential first,' -ForegroundColor Yellow
-  Write-Host '        in an interactive terminal you control (the password is typed there, not here):' -ForegroundColor Yellow
-  Write-Host ("          cmdkey /add:{0} /user:administrator /pass" -f $CredentialTarget) -ForegroundColor Yellow
-  Write-Host '        Then re-run this script. Nothing was sent to 217.' -ForegroundColor Yellow
+  Write-Host '        This script never prompts for a password and does nothing remote. Report the code and detail' -ForegroundColor Yellow
+  Write-Host '        above; do not re-register the credential blindly.' -ForegroundColor Yellow
   Write-Host ''
   exit 2
 }
 $cred = $credInfo.Credential
-Log ("credential target={0} user={1} (password never logged)" -f $credName, $cred.UserName)
+Log ("credential target={0} type={1} user={2} (password never logged)" -f $credName, $credType, $cred.UserName)
 
 # ---------------------------------------------------------------- local bundle
 if (-not (Test-Path $Bundle)) { throw "bundle missing: $Bundle" }
@@ -181,7 +191,7 @@ foreach ($e in $entries) {
 
 if ($SelfCheck) {
   Log 'SELFCHECK mode: no WinRM session, no remote command, nothing sent to 217'
-  Log ("SELFCHECK credential target={0} user={1}" -f $CredentialTarget, $cred.UserName)
+  Log ("SELFCHECK credential target={0} type={1} user={2}" -f $credName, $credType, $cred.UserName)
   Log ("SELFCHECK bundle={0} sha256={1} size={2} entries={3}" -f $Bundle, $bundleSha, $bundleSize, $entries.Count)
   $missingLocal = @($entries | Where-Object { $localHashes[$_] -eq 'MISSING' })
   Log ("SELFCHECK local files missing under server: {0}" -f $missingLocal.Count)
