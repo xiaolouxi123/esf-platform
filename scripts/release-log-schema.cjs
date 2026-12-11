@@ -156,6 +156,34 @@ function validateRecord(rec, vocab, opts = {}) {
     push('字段 note 必须是字符串');
   }
 
+  // 协调侧耗时与尝试次数（2026-12-11 用户拍板新增）：
+  // 缺字段不算错（旧记录没有这两个字段），只是无法参与统计；
+  // 写了就必须合法，且耗时必须标来源（auto / manual），否则统计时无法分开看。
+  if (rec.coordinationSec !== undefined && rec.coordinationSec !== null) {
+    if (!isNum(rec.coordinationSec) || rec.coordinationSec < 0) {
+      push('字段 coordinationSec 不是非负数字');
+    }
+    if (typeof rec.coordinationSource !== 'string' || !SOURCES.includes(rec.coordinationSource)) {
+      push(`字段 coordinationSec 存在时必须带 coordinationSource（${SOURCES.join('/')}）`);
+    }
+  } else if (rec.coordinationSource !== undefined && rec.coordinationSource !== null) {
+    if (typeof rec.coordinationSource !== 'string' || !SOURCES.includes(rec.coordinationSource)) {
+      push(`字段 coordinationSource 必须是 ${SOURCES.join('/')} 之一`);
+    }
+  }
+  if (rec.coordinationNote !== undefined && rec.coordinationNote !== null
+    && typeof rec.coordinationNote !== 'string') {
+    push('字段 coordinationNote 必须是字符串');
+  }
+  if (rec.attempts !== undefined && rec.attempts !== null) {
+    if (!Number.isInteger(rec.attempts) || rec.attempts < 1) {
+      push('字段 attempts 必须是 >= 1 的整数');
+    }
+  }
+  if (rec.attemptsNote !== undefined && rec.attemptsNote !== null && typeof rec.attemptsNote !== 'string') {
+    push('字段 attemptsNote 必须是字符串');
+  }
+
   if (!Array.isArray(rec.painPoints)) push('字段 painPoints 必须是数组');
   else {
     rec.painPoints.forEach((p, i) => {

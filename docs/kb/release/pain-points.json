@@ -1,7 +1,7 @@
 {
-  "version": 1,
-  "updated": "2026-12-09T23:20:00+08:00",
-  "note": "受控痛点词表。发布记录里的 painPoints.code 只能取这里的 code；词表外的痛点用 custom，并必须带 category。",
+  "version": 2,
+  "updated": "2026-12-11T20:15:00+08:00",
+  "note": "受控痛点词表。发布记录里的 painPoints.code 只能取这里的 code；词表外的痛点用 custom，并必须带 category。2026-12-11 按用户拍板把 2026-12-11 复盘识别出的 6 个 custom 提升为正式 code（quota_exhausted / deploy_script_param_error / scope_review_manual / unfinished_branch_pending / precheck_diff_noise / record_scope_incomplete），分类沿用复盘表。",
   "categories": ["配置", "权限", "网络", "工具", "流程", "沟通", "外部依赖"],
   "points": [
     { "code": "build_failed", "title": "前端构建失败", "category": "工具" },
@@ -35,6 +35,12 @@
     { "code": "rework_needed", "title": "返工重做", "category": "流程" },
     { "code": "scope_change", "title": "发版范围临时变更", "category": "沟通" },
     { "code": "approval_delay", "title": "等待确认/审批", "category": "沟通" },
-    { "code": "announcement_delay", "title": "公告发布延迟", "category": "沟通" }
+    { "code": "announcement_delay", "title": "公告发布延迟", "category": "沟通" },
+    { "code": "quota_exhausted", "title": "任务模型额度用完，派发即失败", "category": "外部依赖" },
+    { "code": "deploy_script_param_error", "title": "部署脚本参数错误（启动即失败）", "category": "工具" },
+    { "code": "scope_review_manual", "title": "发版范围需逐个分支人工判断", "category": "流程" },
+    { "code": "unfinished_branch_pending", "title": "未完成任务挂着，需逐一排除", "category": "流程" },
+    { "code": "precheck_diff_noise", "title": "预检差异噪音（换行差异淹没真实变更）", "category": "配置" },
+    { "code": "record_scope_incomplete", "title": "记录口径不完整（只统计成功那次 / 实点并进核对）", "category": "流程" }
   ]
 }

@@ -2,7 +2,7 @@
 title: 远程运维手法与 PowerShell 陷阱
 category: pattern
 tags: [remote, winrm, rdp, powershell]
-updated: 2026-11-08T04:45:00+08:00
+updated: 2026-12-11T20:20:00+08:00
 ---
 
 # 远程运维
@@ -29,6 +29,17 @@ updated: 2026-11-08T04:45:00+08:00
 - 截图：先 `ShowWindow(hwnd, 9)` + `SetForegroundWindow`，再 `PrintWindow(hwnd, hdc, 2)`；整屏用 `CopyFromScreen`。
 - 输入：点客户区内坐标（如 `r.Left+400, r.Top+300`）让远端获得焦点 → `SendKeys` 或剪贴板 `Ctrl+V`；
   直接 Win+R 常常落到本机（本地也弹"运行"框）。
+
+## 217 服务端 bundle 部署（操作侧脚本）
+
+- **唯一来源：仓库跟踪的 `deploy/deploy-server-bundle.ps1`**（2026-12-11 新增）。流程 PRECHECK → BACKUP → STOP → MIGRATE → START → VERIFY，失败自动回滚源码 zip。
+- 凭据：Windows 凭据管理器普通凭据 `esf-deploy-217`（账号 `administrator`），脚本免交互；未录入即明确报错并 exit 2。位置与录入方式见 [[accounts-secrets]]。
+- 发版前先自检（**不连 217**）：
+  `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\deploy-server-bundle.ps1 -SelfCheck`
+  只做本地校验：凭据是否可读、bundle 与 manifest 的 sha256、本地 `server/` 文件哈希；不建 WinRM 会话、不发任何远端命令。
+- 正式执行去掉 `-SelfCheck`。日志落 `logs/deploy-server-bundle-<stamp>.log`，临时核对脚本落 `.run/release-check-<stamp>.js`（两者都 gitignore）。
+- 被 gitignore 的 `.run/deploy-server-bundle.ps1` **不应再有独立逻辑**：改成转发到仓库脚本（或删除后直接调用仓库脚本）。否则参数修复会再次只落在无版本留痕的文件里（2026-12-11 复盘记录的回归风险）。
+- 已固化进仓库脚本的陷阱：`New-PSSession` 的超时用 `New-PSSessionOption -OperationTimeout / -IdleTimeout / -OpenTimeout`（`New-PSSession` 没有 `-OperationTimeoutSec`）。
 
 ## PowerShell 5.1 陷阱（踩过的坑）
 

@@ -2,7 +2,7 @@
 title: 账号与凭据（只记位置，不记明文）
 category: environment
 tags: [accounts, secrets, rotation]
-updated: 2026-12-10T12:00:00+08:00
+updated: 2026-12-11T20:20:00+08:00
 ---
 
 # 账号与凭据
@@ -34,6 +34,16 @@ updated: 2026-12-10T12:00:00+08:00
 | 新机 119.29.82.217 | `administrator` | WinRM/RDP 运维账号 |
 | 老机 119.91.99.176 | `Administrator` / `esfops` | `esfops` 是迁移期临时管理员，**收尾必须删除** |
 | 114.132.84.150 | `Administrator` | RDP 自动登录；密码在 `%TEMP%\esf-114-fs.rdp` 的保存凭据里（cmdkey） |
+
+## 217 部署凭据（2026-12-11 起：Windows 凭据管理器）
+
+- 操作侧部署脚本 `deploy/deploy-server-bundle.ps1`（仓库跟踪，2026-12-11 新增）**只从 Windows 凭据管理器读凭据**：普通凭据（generic），目标名默认 `esf-deploy-217`，账号 `administrator`（217 的 WinRM 运维账号）。
+- 录入由用户本人在交互式终端执行（口令只在该终端输入，不进仓库、不进日志、不进对话）：
+  `cmdkey /add:esf-deploy-217 /user:administrator /pass`
+  图形界面等价路径：控制面板 → 凭据管理器 → Windows 凭据 → 添加普通凭据（网络地址填 `esf-deploy-217`，用户名填 `administrator`）。
+- 脚本**不再**读 `$env:ESF_ADMIN_PASSWORD`，也**不再**读 `%TEMP%\esf-newbox.pwd`；凭据未录入时直接报错并 exit 2，不提示、不卡住等输入。
+- 口令轮换后需重新录入：先 `cmdkey /delete:esf-deploy-217`，再按上面命令重新 add。
+- 遗留：老的全流程脚本 `scripts/release.ps1` 仍从 `%TEMP%\esf-newbox.pwd` 读口令，**本轮未改**；它不是 2026-12-11 实际执行部署的脚本。
 
 ## 密钥与令牌
 
