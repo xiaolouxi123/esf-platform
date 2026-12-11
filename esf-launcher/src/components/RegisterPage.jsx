@@ -196,7 +196,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
               ) : null}
             </label>
           </div>
-          <p className="auth-note">账号注册后不可修改；游戏昵称不能与已有玩家重复，每天可修改 1 次。</p>
+          <p className="auth-note">账号注册后不可修改；游戏昵称每天可改 1 次，且不能与他人重名。</p>
 
           <div className="field-row">
             <label className={'field' + (pState.invalid ? ' is-invalid' : '')}>

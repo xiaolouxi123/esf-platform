@@ -27,6 +27,12 @@ export const ERROR_TEXT = {
   tooLarge: '内容太大了，请精简后再试',
   server: '平台服务暂时不可用，请稍后再试',
   unknown: '操作没成功，请稍后再试',
+  // 2026-12-12 打磨：补账号锁、密码错、验证码错三类「玩家自己能解决」的错误。
+  // 原来这几类都落到兜底「操作没成功，请稍后再试」，玩家不知道是自己密码打错
+  // 还是该等一会儿，白白重试。
+  accountLocked: '账号已被锁定，请稍后再试或联系管理员',
+  wrongPassword: '账号或密码不对，请重新输入',
+  codeInvalid: '验证码不对或已过期，请重新获取',
 };
 
 /** HTTP 状态码 → 文案 */
@@ -41,7 +47,12 @@ const STATUS_TEXT = {
   429: ERROR_TEXT.tooMany,
 };
 
-/** 接口层错误码 → 文案（api.cjs 的 ApiError.code） */
+/**
+ * 接口层错误码 → 文案（api.cjs 的 ApiError.code）。
+ * 2026-12-12 补齐：ACCOUNT_LOCKED / VALIDATION_FAILED / BAD_JSON /
+ * INTERNAL_ERROR / TIMEOUT / BACKEND_UNREACHABLE / UPLOAD_FAILED /
+ * DOWNLOAD_FAILED 原来都没进表，会掉到「未知错误」兜底。
+ */
 const CODE_TEXT = {
   UNAUTHORIZED: ERROR_TEXT.unauthorized,
   FORBIDDEN: ERROR_TEXT.forbidden,
@@ -50,7 +61,26 @@ const CODE_TEXT = {
   RATE_LIMITED: ERROR_TEXT.tooMany,
   TOO_MANY_REQUESTS: ERROR_TEXT.tooMany,
   VALIDATION_ERROR: '提交的内容不合法，请检查后重试',
+  VALIDATION_FAILED: '提交的内容不合法，请检查后重试',
   INVALID_INPUT: '提交的内容不合法，请检查后重试',
+  BAD_REQUEST: '提交的内容不合法，请检查后重试',
+  BAD_JSON: '提交的内容格式不对，请检查后重试',
+  ACCOUNT_LOCKED: ERROR_TEXT.accountLocked,
+  INTERNAL_ERROR: ERROR_TEXT.server,
+  TIMEOUT: ERROR_TEXT.timeout,
+  BACKEND_UNREACHABLE: ERROR_TEXT.network,
+  NETWORK_ERROR: ERROR_TEXT.network,
+  UPLOAD_FAILED: '上传没成功，请检查网络后重试',
+  DOWNLOAD_FAILED: '下载没成功，请检查网络后重试',
+  // 登录失败：账号不存在 / 密码错，后端统一给 401 + 这条 code
+  INVALID_CREDENTIALS: ERROR_TEXT.wrongPassword,
+  WRONG_PASSWORD: ERROR_TEXT.wrongPassword,
+  INVALID_PASSWORD: ERROR_TEXT.wrongPassword,
+  // 验证码 / 动态码 / 重置令牌
+  INVALID_CODE: ERROR_TEXT.codeInvalid,
+  CODE_EXPIRED: ERROR_TEXT.codeInvalid,
+  INVALID_RESET_TOKEN: ERROR_TEXT.codeInvalid,
+  INVALID_OTP: ERROR_TEXT.codeInvalid,
 };
 
 /** 连接层错误码 → 文案 */
@@ -105,6 +135,15 @@ export function errorText(err, fallback = ERROR_TEXT.unknown) {
   if (/timeout|timed out|超时/i.test(raw)) return ERROR_TEXT.timeout;
   if (/unauthor|not logged|登录(状态)?(已)?(失效|过期)|token (expired|invalid)|\b401\b/i.test(raw)) {
     return ERROR_TEXT.unauthorized;
+  }
+  // 2026-12-12 打磨：账号锁 / 密码错 / 验证码错三类自己就能解决的情况，
+  // 原来会一路掉到「未知错误」兜底，玩家不知道自己该改什么。
+  if (/account.{0,6}lock|locked|锁定|封禁/i.test(raw)) return ERROR_TEXT.accountLocked;
+  if (/invalid.{0,10}credential|wrong.{0,6}password|密码(错|不正确|错误)|账号(不存在|或密码)/i.test(raw)) {
+    return ERROR_TEXT.wrongPassword;
+  }
+  if (/invalid.{0,10}(code|otp|token)|验证码(不对|错误|无效|已过期)|动态码(不对|错误)/i.test(raw)) {
+    return ERROR_TEXT.codeInvalid;
   }
   if (/forbidden|permission denied|权限不足|没有权限|\b403\b/i.test(raw)) return ERROR_TEXT.forbidden;
   if (/too many|rate limit|too frequent|操作太频繁|\b429\b/i.test(raw)) return ERROR_TEXT.tooMany;

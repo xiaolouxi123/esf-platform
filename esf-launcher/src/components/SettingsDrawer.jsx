@@ -12,8 +12,18 @@ import { errorText } from '../lib/errorText';
  */
 const AVATAR_CHOICES = ['🐉', '🔥', '⚡', '🛡️', '🐒', '🥋', '💫', '👑'];
 
+// 密码策略与 server/src/lib/password.js 保持一致（2026-12-12 打磨）：
+// 之前设置抽屉只校验 8 位，后端要求 10 位 + 三类字符，两边说法不一致。
+const PASSWORD_MIN = 10;
+const passwordClasses = (value) =>
+  [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length;
+
 // 2026-12-09 设置弹层宫格：现有设置项正好 9 个分区，3×3 整除成方阵，不留零头卡片。
 // 每个分区原有的字段与操作一个都不少，只是入口从「顶部胶囊导航」换成「宫格卡片」。
+//
+// 2026-12-12 打磨：宫格卡片补一行「当前状态」，让玩家不进二级页也能看出
+// 哪些还没配好（游戏目录没设、邮箱没绑、2FA 没开）。这是「状态色点 + 一句话」的
+// 做法，不改 3×3 形态，也不新增设置项。
 const SETTING_SECTIONS = [
   { id: 'game', icon: 'map', label: '游戏目录', desc: 'hl.exe 与模组目录' },
   { id: 'conn', icon: 'wifi', label: '平台连接', desc: '后端地址与服务器标识' },
@@ -142,6 +152,90 @@ export default function SettingsDrawer({
   const [activeId, setActiveId] = useState(null);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
+  // 2026-12-12：宫格支持键盘方向键游走（3×3 方阵按列宽换行）
+  // 焦点用独立的 focusId 记，不复用 activeId——activeId 同时决定
+  // 「哪个分区详情可见」，在宫格里改它会让那个分区从底下冒出来。
+  const gridRef = useRef(null);
+  const [focusId, setFocusId] = useState(SETTING_SECTIONS[0].id);
+
+  /**
+   * 每个分区当前的��态摘要：
+   * 只回答「现在配好了吗」，不重复分区里的细节（细节留给二级页）。
+   * ok = 正常；warn = 需要玩家处理；idle = 没有可判定状态。
+   */
+  const sectionStatus = (id) => {
+    switch (id) {
+      case 'game':
+        return draft.hlPath
+          ? { tone: 'ok', text: '已设置游戏目录' }
+          : { tone: 'warn', text: '还没设置游戏目录' };
+      case 'conn':
+        return backend?.ok
+          ? { tone: 'ok', text: `已连接 · v${backend.version || '—'}` }
+          : { tone: 'warn', text: backend?.message || '还没连上平台服务' };
+      case 'sound':
+        return draft.soundEnabled !== false
+          ? { tone: 'ok', text: '界面音效已开启' }
+          : { tone: 'idle', text: '界面音效已静音' };
+      case 'render': {
+        const mode = (RENDER_MODES.find((item) => item.key === (draft.renderMode || 'auto')) || RENDER_MODES[0]).label;
+        const size = Number(draft.renderWidth) > 0 ? `${draft.renderWidth}×${draft.renderHeight}` : '跟随游戏';
+        return { tone: 'ok', text: `${mode} · ${size}` };
+      }
+      case 'look': {
+        const scale = (FONT_SCALES.find((item) => item.key === ui.fontScale) || FONT_SCALES[0]).label;
+        return {
+          tone: 'ok',
+          text: `${scale}字号 · ${ui.reduceMotion ? '减少动效' : '完整动效'}`,
+        };
+      }
+      case 'compat':
+        return draft.compatMode
+          ? { tone: 'ok', text: '兼容模式已开启' }
+          : { tone: 'idle', text: '兼容模式未开启' };
+      case 'security': {
+        if (totp.enabled) return { tone: 'ok', text: '两步验证已开启' };
+        if (boundEmail) return { tone: 'warn', text: '已绑邮箱 · 未开两步验证' };
+        return { tone: 'warn', text: '还没绑邮箱 · 未开两步验证' };
+      }
+      case 'account':
+        return user?.gameName
+          ? { tone: 'ok', text: `昵称 ${user.gameName}` }
+          : { tone: 'warn', text: '还没设置游戏昵称' };
+      case 'about':
+        return { tone: 'ok', text: `v${appInfo?.version || '—'}` };
+      default:
+        return { tone: 'idle', text: '' };
+    }
+  };
+
+  /** 当前打开的分区（详情页标题用） */
+  const activeSection = SETTING_SECTIONS.find((item) => item.id === activeId) || null;
+
+  /** 打开某个分区：宫格 → 详情，并把焦点交给详情页的返回按钮 */
+  const openSection = (id) => {
+    setActiveId(id);
+    setView('section');
+  };
+
+  /** 宫格方向键游走：左右移动一格，上下移动一整行（3 列） */
+  const onGridKeyDown = (event) => {
+    const cols = 3;
+    const index = SETTING_SECTIONS.findIndex((item) => item.id === focusId);
+    const current = index >= 0 ? index : 0;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (current + 1) % SETTING_SECTIONS.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + SETTING_SECTIONS.length) % SETTING_SECTIONS.length;
+    else if (event.key === 'ArrowDown') next = (current + cols) % SETTING_SECTIONS.length;
+    else if (event.key === 'ArrowUp') next = (current - cols + SETTING_SECTIONS.length) % SETTING_SECTIONS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = SETTING_SECTIONS.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    setFocusId(SETTING_SECTIONS[next].id);
+    const node = gridRef.current?.querySelectorAll('.settings-grid-card')[next];
+    node?.focus?.();
+  };
 
   // 关闭走一次出场动画，动画结束才让父级卸载
   const requestClose = () => {
@@ -297,7 +391,16 @@ export default function SettingsDrawer({
 
   const changePassword = async () => {
     if (pwdBusy) return;
-    if (pwd.next.length < 8) return toast?.('新密码至少 8 位', 'error');
+    // 2026-12-12 打磨：这里原来只校验「8 位」，但后端 server/src/lib/password.js
+    // 的策略是「至少 10 位 + 大小写字母/数字/符号中至少三类」。
+    // 玩家在设置里填了 8 位密码，前端放行、后端打回，报的还是一句技术串。
+    // 现在前端按同一套策略先挡一次，并在输入框下写清楚要求。
+    if (pwd.next.length < PASSWORD_MIN) {
+      return toast?.(`新密码至少 ${PASSWORD_MIN} 位`, 'error');
+    }
+    if (passwordClasses(pwd.next) < 3) {
+      return toast?.('新密码需包含大写字母、小写字母、数字、符号中的至少三类', 'error');
+    }
     if (pwd.next !== pwd.confirm) return toast?.('两次输入的新密码不一致', 'error');
     setPwdBusy(true);
     try {
@@ -464,36 +567,69 @@ export default function SettingsDrawer({
       }
     >
           {view === 'grid' ? (
-            <div className="settings-grid" role="group" aria-label="设置分区">
-              {SETTING_SECTIONS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="settings-grid-card"
-                  onClick={() => {
-                    setActiveId(item.id);
-                    setView('section');
-                  }}
-                >
-                  <span className="settings-grid-icon">
-                    <Icon name={item.icon} size={17} />
-                  </span>
-                  <b>{item.label}</b>
-                  <small>{item.desc}</small>
-                </button>
-              ))}
-            </div>
+            <>
+              <p className="settings-grid-lead">共 9 个分区，方向键可以移动，回车进入。</p>
+              <div
+                className="settings-grid"
+                role="group"
+                aria-label="设置分区"
+                ref={gridRef}
+                onKeyDown={onGridKeyDown}
+              >
+                {SETTING_SECTIONS.map((item) => {
+                  const status = sectionStatus(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="settings-grid-card"
+                      onClick={() => openSection(item.id)}
+                      onFocus={() => setFocusId(item.id)}
+                      aria-label={`${item.label}，${item.desc}，${status.text}`}
+                    >
+                      <span className="settings-grid-icon">
+                        <Icon name={item.icon} size={17} />
+                      </span>
+                      <b>{item.label}</b>
+                      <small>{item.desc}</small>
+                      {status.text ? (
+                        <span className={`settings-grid-status is-${status.tone}`}>
+                          <i />
+                          {status.text}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <div className="settings-detail-head">
               <button
                 type="button"
                 className="settings-back"
                 data-act="settings-back"
-                onClick={() => setView('grid')}
+                onClick={() => {
+                  setView('grid');
+                  // 回到宫格时把焦点还给刚进来的那张卡，键盘用户不用从头 Tab 一遍
+                  window.requestAnimationFrame(() => {
+                    const index = SETTING_SECTIONS.findIndex((item) => item.id === activeId);
+                    if (index >= 0) {
+                      setFocusId(SETTING_SECTIONS[index].id);
+                      gridRef.current?.querySelectorAll('.settings-grid-card')[index]?.focus?.();
+                    }
+                  });
+                }}
               >
                 <Icon name="chevronLeft" size={15} />
                 全部设置
               </button>
+              {activeSection ? (
+                <span className="settings-detail-title">
+                  <Icon name={activeSection.icon} size={15} />
+                  {activeSection.label}
+                </span>
+              ) : null}
             </div>
           )}
           
@@ -799,7 +935,7 @@ export default function SettingsDrawer({
                   type="password"
                   value={pwd.next}
                   autoComplete="new-password"
-                  placeholder="至少 8 位"
+                  placeholder={`至少 ${PASSWORD_MIN} 位，含三类字符`}
                   onChange={(e) => setPwd({ ...pwd, next: e.target.value })}
                 />
               </div>

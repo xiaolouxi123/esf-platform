@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import TitleBar from './components/TitleBar';
 import Icon from './components/Icon';
 import Toast from './components/Toast';
@@ -38,12 +38,21 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [inviteRequired, setInviteRequired] = useState(false);
   const [authPage, setAuthPage] = useState('login');
-  const [toast, setToast] = useState(null);
+  // 2026-12-12：提示改成队列。改前只有一条状态，新提示直接把旧的顶掉，
+  // 连续操作时前面的结果会凭空消失；现在最多同时留 3 条，超出的顶掉最旧的。
+  const [toasts, setToasts] = useState([]);
   const [forcePwd, setForcePwd] = useState(null);
 
+  const toastSeq = useRef(0);
   const showToast = useCallback((message, tone = 'ok') => {
     if (tone === 'error') playSfx('error');
-    setToast({ message, tone, at: Date.now() });
+    toastSeq.current += 1;
+    const id = `${Date.now()}-${toastSeq.current}`;
+    setToasts((prev) => [...prev, { id, message, tone, at: Date.now() }].slice(-3));
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   // 悬停与点击的界面音效统一由这一处挂载，组件里不再各点各响
@@ -351,7 +360,7 @@ export default function App() {
       ) : null}
 
       <DialogHost />
-      <Toast toast={toast} onDone={() => setToast(null)} />
+      <Toast toasts={toasts} onDone={dismissToast} />
     </div>
   );
 }

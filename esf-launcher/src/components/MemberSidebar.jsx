@@ -4,6 +4,7 @@ import Avatar from './Avatar';
 import Icon from './Icon';
 import { Pop } from './Overlay';
 import { roleLabel, formatDuration, formatRelative } from '../lib/format';
+import { mapMeta } from '../lib/maps';
 import { DEFAULT_RANKS, normalizeRanks, rankFor } from '../lib/ranks';
 import { playSfx } from '../lib/sfx';
 import { errorText } from '../lib/errorText';
@@ -128,14 +129,20 @@ export default function MemberSidebar({
     setEditingStatus(false);
   };
 
-  /** 成员行状态：优先自定义状态，其次约战/排位/游戏内自动推导 */
+  /**
+   * 成员行状态：优先自定义状态，其次约战/排位/游戏内自动推导。
+   *
+   * 2026-12-12 打磨：原来「游戏中」后面直接跟原始地图代号
+   * （ape_foreshadow / esf_cell_night），玩家看不懂这是哪张图；
+   * 现在走 lib/maps 的中文名，未登记的图也能生成可读名。
+   */
   const activityOf = (member) => {
     if (!member.online) return '离线';
     if (member.statusText) return member.statusText;
     if (member.challenge) {
       const c = member.challenge;
       if (c.status === 'live') {
-        return `约战游戏中 · ${c.mode || '1v1'}${c.map ? ` · ${c.map}` : ''}`;
+        return `约战游戏中 · ${c.mode || '1v1'}${c.map ? ` · ${mapMeta(c.map).name}` : ''}`;
       }
       return c.ready ? '约战中 · 已准备' : '约战中 · 未准备';
     }
@@ -148,7 +155,12 @@ export default function MemberSidebar({
             : '比赛中';
       return `${label} · ${member.ranked.mode}`;
     }
-    if (member.state === 'ingame') return member.serverMap || member.serverName || '游戏中';
+    if (member.state === 'ingame') {
+      // 优先报地图中文名；没有地图再退到服务器名，都没有就说「游戏中」
+      if (member.serverMap) return `游戏中 · ${mapMeta(member.serverMap).name}`;
+      if (member.serverName) return `游戏中 · ${member.serverName}`;
+      return '游戏中';
+    }
     return '在大厅';
   };
 
@@ -504,6 +516,18 @@ export default function MemberSidebar({
   });
   const onlineCount = onlineMembers.length;
   const offlineCount = offlineMembers.length;
+
+  // 2026-12-12 打磨：在线成员的分布小结（在大厅 / 游戏中 / 匹配或约战中）。
+  // 原来头部只有「N 在线 · M 位」两个数，玩家看不出大家都在干什么。
+  const onlineBreakdown = onlineMembers.reduce(
+    (acc, member) => {
+      if (member.challenge || member.ranked) acc.busy += 1;
+      else if (member.state === 'ingame') acc.ingame += 1;
+      else acc.lobby += 1;
+      return acc;
+    },
+    { lobby: 0, ingame: 0, busy: 0 }
+  );
   const searching = Boolean(needle);
   const searchOffline = filtered.some((member) => !member.online);
   const searchResults = [...filtered].sort((a, b) => {
@@ -775,6 +799,29 @@ export default function MemberSidebar({
           <Icon name="settings" size={14} />
         </button>
       </div>
+
+      {onlineCount > 0 ? (
+        <div className="member-breakdown" aria-label="在线成员状态分布">
+          {onlineBreakdown.lobby > 0 ? (
+            <span className="member-breakdown-item is-lobby">
+              <i />
+              在大厅 <b>{onlineBreakdown.lobby}</b>
+            </span>
+          ) : null}
+          {onlineBreakdown.ingame > 0 ? (
+            <span className="member-breakdown-item is-ingame">
+              <i />
+              游戏中 <b>{onlineBreakdown.ingame}</b>
+            </span>
+          ) : null}
+          {onlineBreakdown.busy > 0 ? (
+            <span className="member-breakdown-item is-busy">
+              <i />
+              比赛/约战 <b>{onlineBreakdown.busy}</b>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className={`member-search member-search--v2${keyword ? ' has-value' : ''}`}>
         <Icon name="search" size={14} />
