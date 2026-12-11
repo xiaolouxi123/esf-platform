@@ -1023,6 +1023,7 @@ export default function Lobby({
         coins={coins}
         online={onlineServers.length}
         onOpenSettings={openSettings}
+        appInfo={appInfo}
       />
 
       <div className={`workspace${['servers', 'assets', 'admin', 'ranked', 'challenges', 'plugins'].includes(activePage) ? ' workspace--wide' : ''}${memberCollapsed ? ' workspace--members-collapsed' : ''}`}>

@@ -22184,3 +22184,46 @@ html[data-motion="reduced"] .hero-embers {
 @media (max-width: 860px) {
   .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ============================ 审核版标识（2026-12-11）============================
+   审核版默认连生产后端，顶栏必须常驻一个标识，避免复核时误把生产当真机在改。
+   本地审核（--api-base 指向 127.0.0.1）用琥珀色，连生产用红调。 */
+
+.tb-review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--amber-300);
+  background: var(--amber-100);
+  color: var(--yellow);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.tb-review-badge.is-prod {
+  border-color: var(--crimson-30-160);
+  background: var(--crimson-30-160);
+  color: var(--crimson-230);
+}
+
+/* 登录页同一件事：登录框上方写明当前后端与只读边界 */
+.auth-review-note {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--crimson-30-160);
+  border-radius: 10px;
+  background: var(--crimson-30-160);
+  color: var(--crimson-230);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.auth-review-note b {
+  color: var(--crimson-50);
+  font-weight: 600;
+}

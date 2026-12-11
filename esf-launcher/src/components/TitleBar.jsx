@@ -19,8 +19,14 @@ export default function TitleBar({
   onOpenSettings,
   minimal = false,
   reduceMotion = false,
+  appInfo = null,
 }) {
   const staff = isStaff(user?.role);
+  // 审核版标识：顶栏常驻，提醒这台连的是哪套数据（生产 / 本地）。
+  const reviewOnProd = Boolean(appInfo?.review) && String(appInfo.apiBaseUrl || '').includes('119.29.82.217');
+  const reviewBadge = appInfo?.review
+    ? { text: reviewOnProd ? '审核版 · 生产数据' : '审核版 · 本地', prod: reviewOnProd }
+    : null;
   const brandRef = useRef(null);
   const navRef = useRef(null);
   // 2026-12-09 顶栏神龙动画：顶栏徽章已移除，神龙从品牌文字左缘起画（龙在品牌文字前层），
@@ -150,6 +156,15 @@ export default function TitleBar({
             </span>
           </button>
         )}
+
+        {reviewBadge ? (
+          <span
+            className={`tb-review-badge${reviewBadge.prod ? ' is-prod' : ''}`}
+            title={`审核版：当前后端 ${appInfo.apiBaseUrl || '未知'}；只读复核，不要改生产数据`}
+          >
+            {reviewBadge.text}
+          </span>
+        ) : null}
 
         <div className="win-btns">
           <button

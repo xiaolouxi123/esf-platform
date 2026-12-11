@@ -292,7 +292,7 @@ export default function App() {
         </ErrorBoundary>
       ) : (
         <div className="auth-shell">
-          <TitleBar minimal />
+          <TitleBar minimal appInfo={appInfo} />
           {authPage === 'login' ? (
             <LoginPage
               onLogin={handleLogin}

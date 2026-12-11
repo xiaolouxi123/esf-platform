@@ -16,10 +16,15 @@ const { app, safeStorage } = require('electron');
 // 玩家侧不再出现明文端口，避免登录/令牌在公网裸奔。
 const PLATFORM_API_BASE_URL = 'https://119.29.82.217';
 
-// 2026-12-09：审核版默认连本地开发库（127.0.0.1:3000），审核过程不碰生产。
-// 要连生产必须显式加 --api-base=https://119.29.82.217；
+// 2026-12-11（用户拍板）：审核版默认连生产 https://119.29.82.217 ——
+// 审核时看到的必须就是玩家看到的真实环境。为免复核时误触生产，
+// 界面顶栏常驻「审核版 · 生产数据」标识，登录页也写明当前后端。
+// 要连本机开发库请显式加 --api-base=http://127.0.0.1:3000（或环境变量 ESF_API_BASE）。
 // 正式版（非审核版）默认仍是上面的生产入口，不受影响。
-const REVIEW_DEFAULT_API_BASE_URL = 'http://127.0.0.1:3000';
+const REVIEW_DEFAULT_API_BASE_URL = 'https://119.29.82.217';
+// 审核版上一版（2026-12-09 起）默认连本地开发库，老审核 profile 里存的就是这个地址；
+// 换新审核版时把它改回生产入口，免得旧设置把审核留在本机。
+const REVIEW_LOCAL_API_BASE_URL = 'http://127.0.0.1:3000';
 
 // 历史上出现过的「平台默认地址」。升级时只有还等于这些值的才改写，
 // 玩家手动填过的地址（含自建服务器）原样保留。
@@ -49,7 +54,9 @@ function argValue(name) {
 // 三开时由 dev-3client.ps1 传入，避免每个 slot 手动维护 settings.json：
 // A 用原版目录，B/C 用 dual_<slot>\hl.exe + esf_<slot>。
 const GAME_ROOT = argValue('game-root');
-const API_BASE_OVERRIDE = argValue('api-base');
+// 显式改后端的开关：--api-base=... 优先，其次环境变量 ESF_API_BASE。
+// 这里只放地址，不放任何凭据。
+const API_BASE_OVERRIDE = argValue('api-base') || String(process.env.ESF_API_BASE || '').trim();
 
 const DEFAULT_SETTINGS = {
   hlPath: '',
@@ -98,8 +105,8 @@ function seedTestProfile() {
       hlPath: String(prod.hlPath || ''),
       esfModDir: String(prod.esfModDir || ''),
       localServerKey: String(prod.localServerKey || 'fcx-1v1-1'),
-      // 审核版固定连本地开发库；不复制玩家手填过的地址。
-      apiBaseUrl: IS_REVIEW_BUILD ? REVIEW_DEFAULT_API_BASE_URL : 'http://127.0.0.1:3000',
+      // 审核版固定连生产入口；不复制玩家手填过的地址。
+      apiBaseUrl: IS_REVIEW_BUILD ? REVIEW_DEFAULT_API_BASE_URL : REVIEW_LOCAL_API_BASE_URL,
       updateFeedUrl: '',
       soundEnabled: true,
     };
@@ -171,7 +178,10 @@ function migrateApiBaseUrl(settings) {
   // 保证审核版不主动打生产；真要连生产必须显式 --api-base。
   if (
     IS_REVIEW_BUILD &&
-    (!current || current === PLATFORM_API_BASE_URL || LEGACY_DEFAULT_API_BASE_URLS.includes(current))
+    (!current ||
+      current === PLATFORM_API_BASE_URL ||
+      current === REVIEW_LOCAL_API_BASE_URL ||
+      LEGACY_DEFAULT_API_BASE_URLS.includes(current))
   ) {
     settings.apiBaseUrl = REVIEW_DEFAULT_API_BASE_URL;
     return settings;

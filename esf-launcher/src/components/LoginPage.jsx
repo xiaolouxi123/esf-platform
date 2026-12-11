@@ -174,6 +174,15 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
             <p>使用你的 ESF 账号进入大厅</p>
           </header>
 
+          {appInfo?.review ? (
+            <p className="auth-review-note">
+              审核版：当前连接 <b>{appInfo.apiBaseUrl || '生产服务器'}</b>，
+              {String(appInfo.apiBaseUrl || '').includes('119.29.82.217')
+                ? '看到的是线上真实数据。复核请只做只读操作（看页面、读列表），不要创建对局、下注或改设置。'
+                : '这是本机开发库。要看线上真实效果，请用不带 --api-base 的默认方式启动。'}
+            </p>
+          ) : null}
+
           {notice ? (
             <div className={`notice-strip${noticeOpen ? ' is-open' : ''}`}>
               <Icon name="bell" size={14} />
