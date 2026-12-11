@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-11T18:50:00+08:00
+updated: 2026-12-11T23:45:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -14,7 +14,7 @@ updated: 2026-12-11T18:50:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 启动器线上版本 | **0.6.66**（tag `v0.6.66` → `58b0738`；安装包 134,486,540 B；2026-12-05 18:58 发布；3D 金属段位勋章、大厅保持正式版布局 + 单行公告、系统弹窗换应用内对话框、注册即时校验、键盘焦点与动效统一。**2026-12-11 的服务端发布提交打 tag `v0.6.67`**：客户端代码相对 0.6.66 无改动，217 更新源与 `/api/config` 仍是 0.6.66（公告未改）；该 tag 会触发 GitHub Actions 在公开仓库产出 v0.6.67 安装包，未部署到 217 更新源 |
+| 启动器线上版本 | **0.6.68**（tag `v0.6.68` → `c782d6d`；安装包 129,668,579 B / sha512 `RmGvhy45…TCA==`；**2026-12-11 23:22 已部署到 217 更新源**，`/api/config` 的 `latestVersion` / `downloadUrl` / 公告与 `release_notes` 都是 0.6.68；服务端 bundle 未动，仍是 `v0.6.67` 那次。内容：界面层设计收口（写死色并入设计令牌、大厅与服务器列表类别标签统一为胶囊 + 色点、错误文案统一、弹层无障碍契约修复），另含登录/注册/大厅新背景与主视觉、水晶龙珠徽标、顶栏神龙动画、设置 3×3 宫格弹层、大厅对局 hero 卡（2K 废墟底图 + 少年悟空人像 + 鼠标靠近视差）。**0.6.66 → 0.6.68 差量离线复算通过**（28 个操作，拷贝 120,927,515 B、需下载 8,741,064 B = 6.74%，拼装 sha512 与 `latest.yml` 一致）；**真机自动更新仍待用户实测**（差量还取决于那台机器更新缓存里有没有配套 `installer.exe`，详见 [[launcher-updater]]）。发布记录 `r-20261211-230538-0.6.68-uov`（停服 3 秒）。此前 0.6.66（tag `v0.6.66` → `58b0738`，134,486,540 B，2026-12-05 18:58）已由本次覆盖；`v0.6.67` 的安装包只在 GitHub release，未部署到 217 |
 | 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线；2026-12-11 18:44 按同一流程再次整包部署，main 已推 origin 并打 tag `v0.6.67`**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**两次 migrate 退出码均为 0**）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**2026-12-11 那次的增量**：`server/scripts/migrate.js` 日志落盘改 UTF-8（`7e3c8e8`）在 217 生效，`C:\esf\logs\migrate.log` 已是 UTF-8 无 BOM、数字不再被转码成 `?`；预检逐文件哈希对比显示线上 103 个文件与仓库字节不一致（`core.autocrlf=true` 的换行差异，内容差异只有 `migrate.js`），整包覆盖后与 main 逐字节一致。**跑后核对通过（2026-12-11 18:44）**：`schema_migrations` 36 条、基表 57 张、3 个存储过程 `last_altered=18:44:36`（重建）、`uk_game_name` non_unique=0、`idx_rmp_user` 在、昵称查重 0 行、已结束未结算押注 0 行、超时未关约战房 0 行、`play_sessions_30m=0`；对外 `/api/health` `ok=true db=up`、`/api/config` 与 `/updates/latest.yml` 仍是 0.6.66（**公告未改**）。备份留档：`C:\esf\backups\esf_platform-pre-release-20261211-184421.sql`（890,687 B）、`server-src-pre-release-20261211-184421.zip`（372,498 B）、`env-20261211-184421.bak`（3,540 B）、`C:\esf\server-bundles\esf-server-bundle-20261211-184421.zip`（103 文件 / 208,627 B / sha256 `69db3ab3…e8a`）；**回滚** = 杀 3000 端口 → `Expand-Archive server-src-pre-release-20261211-184421.zip -DestinationPath C:\esf\server -Force` → `schtasks /run /tn ESFAPI`（本次无新迁移，DB 无需回滚；2026-12-10 那次的备份 `esf_platform-pre-release-20261210-000213.sql` / `server-src-pre-release-20261210-000213.zip` 仍在原处）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq` 停服 67 秒；`r-20261211-184801-0.6.67-wfs` 停服 9 秒，operator 均为 `bunny`）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
 | AMXX 插件 | **0.70**（0.69 的全部行为 + 排位/擂台对 `purpose=spectate` 放行）；已应用到 114 两台游戏服，`fcx-1v1-1` 心跳 2026-12-05 12:45:20 上报 0.70 |
 | 更新源 | https://119.29.82.217/updates/ |
@@ -115,3 +115,4 @@ updated: 2026-12-11T18:50:00+08:00
     彻底修法（去掉文件里的库名，或让 migrate 每个文件前强制 `USE` 回 `env.db.name`）属产品代码改动，
     按「每批只改计划范围内的事」的约定并入下一批硬伤批次，本轮只记 KB。
 
+20. **0.6.68 客户端已上线（2026-12-11 23:22），真机自动更新待实测**：只发了客户端（服务端 bundle 仍是 `v0.6.67` 那次，未重建、未迁移）。0.6.66 → 0.6.68 的差量已离线复算通过（需下载 8,741,064 B = 6.74%），但真机能否走差量取决于该机器更新缓存里有没有配套的 `installer.exe`（没有就回落 129 MB 全量）——**需用户在一台 0.6.66 真机上实测「检查更新 → 下载 → 立即重启安装」**。另：main push 的 CI 工作流（run 48807467348）失败原因未查，不阻塞 tag 触发的 release。

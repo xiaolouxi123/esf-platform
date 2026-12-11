@@ -177,6 +177,32 @@ function appendRecord(file, rec) {
  * 子命令
  * ------------------------------------------------------------------ */
 
+// 协调侧耗时（coordinationSec）与尝试次数（attempts）：start / finish / patch 共用同一套入参校验。
+// 口径：coordinationSec = 从用户口令到本次发布收尾的端到端墙钟 − 部署脚本执行时长；
+//       attempts = 本次发布对生产执行部署脚本的尝试次数（含失败重跑）。
+function applyCoordinationFlags(rec, flags) {
+  if (flags['coordination-sec'] !== undefined) {
+    const n = Number(flags['coordination-sec']);
+    if (!Number.isFinite(n) || n < 0) die('--coordination-sec 必须是非负数字');
+    rec.coordinationSec = n;
+  }
+  if (flags['coordination-source'] !== undefined) {
+    const s = String(flags['coordination-source']).trim();
+    if (!S.SOURCES.includes(s)) die('--coordination-source 必须是 ' + S.SOURCES.join(' / ') + ' 之一');
+    rec.coordinationSource = s;
+  }
+  if (typeof flags['coordination-note'] === 'string') rec.coordinationNote = flags['coordination-note'].trim();
+  if (flags.attempts !== undefined) {
+    const n = Number(flags.attempts);
+    if (!Number.isInteger(n) || n < 1) die('--attempts 必须是 >= 1 的整数');
+    rec.attempts = n;
+  }
+  if (typeof flags['attempts-note'] === 'string') rec.attemptsNote = flags['attempts-note'].trim();
+  if (rec.coordinationSec !== undefined && rec.coordinationSource === undefined) {
+    die('给了 --coordination-sec 就必须同时给 --coordination-source（' + S.SOURCES.join(' / ') + '）');
+  }
+}
+
 function cmdStart(flags) {
   const paths = ctxOf(flags);
   const version = flags.version;
@@ -211,6 +237,7 @@ function cmdStart(flags) {
   }
   if (typeof flags['tier-basis'] === 'string') rec.tierBasis = flags['tier-basis'].trim();
   if (typeof flags.note === 'string') rec.note = flags.note.trim();
+  applyCoordinationFlags(rec, flags);
   savePending(paths, rec);
   console.log('已创建发布记录 ' + id);
   console.log('  版本: ' + rec.version);
@@ -470,6 +497,7 @@ function cmdFinish(positional, flags) {
   const rec = readPending(paths, id);
   rec.endedAt = typeof flags['ended-at'] === 'string' ? flags['ended-at'] : NOW();
   rec.status = status;
+  applyCoordinationFlags(rec, flags);
   for (const st of rec.stages) {
     if (st.endedAt == null) {
       st.endedAt = rec.endedAt;
@@ -524,6 +552,58 @@ function cmdFinish(positional, flags) {
     /* 忽略 */
   }
   console.log('已完成 ' + id + '（' + status + '），已写入 ' + paths.records);
+  return 0;
+}
+
+// patch：给「已经 finish 写进 releases.jsonl」的记录就地补录协调侧耗时 / 尝试次数。
+// 仍然是一行一条：只重写目标那一行，其余行原样保留（不重新序列化、不改行尾）。
+function cmdPatch(positional, flags) {
+  const paths = ctxOf(flags);
+  const vocab = S.loadVocabulary(paths.vocab);
+  const id = positional[0];
+  if (!id) {
+    die('用法: patch <id> [--coordination-sec <秒> --coordination-source auto|manual] [--coordination-note <依据>]'
+      + ' [--attempts <次数>] [--attempts-note <依据>]');
+  }
+  let raw = '';
+  try {
+    raw = fs.readFileSync(paths.records, 'utf8');
+  } catch (err) {
+    die('记录文件不存在或读不到：' + paths.records);
+  }
+  const eol = raw.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
+  const lines = raw.split(/\r?\n/);
+  let hit = -1;
+  let rec = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (err) {
+      die('记录文件第 ' + (i + 1) + ' 行不是合法 JSON，先修好再 patch');
+    }
+    if (parsed && parsed.id === id) {
+      if (hit >= 0) die('记录文件里有两条 id=' + id + ' 的记录，先去重再 patch');
+      hit = i;
+      rec = parsed;
+    }
+  }
+  if (hit < 0) die('记录文件里找不到 id=' + id + '（patch 只改已写进 releases.jsonl 的记录）');
+  applyCoordinationFlags(rec, flags);
+  const errs = S.validateRecord(rec, vocab);
+  if (errs.length) {
+    console.error('[release-log] 补录后记录不合法，未写回 releases.jsonl：');
+    errs.forEach((e) => console.error('  - ' + e));
+    process.exit(1);
+  }
+  lines[hit] = JSON.stringify(rec);
+  fs.writeFileSync(paths.records, lines.join(eol), 'utf8');
+  console.log('已就地补录 ' + id + '（仍是 一行一条，未新增记录）：'
+    + (rec.coordinationSec === undefined ? '协调侧耗时 未填' : 'coordinationSec=' + rec.coordinationSec
+      + '（' + rec.coordinationSource + '）')
+    + '；' + (rec.attempts === undefined ? '尝试次数 未填' : 'attempts=' + rec.attempts));
   return 0;
 }
 
@@ -937,6 +1017,61 @@ function buildAnalysis(records, opts) {
     risks.push('停服时长占比偏高，风险集中在停服期，建议安排值班盯服');
   }
 
+  // 协调侧耗时与尝试次数（2026-12-11 新增维度）：缺字段不算错，但缺的记录不参与统计，
+  // 报告里必须写明「无法分析」，绝不用 0 或平均值顶替。
+  const coordAll = [];
+  const coordAuto = [];
+  const coordManual = [];
+  const coordMissing = [];
+  const coordRows = [];
+  const attemptsAll = [];
+  const attemptsMissing = [];
+  const attemptsRows = [];
+  valid.forEach((rec) => {
+    if (Number.isFinite(rec.coordinationSec)) {
+      coordAll.push(rec.coordinationSec);
+      if (rec.coordinationSource === 'auto') coordAuto.push(rec.coordinationSec);
+      else if (rec.coordinationSource === 'manual') coordManual.push(rec.coordinationSec);
+      coordRows.push({
+        id: rec.id,
+        version: rec.version,
+        sec: rec.coordinationSec,
+        source: rec.coordinationSource || '',
+        note: rec.coordinationNote || '',
+      });
+    } else {
+      coordMissing.push({ id: rec.id, version: rec.version });
+    }
+    if (Number.isInteger(rec.attempts) && rec.attempts >= 1) {
+      attemptsAll.push(rec.attempts);
+      attemptsRows.push({
+        id: rec.id,
+        version: rec.version,
+        attempts: rec.attempts,
+        note: rec.attemptsNote || '',
+      });
+    } else {
+      attemptsMissing.push({ id: rec.id, version: rec.version });
+    }
+  });
+  const attemptsDistMap = new Map();
+  attemptsAll.forEach((n) => attemptsDistMap.set(n, (attemptsDistMap.get(n) || 0) + 1));
+  const coordination = {
+    all: stats(coordAll),
+    auto: stats(coordAuto),
+    manual: stats(coordManual),
+    missing: coordMissing,
+    rows: coordRows,
+    insufficient: coordAll.length < 5,
+  };
+  const attemptsStat = {
+    all: stats(attemptsAll),
+    missing: attemptsMissing,
+    rows: attemptsRows,
+    insufficient: attemptsAll.length < 5,
+    dist: [...attemptsDistMap.entries()].map(([n, c]) => ({ attempts: n, records: c })).sort((x, y) => x.attempts - y.attempts),
+    firstTryRate: attemptsAll.length ? attemptsAll.filter((n) => n === 1).length / attemptsAll.length : null,
+  };
   // 分档（更新难度 / 运维评级）：由记录里的 updateTier 字段决定，缺档不猜。
   const tierGroups = { small: [], medium: [], large: [] };
   const untiered = [];
@@ -1149,6 +1284,8 @@ function buildAnalysis(records, opts) {
     sizeBuckets: sizeBuckets,
     scaleRecordCount: scaleRecordCount,
     unexpected: unexpected,
+    coordination: coordination,
+    attempts: attemptsStat,
     downtimeShare: downtimeShare,
     onlineKnownRecords: onlineKnownRecords,
     slowExcluded: slowExcluded,
@@ -1539,6 +1676,82 @@ function renderReport(a) {
     L.push('（所有记录都已分档。）');
   }
   L.push('');
+  L.push('## 11. 协调侧耗时与尝试次数');
+  L.push('');
+  L.push('口径：`coordinationSec` = 从用户口令到本次发布收尾的端到端墙钟 − 部署脚本执行时长'
+    + '（协调侧：派发 / 等待 / 重派 / 收尾）；`attempts` = 本次发布对生产执行部署脚本的尝试次数（含失败重跑）。'
+    + '两个字段都是可选的：缺字段不算错，但缺的记录不参与统计，工具不编造、不用 0 顶替。');
+  L.push('');
+  const coord = a.coordination;
+  if (!coord.all.n) {
+    L.push('### 11.1 协调侧耗时');
+    L.push('');
+    L.push('- **无法分析**：' + a.sampleSize + ' 条记录里没有一条带 coordinationSec 字段，工具不给数字。'
+      + '补录用 `patch <id> --coordination-sec <秒> --coordination-source manual --coordination-note "<依据>"`。');
+    L.push('');
+  } else {
+    L.push('### 11.1 协调侧耗时' + (coord.insufficient ? '（样本不足，仅描述统计）' : ''));
+    L.push('');
+    L.push('| 指标 | n | 平均 | 中位 | P90 | 最大 |');
+    L.push('|---|---|---|---|---|---|');
+    [['全部', coord.all], ['来源 auto', coord.auto], ['来源 manual', coord.manual]].forEach((pair) => {
+      const s = pair[1];
+      L.push('| ' + pair[0] + ' | ' + s.n + ' | ' + fmtDur(s.avg) + ' | ' + fmtDur(s.median)
+        + ' | ' + fmtDur(s.p90) + ' | ' + fmtDur(s.max) + ' |');
+    });
+    L.push('');
+    L.push('- auto 与 manual 分开计数：协调侧时间线通常只能人工补填（manual），与自动打点的实测值不混算。');
+    if (coord.insufficient) {
+      L.push('- **样本不足**：只有 ' + coord.all.n + ' 条记录带该字段（少于 5 条），只给描述统计，不做任何外推。');
+    }
+    if (coord.missing.length) {
+      L.push('- 缺 coordinationSec 的记录（不参与统计，共 ' + coord.missing.length + ' 条）：'
+        + coord.missing.map((r) => r.id).join('、') + '。');
+    }
+    L.push('');
+    L.push('| 记录 | 版本 | 协调侧耗时 | 来源 | 依据 |');
+    L.push('|---|---|---|---|---|');
+    coord.rows.forEach((r) => {
+      L.push('| ' + r.id + ' | ' + r.version + ' | ' + fmtDur(r.sec) + ' | ' + (r.source || '—')
+        + ' | ' + (r.note || '—') + ' |');
+    });
+    L.push('');
+  }
+
+  const att = a.attempts;
+  const num2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
+  if (!att.all.n) {
+    L.push('### 11.2 尝试次数');
+    L.push('');
+    L.push('- **无法分析**：' + a.sampleSize + ' 条记录里没有一条带 attempts 字段，工具不给数字。'
+      + '补录用 `patch <id> --attempts <次数> --attempts-note "<依据>"`。');
+    L.push('');
+  } else {
+    L.push('### 11.2 尝试次数' + (att.insufficient ? '（样本不足，仅描述统计）' : ''));
+    L.push('');
+    L.push('| 指标 | n | 平均 | 中位 | P90 | 最大 |');
+    L.push('|---|---|---|---|---|---|');
+    L.push('| 全部 | ' + att.all.n + ' | ' + num2(att.all.avg) + ' | ' + num2(att.all.median)
+      + ' | ' + num2(att.all.p90) + ' | ' + num2(att.all.max) + ' |');
+    L.push('');
+    L.push('- 分布：' + att.dist.map((d) => d.attempts + ' 次 × ' + d.records + ' 条').join('，') + '。');
+    L.push('- 一次就成功的记录占比：' + pct(att.firstTryRate) + '。');
+    if (att.insufficient) {
+      L.push('- **样本不足**：只有 ' + att.all.n + ' 条记录带该字段（少于 5 条），只给描述统计，不做任何外推。');
+    }
+    if (att.missing.length) {
+      L.push('- 缺 attempts 的记录（不参与统计，共 ' + att.missing.length + ' 条）：'
+        + att.missing.map((r) => r.id).join('、') + '。');
+    }
+    L.push('');
+    L.push('| 记录 | 版本 | 尝试次数 | 依据 |');
+    L.push('|---|---|---|---|');
+    att.rows.forEach((r) => {
+      L.push('| ' + r.id + ' | ' + r.version + ' | ' + r.attempts + ' | ' + (r.note || '—') + ' |');
+    });
+    L.push('');
+  }
+
   L.push('---');
   L.push('');
   L.push('记录格式校验：node scripts/check-release-log.cjs');
@@ -1611,6 +1824,21 @@ function cmdAnalyze(flags) {
     console.log('  未分档：' + a.untiered.length + ' 条（缺 updateTier，无法分档）：'
       + a.untiered.map((r) => r.id).join('、'));
   }
+  if (a.coordination.all.n) {
+    console.log('协调侧耗时：n=' + a.coordination.all.n + ' 平均 ' + fmtDur(a.coordination.all.avg)
+      + ' 中位 ' + fmtDur(a.coordination.all.median) + '（auto ' + a.coordination.auto.n
+      + ' / manual ' + a.coordination.manual.n + '）'
+      + (a.coordination.insufficient ? '（样本不足）' : ''));
+  } else {
+    console.log('协调侧耗时：无法分析（没有记录带 coordinationSec 字段）');
+  }
+  if (a.attempts.all.n) {
+    console.log('尝试次数：n=' + a.attempts.all.n + ' 平均 ' + a.attempts.all.avg.toFixed(2)
+      + ' 中位 ' + a.attempts.all.median + ' 最大 ' + a.attempts.all.max
+      + (a.attempts.insufficient ? '（样本不足）' : ''));
+  } else {
+    console.log('尝试次数：无法分析（没有记录带 attempts 字段）');
+  }
   console.log('报告已写入：' + outFile);
   return 0;
 }
@@ -1620,12 +1848,16 @@ const HELP = [
   '',
   '  start   --version <ver> [--content <描述>...] [--env prod] [--operator <人>] [--online-at-start true|false]',
   '          [--update-tier small|medium|large] [--tier-basis <定档依据>] [--note <备注>]',
+  '          [--coordination-sec <秒> --coordination-source auto|manual] [--coordination-note <依据>] [--attempts <次数>] [--attempts-note <依据>]',
   '  stage   <id> <阶段> [--end | --duration-sec <秒>]',
   '          补录历史发布：--duration-sec <秒> --started-at <时刻> --ended-at <时刻>（保留真实起止时间，finish 不再归位）',
   '  run     <id> --stage <阶段> -- <命令>',
   '  pain    <id> --stage <阶段> --code <code> --title <标题> --severity <blocker|high|low> [--cost-sec <秒>] [--resolution <处理>] [--resolved true|false] [--category <分类>]',
   '  fail    <id> --stage <阶段> --reason <原因> --error <报错> --handling <处理> --result <结果> [--cost-sec <秒>]',
   '  finish  <id> --status <success|partial|failed> [--downtime-sec <秒>]',
+  '          [--coordination-sec <秒> --coordination-source auto|manual] [--coordination-note <依据>] [--attempts <次数>] [--attempts-note <依据>]',
+  '  patch   <id> [--coordination-sec <秒> --coordination-source auto|manual] [--coordination-note <依据>] [--attempts <次数>] [--attempts-note <依据>]',
+  '          给已写进 releases.jsonl 的记录就地补录协调侧耗时 / 尝试次数（仍是一行一条，不新增记录）',
   '  list    [--last <N>]',
   '  analyze [--last <N>] [--out <报告路径>]',
   '',
@@ -1653,6 +1885,7 @@ function main(argv) {
     case 'pain': return cmdPain(positional, flags);
     case 'fail': return cmdFail(positional, flags);
     case 'finish': return cmdFinish(positional, flags);
+    case 'patch': return cmdPatch(positional, flags);
     case 'list': return cmdList(flags);
     case 'analyze': return cmdAnalyze(flags);
     default:

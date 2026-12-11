@@ -2,7 +2,7 @@
 title: 发布流程记录与发布时间优化
 category: decision
 tags: [release, timing, analysis, process]
-updated: 2026-12-10T01:35:00+08:00
+updated: 2026-12-11T20:20:00+08:00
 ---
 
 # 发布流程记录与发布时间优化
@@ -53,7 +53,12 @@ updated: 2026-12-10T01:35:00+08:00
   ],
   "updateTier": "large",
   "tierBasis": "定档依据：新增 053/054 迁移 + 重建 3 个存储过程",
-  "note": "本次发布的口径说明"
+  "note": "本次发布的口径说明",
+  "coordinationSec": 109781,
+  "coordinationSource": "manual",
+  "coordinationNote": "协调侧耗时的依据",
+  "attempts": 3,
+  "attemptsNote": "尝试次数的依据"
 }
 ```
 
@@ -65,6 +70,8 @@ updated: 2026-12-10T01:35:00+08:00
 - `tierBasis`（可选）：定档依据（为什么算这一档），报告里逐条列出。
 - `note`（可选）：这次发布的口径说明（例如停服与停服窗口口径不同），报告与记录里都带。
 - 阶段上的 `timeSource=explicit`：补录历史发布时补录者直接给了真实起止时刻，`finish` 不再改写它。
+- `coordinationSec` / `coordinationSource` / `coordinationNote`（可选）：协调侧耗时、来源与依据，见下节。
+- `attempts` / `attemptsNote`（可选）：尝试次数与依据，见下节。
 
 ## 更新难度分档（small / medium / large）
 
@@ -84,6 +91,29 @@ updated: 2026-12-10T01:35:00+08:00
 
 - 分档不放松样本口径：**任一档样本少于 5 条时，该档只给描述统计，不给具体窗口推荐。**
 - 三档由**同一条记录**驱动：一条记录定一档，统计与报告都从这一条记录出发，不另开台账。
+
+## 协调侧耗时与尝试次数（2026-12-11 用户拍板新增）
+
+口径：
+
+- `coordinationSec` = 从用户口令到本次发布收尾的端到端墙钟 − 部署脚本执行时长（协调侧：派发 / 等待 / 重派 / 收尾）。
+- `coordinationSource` = `auto` / `manual`，**给了 `coordinationSec` 就必须给来源**（与阶段耗时同一约定，统计时分开看）。
+- `coordinationNote` = 依据说明（例如下面这次写的是复盘文档的时间账）。
+- `attempts` = 本次发布对生产执行部署脚本的尝试次数（含失败重跑），必须是不小于 1 的整数。
+- `attemptsNote` = 依据说明。
+
+写法（`start` / `finish` 都能给；已写进 `releases.jsonl` 的记录用 `patch` 就地补录）：
+
+```powershell
+node scripts\release-log.cjs start --version 0.6.68 --content "..." --coordination-sec 109781 --coordination-source manual --coordination-note "<依据>" --attempts 3 --attempts-note "<依据>"
+node scripts\release-log.cjs finish <id> --status success --downtime-sec 9
+node scripts\release-log.cjs patch <id> --coordination-sec 109781 --coordination-source manual --coordination-note "<依据>" --attempts 3 --attempts-note "<依据>"
+```
+
+- `patch` 只改目标那一行，仍是**一行一条**，不新增记录、不重排其余行；补录后先过 schema 校验，不合法就不写回。
+- **缺字段不算错**（旧记录没有这两个字段），但缺的记录**不参与统计**：analyze 的报告第 11 节会写明「无法分析」并列出缺字段的记录 id，工具不编造、不用 0 顶替。
+- 有数据时报告第 11 节给：协调侧耗时的 n / 平均 / 中位 / P90 / 最大（auto 与 manual 分开计数）、逐条记录的值与依据；尝试次数的 n / 平均 / 中位 / P90 / 最大、分布与一次成功率、逐条记录的值与依据。带该字段的记录少于 5 条时标注「样本不足，仅描述统计」。
+- 守门：`coordinationSec` 必须是非负数字且带合法来源；`attempts` 必须是 >= 1 的整数；两个 note 必须是字符串。
 
 ## 补录历史发布：时间戳口径
 
