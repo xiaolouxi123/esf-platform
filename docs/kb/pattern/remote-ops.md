@@ -2,7 +2,7 @@
 title: 远程运维手法与 PowerShell 陷阱
 category: pattern
 tags: [remote, winrm, rdp, powershell]
-updated: 2026-12-11T20:20:00+08:00
+updated: 2026-12-11T23:35:00+08:00
 ---
 
 # 远程运维
@@ -42,6 +42,16 @@ updated: 2026-12-11T20:20:00+08:00
 - 被 gitignore 的 `.run/deploy-server-bundle.ps1` **不应再有独立逻辑**：改成转发到仓库脚本（或删除后直接调用仓库脚本）。否则参数修复会再次只落在无版本留痕的文件里（2026-12-11 复盘记录的回归风险）。
 - 已固化进仓库脚本的陷阱：`New-PSSession` 的超时用 `New-PSSessionOption -OperationTimeout / -IdleTimeout / -OpenTimeout`（`New-PSSession` 没有 `-OperationTimeoutSec`）。
 
+## 217 客户端更新部署（操作侧脚本）
+
+- **唯一来源：仓库跟踪的 `deploy/deploy-client-update.ps1`**（2026-12-11 新增）。流程 PRECHECK → BACKUP → ASSETS → ENV → SETTINGS → STOP → START → VERIFY（远端 + 公网）。
+- 范围：只发客户端。拷三个资产到 `C:\esf\updates`（旧文件全留）、改 `C:\esf\server\.env` 的 `LATEST_VERSION` / `DOWNLOAD_URL` / `RELEASE_NOTES`、写 `platform_settings` 四行（`release_latest_version` / `release_notes` / `release_download_url` / `notice`）、重启 API。**不重建、不上传、不迁移服务端 bundle；除 `.env` 外不碰 `C:\esf\server` 任何文件。**
+- 凭据读取与 `deploy/deploy-server-bundle.ps1` 完全一致（Windows 凭据管理器 `esf-deploy-217`，4 种类型/名字组合，缺失即 exit 2，口令不落日志）。
+- 公告文本用 `-NotesFile` 传 UTF-8 文件；脚本转 base64 传给远端 node，远端解码后写库；`.env` 里的 `RELEASE_NOTES` 压成单行（`; ` 连接），避免多行破坏 dotenv 解析。
+- 落库用的 node 脚本写到远端 `%TEMP%\esf-release-settings-<stamp>.js`（**不放 `C:\esf\server`，更不能放 `C:\esf\updates`——后者是公网可下载目录**），跑完即删；改前先把四行旧值备份到 `C:\esf\backups\platform_settings-<stamp>.json`，`.env` 备份到 `C:\esf\backups\env-<stamp>.bak`。
+- `-SelfCheck` 只做本地校验（凭据、三个资产、latest.yml 版本、installer sha512、blockmap gzip、公告文本），不建 WinRM 会话。
+- 公网复核用 `HttpWebRequest`（带 `Cache-Control: no-cache` + `?t=<epoch>` 破缓存）取 latest.yml 原始字节与本地比 sha256，再做 HEAD / `AddRange(0,99)` / `/api/config`。
+
 ## PowerShell 5.1 陷阱（踩过的坑）
 
 1. **UTF-8 脚本被按 ANSI/GBK 读**：中文变量会变成乱码/解析错误。
@@ -53,3 +63,6 @@ updated: 2026-12-11T20:20:00+08:00
 4. `npm` 用 `npm.cmd`；`npm.ps1` 被执行策略拦。
 5. `Start-Job` 的结果跨 `pwsh` 调用不存在，别指望"后台作业"能跨命令存活。
 6. `schtasks /end` 不会杀掉 node 进程；要按端口杀（`Get-NetTCPConnection -LocalPort 3000`）。
+7. **`Start-Job -ArgumentList` 传数组会被压成一个字符串**：子作业里 `[string[]]$UrlList` 收到的是空格连接的整串，curl 直接 `exit 3 URL malformed`。要并行拉分块别用 `Start-Job`，用 `Start-Process -FilePath curl.exe -PassThru` 起多个进程再 `WaitForExit()`，或把数组 `-join` 成字符串传进去再 `-split`。
+8. **NSIS 安装包不用装也能解**：`C:\Users\<用户>\AppData\Local\electron-builder\Cache\7zip@1.0.0\7zip-win-x64-*\bin\7za.exe`（electron-builder 缓存里的 7-Zip 24.09）能直接把 `ESF-Platform-Setup-<ver>.exe` 当 7z 打开，解出 `resources\app.asar` 与 `ESF 平台.exe`；本机没有独立安装的 7-Zip。
+9. **在 `tools.bash` 里用 JS 拼多行 PowerShell（含 `@()` 数组字面量与 `+` 续行）会被解析坏**；改成先用 `tools.write` 写 `.run\*.ps1` 再 `-File` 执行。

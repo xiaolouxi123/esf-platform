@@ -2,7 +2,7 @@
 title: 启动器自动更新与版本策略
 category: decision
 tags: [launcher, updater, electron-builder, blockmap, release]
-updated: 2026-11-30T06:40:00+08:00
+updated: 2026-12-11T23:35:00+08:00
 ---
 
 # 启动器自动更新
@@ -35,6 +35,14 @@ updated: 2026-11-30T06:40:00+08:00
 - 分块是 Rabin 内容定义分块：min 8192 / avg 16384 / max 32768，window 64。
 - 差量是否正确的判据：用 electron-updater 的 `downloadPlanBuilder.computeOperations` 复算，拼装结果 sha512 必须等于 `latest.yml` 的 `sha512`。
 - 历史基线：0.4.8→0.4.9 下载 7,016,677 B；0.4.9→0.4.10 下载 3,283,667 B。新版本不要拿旧数字当承诺，按实际 blockmap 复算。
+
+- **差量实际怎么走（2026-12-11 按 0.6.68 产物核实）**：本项目是完整 NSIS 包（`nsis` 目标、没开 `webInstaller`），所以走 `AppUpdater.differentialDownloadInstaller` + `GenericDifferentialDownloader`，**不是** `FileWithEmbeddedBlockMapDifferentialDownloader`（那条是 nsis-web 用的：读安装包尾部内嵌 blockmap + 缓存里的 `package.7z`）。
+  - 新旧 blockmap 都按更新源解析：`Provider.getBlockMapFiles` 用 `<exeUrl>.blockmap` 取新版，再把 URL 里的新版本号换成**本机当前版本号**取旧版（`https://119.29.82.217/updates/ESF-Platform-Setup-<旧版本>.exe.blockmap`）。所以**更新源必须留着历史 blockmap**，缺一个旧版就必然全量。
+  - 旧 blockmap 先读本机 `%LOCALAPPDATA%\<app>-updater\current.blockmap`，没有才去下载；**旧安装包只从本机缓存 `%LOCALAPPDATA%\<app>-updater\installer.exe` 读**，没有这个文件（这台机器从没经更新器下过包）就整段回落全量，日志写 `Cannot download differentially, fallback to full download`。
+  - 因此「服务端把新旧 blockmap 都备好」只是必要条件：**真机能否差量，还取决于那台机器的更新缓存里有没有配套的 `installer.exe`**。
+  - `latest.yml` 里**不需要** `blockMapSize`（那是 nsis-web 才用的字段）。
+- **复算判据的一个坑**：`DIFFERENTIAL_DOWNLOAD_PLAN_BUILDER_VALIDATE_RANGES=true` 这个可选开关会对 COPY 操作在**旧文件空间**的重叠误报（同一段旧字节被多个新块复用是合法的），报 `operation ... overlaps previous operation`。生产环境不启用它，复算时也不要开；判据仍是「拼装结果 sha512 == `latest.yml` 的 sha512」。
+- **0.6.66 → 0.6.68 离线复算（2026-12-11）**：blockmap 版本两边都是 2；28 个操作（15 拷贝 + 13 下载），拷贝 120,927,515 B、需下载 **8,741,064 B（6.74%）**，拼装 sha512 与 `latest.yml` 完全一致。真机是否真的走差量仍待用户实测。
 
 ## 更新缓存自校验
 
