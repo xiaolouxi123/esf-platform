@@ -14,6 +14,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { readCredentials } = require('./credentials.cjs');
 
 function argValue(name, fallback = '') {
   const prefix = `--${name}=`;
@@ -28,9 +29,8 @@ const PORT = Number(argValue('port', '9345')) || 9345;
    用法：node scripts/check-tag-align.cjs --api-base=http://127.0.0.1:3020 */
 const API_BASE = argValue('api-base', '');
 /* 演示账号口令不写在本仓库里（用户 2026-12-09 决定：不记录、不复述任何密码明文）。
-   用环境变量传进来：ESF_TEST_USER / ESF_TEST_PASS。 */
-const USER = process.env.ESF_TEST_USER || '';
-const PASS = process.env.ESF_TEST_PASS || '';
+   统一从环境变量读：ESF_TEST_USER / ESF_TEST_PASS，缺了就报错退出。 */
+const { user: USER, pass: PASS } = readCredentials();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PROBE = `
@@ -132,7 +132,6 @@ async function main() {
     await sleep(1500);
     const hasAuth = await evaluate("Boolean(document.querySelector('.auth-card input'))");
     if (hasAuth) {
-      if (!USER || !PASS) throw new Error('需要 ESF_TEST_USER / ESF_TEST_PASS 环境变量（演示账号口令不写进仓库）');
       await evaluate(`(() => {
         const inputs = document.querySelectorAll('.auth-card input');
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;

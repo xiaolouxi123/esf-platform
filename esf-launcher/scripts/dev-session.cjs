@@ -5,10 +5,13 @@
  *
  * 用法：node scripts/dev-session.cjs --port=9333 --slot=chk [--api-base=http://127.0.0.1:3020]
  * 起来后打印 {"ready":true}，按 Ctrl+C 结束。
+ *
+ * 演示账号凭据从环境变量读（ESF_TEST_USER / ESF_TEST_PASS），仓库里不存口令明文。
  */
 const http = require('http');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { readCredentials } = require('./credentials.cjs');
 
 function argValue(name, fallback = '') {
   const prefix = `--${name}=`;
@@ -18,8 +21,7 @@ function argValue(name, fallback = '') {
 
 const PORT = Number(argValue('port', '9333')) || 9333;
 const SLOT = argValue('slot', 'chk');
-const USER = argValue('user', 'wukong');
-const PASS = argValue('pass', 'DevPass_2026!');
+const { user: USER, pass: PASS } = readCredentials({ user: argValue('user', '') });
 /* 可选：把实例指向别的本地 API（演示库副本等） */
 const API_BASE = argValue('api-base', '');
 const ROOT = path.resolve(__dirname, '..');

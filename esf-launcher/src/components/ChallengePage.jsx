@@ -39,10 +39,12 @@ function playerLabel(player) {
 }
 
 /**
- * 弹层共用的焦点管理：Tab 循环、打开时聚焦、关闭后回到触发按钮。
- * Esc 关闭与点遮罩关闭统一交给 Sheet 原语，这里不再重复注册键盘监听。
+ * 弹层共用的键盘与焦点管理：Esc 关闭、Tab 循环、打开时聚焦、关闭后回到触发按钮。
+ *
+ * Esc 由这里统一处理（配合 Sheet 的 manageEscape={false}），两层不重复监听同一按键；
+ * 焦点陷阱挂在 Sheet 的 dialog 元素上（dialogRef），关闭按钮也在陷阱范围内。
  */
-function useDialogFocus(open, dialogRef, returnRef) {
+function useDialogFocus(open, close, dialogRef, returnRef) {
   useEffect(() => {
     if (!open) return undefined;
     const bodyOverflow = document.body.style.overflow;
@@ -52,6 +54,11 @@ function useDialogFocus(open, dialogRef, returnRef) {
       (preferred || dialogRef.current)?.focus?.();
     }, 0);
     const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close?.();
+        return;
+      }
       if (event.key !== 'Tab') return;
       const focusable = dialogRef.current?.querySelectorAll(
         'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
@@ -76,7 +83,7 @@ function useDialogFocus(open, dialogRef, returnRef) {
       returnRef.current = null;
       window.setTimeout(() => target?.focus?.(), 0);
     };
-  }, [open, dialogRef, returnRef]);
+  }, [open, close, dialogRef, returnRef]);
 }
 
 function TeamSeat({ player, hostId, selfId, emptyLabel, ranks = DEFAULT_RANKS, onInvite, canInvite = false }) {
@@ -313,9 +320,9 @@ export default function ChallengePage({
     setJoinError('');
   }, []);
 
-  useDialogFocus(inviteOpen, inviteDialogRef, inviteReturnRef);
-  useDialogFocus(historyOpen, historyDialogRef, historyReturnRef);
-  useDialogFocus(Boolean(joinTarget), joinDialogRef, joinReturnRef);
+  useDialogFocus(inviteOpen, closeInvite, inviteDialogRef, inviteReturnRef);
+  useDialogFocus(historyOpen, closeHistory, historyDialogRef, historyReturnRef);
+  useDialogFocus(Boolean(joinTarget), closeJoinDialog, joinDialogRef, joinReturnRef);
 
   const myRoom = state.myRoom;
   const mode = MODE_META[myRoom?.mode || form.mode] || MODE_META['1v1'];
@@ -1472,10 +1479,18 @@ export default function ChallengePage({
           size="md"
           className="challenge-modal"
           title="邀请玩家"
+          aria-labelledby="challenge-invite-title"
           subtitle="邀请会保留在对方的约战大厅，接受后自动入座。"
+          closeButton={
+            <button type="button" className="sheet-close" onClick={closeInvite} aria-label="关闭邀请面板">
+              <Icon name="close" size={15} />
+            </button>
+          }
+          dialogRef={inviteDialogRef}
+          manageEscape={false}
           onClose={closeInvite}
         >
-          <div ref={inviteDialogRef} tabIndex={-1}>
+          <div>
             <div className="search challenge-search">
               <Icon name="search" size={14} />
               <input
@@ -1526,10 +1541,18 @@ export default function ChallengePage({
           open
           size="lg"
           title="约战战绩"
+          aria-labelledby="challenge-history-title"
           subtitle={`最近 ${historyData.limit} 场 · 只有参赛局会出现在这里`}
+          closeButton={
+            <button type="button" className="sheet-close" onClick={closeHistory} aria-label="关闭约战战绩面板">
+              <Icon name="close" size={15} />
+            </button>
+          }
+          dialogRef={historyDialogRef}
+          manageEscape={false}
           onClose={closeHistory}
         >
-          <div ref={historyDialogRef} tabIndex={-1}>
+          <div>
 
             {historyLoading ? (
               <EmptyState icon="clock" tone="loading" title="正在读取战绩…" compact />
@@ -1585,7 +1608,15 @@ export default function ChallengePage({
           open
           size="sm"
           title="加入私密房"
+          aria-labelledby="challenge-join-title"
           subtitle={`「${joinTarget.title}」需要房间密码才能加入。`}
+          closeButton={
+            <button type="button" className="sheet-close" onClick={closeJoinDialog} aria-label="关闭加入私密房面板">
+              <Icon name="close" size={15} />
+            </button>
+          }
+          dialogRef={joinDialogRef}
+          manageEscape={false}
           onClose={closeJoinDialog}
           actions={
             <>
@@ -1603,7 +1634,7 @@ export default function ChallengePage({
             </>
           }
         >
-          <div ref={joinDialogRef} tabIndex={-1}>
+          <div>
             <form id="challenge-join-form" className="challenge-modal-form" onSubmit={submitJoin}>
               <label className="challenge-field">
                 <span>房间密码</span>

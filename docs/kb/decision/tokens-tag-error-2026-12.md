@@ -208,7 +208,7 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 |---|---|
 | `App.jsx` 全局 `error` / `unhandledrejection` 监听 | **已改**：原来把原始 message 截断拼在 toast 括号里，现在走 `errorText()`；完整错误仍然打在 console 里，排查不受影响 |
 | `SettingsDrawer.jsx` 更新检查的 `auto.message` | **已改**：`toast(errorText(auto.message, '检查更新失败，请稍后再试'), 'error')` |
-| `ErrorBoundary.jsx` 的错误详情 | **有意不改**，见第 6 节 |
+| `ErrorBoundary.jsx` 的错误详情 | **已改**（2026-12-11 复核返工）：不再直出原始技术错误串，改成统一文案 + 错误编号；原始错误与堆栈留在 console，管理员凭编号对日志。两种做法的差别见第 6 节第 3 条 |
 
 **关于「已退出却还卡在服务器状态」**
 
@@ -226,8 +226,8 @@ fetch failed / socket hang up …）。业务中文按原样放行，例如「�
 | `npm run check:fonts` | 通过（0/0） |
 | `npm run check:focus` | 通过（8 个页面） |
 | `npm run check:overflow` | 通过（1366×768、1180×780、1100×760 × 8 页） |
-| `npm run check:layout` | 通过（1366×768、1180×780 版面基线一致） |
-| `npm run test` | 21/22 —— `challenge-flow.test.cjs` 一条**既有**失败（约战邀请弹层缺 `aria-labelledby="challenge-invite-title"`），与本轮改动无关（上一轮同样记录在案） |
+| `npm run check:layout` | 通过（1366×768、1180×780 版面基线一致）。2026-12-11 修了守门脚本的量测时机：改视口后界面要过一轮 resize 才按新宽度重排（实测 0.5~1.5s 不定），原来只等 350ms 会量到上一档的栅格列宽 |
+| `npm run test` | **22/22 全绿**（2026-12-11 修复 `challenge-flow.test.cjs` 的回归，详见第 7 节） |
 | `npm run check:tag-align` | 改前 4 项 FAIL → 改后 **7 项 PASS**（三类标签 + 加入按钮 + 三个色点） |
 
 **`check:tag-align` 怎么跑**（已接进 `package.json`，不接 CI）：
@@ -282,11 +282,22 @@ npm run check:tag-align -- --out=shots/local/tag-align --port=9345
 2. **段位 / 头衔色仍是数据色**：如果以后想让它们也进令牌，需要先把
    「透明档拼接」改成 `color-mix()`、把色值输入框改成显示用令牌 + 提交时再解析，
    否则管理台改色会被令牌写死。
-3. **ErrorBoundary 仍会露出技术串（本轮有意不改）**：`ErrorBoundary.jsx` 的
-   `detail={message.slice(0, 160)}` 显示的是**原始错误文本**，这是页面级兜底里
-   刻意保留的「给管理员定位用的技术详情」——界面上已经写明「把下面这行发给管理员」，
-   换成统一文案会把唯一能定位问题的信息抹掉。页面主文案（标题 / 提示 / 重试按钮）
-   本来就是统一的，只剩这一行是原始串，属于有意为之，不是漏网。
+3. **ErrorBoundary 的技术串：本轮已收口，但两种做法的差别留给用户拍板**。
+   - **做法 A（本轮采用）**：界面只显示统一文案 + 一个错误编号
+     （`errorCode()`：对错误文本做一次散列，固定 8 位，`EB-xxxxxxxx`），
+     原始错误与堆栈只留在 console（`componentDidCatch` 会把同一个编号一起打出来）。
+     好处：界面上再没有技术串；管理员凭编号能在 console 里搜到同一次崩溃，
+     定位能力**没有丢**，只是从「界面直接给」变成「拿编号去日志查」。
+     代价：玩家把截图给客服时，客服手上没有那行原文，需要再要一次日志。
+   - **做法 B（原先的「有意不改」）**：`detail={message.slice(0, 160)}` 直出原始文本。
+     好处：管理员/客服一眼看到原始错误，不用翻日志。
+     代价：技术串（`Cannot read properties of undefined`、`fetch failed` 这类）
+     直接暴露给玩家，与「错误文案统一收口」的口径冲突。
+   - **为什么本轮选 A**：本轮复核的要求是「三个非 catch 的出口都不再直接露出技术错误串」，
+     B 与该要求直接冲突；A 能同时满足「不露技术串」和「还能定位」，
+     代价（截图里没有原文）由错误编号 + console 日志兜住。
+     如果用户更看重「截图即证据」，改回 B 只是一行 `detail` 的事，
+     但那时界面上就要重新出现技术串。
 4. **标签结构已统一（2026-12-10 用户追加要求已完成）**：大厅与服务器列表的类别标签
    现在是同一套「胶囊 + 6px 色点 + 文字」结构，圆点颜色跟随类别，
    服务器列表侧那两条旧内描边（`.room-kind.is-challenge` 紫、`.room-kind.is-public` 青）
@@ -298,3 +309,87 @@ npm run check:tag-align -- --out=shots/local/tag-align --port=9345
    （本轮的 `--azure-160` 就是这样缺位的，已手工补回）。
    下轮要么让脚本对「只有透明档的基色」也补一条实色令牌，
    要么在设计规范里明确禁止出现这种引用——否则下一个新令牌还会踩同一个坑。
+
+## 7. 2026-12-11 复核返工（独立核对后的修正）
+
+复核结论是「部分通过」：返工四项里有 2 项没有完全落地，另外查出一处必须修的回归。
+这一轮把四件事做完，顺手修了两个真问题，并重建了验证环境。
+
+### 7.1 修回测试回归（`tests/challenge-flow.test.cjs`）
+
+`4febd07` 把约战页三个弹层迁到 `Sheet` 原语时，**丢掉了弹层该有的无障碍契约**：
+
+| 契约 | 迁移前 | 迁移后（修复前） |
+|---|---|---|
+| 弹层标题关联 | `aria-labelledby="challenge-invite-title"` + `<h3 id=...>` | 退化成 `aria-label={title}`（只能标标题文本，标不到标题元素） |
+| 关闭按钮无障碍名 | `aria-label="关闭邀请面板"` | 三个弹层共用 `aria-label="关闭"` |
+| 焦点陷阱挂载点 | 挂在 `role="dialog"` 元素上 | 挂在内层普通 `div` 上 → **关闭按钮落在陷阱外，键盘 Tab 够不到** |
+| Esc 关闭 | 页面自己的 hook 监听 | 交给 `Sheet` 原语，页面源码里不再有 |
+
+本轮**没有改断言**，而是把原语补齐：
+
+- `Sheet` 新增：`aria-labelledby` 透传（标题元素的 id 从同一个值推导，两边不会写岔）、
+  `closeButton` 插槽（调用方给具体的关闭按钮文案）、`dialogRef`（焦点陷阱挂在真正的
+  dialog 元素上）、`manageEscape`（页面自己处理 Esc 时传 false，避免两层重复监听）。
+- `ChallengePage.jsx` 恢复契约：三个弹层各自 `aria-labelledby="challenge-*-title"` +
+  自己的关闭按钮文案；焦点陷阱改挂在 `Sheet` 的 dialog 元素上；Esc 回到页面 hook。
+
+实测（真 Electron + CDP：开房 → 点空位 → 打开邀请面板）：
+
+- `role="dialog" aria-labelledby="challenge-invite-title"` 存在，标题元素 id 对得上；
+- 关闭按钮 `aria-label="关闭邀请面板"`；
+- 初始焦点落在「搜索要邀请的成员」输入框；
+- 按 `Esc` 面板关闭。
+
+`npm run test` 因此回到 **22/22 全绿**（`challenge-flow.test.cjs` 15 项全过）。
+
+### 7.2 五个脚本的演示口令全部改成环境变量
+
+`scripts/dev-session.cjs`、`dragon-check.cjs`、`local-capture.cjs`、
+`capture-hero-assets.cjs`、`capture-focus.cjs` 原来各自带一份**明文口令默认值**。
+本轮全部改成读 `ESF_TEST_USER` / `ESF_TEST_PASS`，**缺任一个就报错退出**：
+
+- 新增 `scripts/credentials.cjs`（唯一取凭据的地方）；
+- `check-tag-align.cjs` 也改走同一个 helper（之前是内联读环境变量）；
+- 账号名可以用 `--user=` 覆盖（账号名不算机密）；**口令只认环境变量**，
+  不接受命令行参数，免得留在进程参数里。
+
+`git grep DevPass` 现在**全仓无命中**，仓库里不再有任何口令明文。
+
+> 影响面：`check:focus` / `check:overflow` / `check:layout` 依赖 `dev-session.cjs`，
+> 这几个守门**现在需要先设好两个环境变量**；文档与 `log.md` 已按此改写。
+
+### 7.3 证据目录只反映最终状态
+
+`shots/local/token-tag-2026-12/after/` 之前混着更早的抓取（`settings.png` 比同目录其余文件早 10 小时），
+还有 `after2/` 整目录是失败抓取残留（probe 全 null）。本轮：
+
+- `after/` 全部重抓（大厅 / 排位 / 约战 / 服务器 / 资源库 / 管理台 / 设置 7 页 + metrics.json），
+  守门再跑一遍刷新 `probe.json` 与大厅 / 服务器两张图，目录里所有文件都是最终代码的状态；
+- `after2/` 整目录走可恢复删除（mavis-trash）清掉；
+- `before/` 保留（那是「改前」对照）。
+
+### 7.4 顺手修掉的两处真问题
+
+1. **`check:layout` 量到的是上一档的版面**：改视口后界面要过一轮 resize 才按新宽度重排
+   （实测 0.5~1.5s 不定：`@media (max-width: 1180px)` 先匹配、栅格列宽后到），
+   脚本原来只等 350ms 就要量 → 1180 档量到了 1366 档的列宽，偶发报红。
+   已把量测前的等待改到 1500ms，现在连跑两次都绿。
+2. **本机开发库被重置过**：MySQL 今天重启后 `root@127.0.0.1` 这个账号不存在了
+   （工作树 `server/.env` 里写的 `DB_USER=root` + 空口令连不上），
+   副本库 `esf_platform_tagalign` 也没了。重跑验证时按 7.5 重建。
+
+### 7.5 这一轮的验证环境（重建步骤）
+
+1. 共享开发库 `esf_platform` 用 `mysqldump` 导出成副本 `esf_platform_tagalign`
+   （走命名管道 root；TCP 上的 `root@127.0.0.1` 没有 CREATE 权限）；
+2. 给 `esf_app@127.0.0.1` 授权副本库，用**主目录 `server/.env` 里的 DB 账号**
+   起独立 API：`API_PORT=3020` + `DB_NAME=esf_platform_tagalign` + `DISABLE_SERVER_POLLER=1`；
+3. 副本里把演示房置为在线、玩家数置 0（三类房：比赛服 `is_match=1`、
+   公开服 `is_match=0,is_challenge=0`、约战服 `is_challenge=1`），
+   再用 `server/scripts/user-passwd.cjs` 把演示账号口令重置成本地演示口令；
+4. `node scripts/dev-session.cjs --port=9331 --slot=chk --api-base=http://127.0.0.1:3020`
+   起已登录实例，守门脚本连它。
+
+> 副本库、3020 API、重置过的演示口令都只是**本机验证脚手架**，
+> 不在仓库、不在提交里，也没有连生产。

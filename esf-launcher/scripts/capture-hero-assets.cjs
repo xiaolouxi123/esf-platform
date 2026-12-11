@@ -10,11 +10,14 @@
  *
  * 用法：
  *   node scripts/capture-hero-assets.cjs --out=shots/local/hero-2026-12/before-1320x900 --size=1320x900
+ *
+ * 演示账号凭据从环境变量读（ESF_TEST_USER / ESF_TEST_PASS），仓库里不存口令明文。
  */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { readCredentials } = require('./credentials.cjs');
 
 function argValue(name, fallback = '') {
   const prefix = `--${name}=`;
@@ -25,8 +28,7 @@ function argValue(name, fallback = '') {
 const OUT_DIR = argValue('out', 'shots/local/hero-2026-12');
 const [SIZE_W, SIZE_H] = argValue('size', '1320x900').split('x').map(Number);
 const PORT = Number(argValue('port', '9333')) || 9333;
-const USER = argValue('user', 'wukong');
-const PASS = argValue('pass', 'DevPass_2026!');
+const { user: USER, pass: PASS } = readCredentials({ user: argValue('user', '') });
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
 const OUT_ROOT = path.isAbsolute(OUT_DIR) ? OUT_DIR : path.join(PACKAGE_ROOT, OUT_DIR);
 const SETTLE = Number(argValue('settle', '1200')) || 1200;

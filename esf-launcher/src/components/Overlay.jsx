@@ -35,6 +35,13 @@ function useEscape(open, onClose) {
 /**
  * 居中弹层。size: sm 420 / md 560 / lg 720 / result 640
  * actions / note 走页脚；没有页脚就不渲染页脚。
+ *
+ * 无障碍与焦点：
+ *   aria-labelledby  传了就用标题元素的 id 关联（标题 id 从同一个值推导）；
+ *   closeButton      自带关闭按钮（默认是通用的「关闭」，需要区分时调用方自己给）；
+ *   closeLabel       默认关闭按钮的无障碍名；
+ *   dialogRef        焦点陷阱与初始焦点挂在 dialog 元素上（关闭按钮也在陷阱内）；
+ *   manageEscape     调用方自己处理 Esc 时传 false，避免两层重复监听同一按键。
  */
 export function Sheet({
   open = false,
@@ -45,11 +52,22 @@ export function Sheet({
   subtitle = '',
   note = '',
   actions = null,
+  closeLabel = '关闭',
+  closeButton = null,
+  dialogRef = null,
+  manageEscape = true,
   onClose,
   children,
+  ...rest
 }) {
-  useEscape(open, onClose);
+  useEscape(open && manageEscape, onClose);
   if (!open) return null;
+
+  // 无障碍命名：调用方给了 aria-labelledby，就用它关联标题元素；
+  // 标题元素的 id 从同一个值推导，两边不会写岔。
+  const labelledBy = typeof rest['aria-labelledby'] === 'string' ? rest['aria-labelledby'].trim() : '';
+  const dialogProps = { ...rest };
+  if (labelledBy) delete dialogProps['aria-label'];
 
   return (
     <div
@@ -59,20 +77,25 @@ export function Sheet({
       }}
     >
       <div
+        {...dialogProps}
+        ref={dialogRef}
         className={`sheet sheet--${size}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={labelledBy ? undefined : title}
+        tabIndex={-1}
       >
         <div className="sheet-head">
           <div className="sheet-heading">
             {eyebrow ? <span className="sheet-eyebrow">{eyebrow}</span> : null}
-            <b className="sheet-title">{title}</b>
+            <b className="sheet-title" id={labelledBy || undefined}>{title}</b>
             {subtitle ? <p className="sheet-sub">{subtitle}</p> : null}
           </div>
-          <button type="button" className="sheet-close" onClick={onClose} aria-label="关闭">
-            <Icon name="close" size={15} />
-          </button>
+          {closeButton || (
+            <button type="button" className="sheet-close" onClick={onClose} aria-label={closeLabel}>
+              <Icon name="close" size={15} />
+            </button>
+          )}
         </div>
         <div className="sheet-body">{children}</div>
         {note || actions ? (

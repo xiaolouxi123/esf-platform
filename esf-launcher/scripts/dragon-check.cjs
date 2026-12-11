@@ -12,14 +12,14 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { readCredentials } = require('./credentials.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const FFMPEG = path.join(ROOT, 'node_modules', 'ffmpeg-static', 'ffmpeg.exe');
 const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.split('=')[1]) || 9410;
 const [W, H] = (process.argv.find((a) => a.startsWith('--size='))?.split('=')[1] || '1320x900').split('x').map(Number);
 const OUT = path.join(ROOT, 'shots', 'local', 'dragon-2026-12');
-const USER = 'wukong';
-const PASS = 'DevPass_2026!';
+const { user: USER, pass: PASS } = readCredentials();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function getJson(p){return new Promise((res,rej)=>{http.get({host:'127.0.0.1',port:PORT,path:p},r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{res(JSON.parse(b))}catch(e){rej(e)}})}).on('error',rej)})}
 function srgb(c){c/=255;return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4)}

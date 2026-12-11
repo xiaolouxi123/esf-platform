@@ -3,11 +3,14 @@
  * 聚焦态对比截图：打开设置抽屉并聚焦第一个输入框，拍下聚焦态。
  * 用途：验证「输入框琥珀黄光高亮」已换成克制的聚焦环。
  * 用法：node scripts/capture-focus.cjs --out=shots/local/focus/after.png --size=1320x900 --slot=f1 --port=9350
+ *
+ * 演示账号凭据从环境变量读（ESF_TEST_USER / ESF_TEST_PASS），仓库里不存口令明文。
  */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { readCredentials } = require('./credentials.cjs');
 
 function argValue(name, fallback = '') {
   const prefix = `--${name}=`;
@@ -18,8 +21,7 @@ function argValue(name, fallback = '') {
 const OUT = argValue('out', 'shots/local/focus/after.png');
 const SLOT = argValue('slot', 'f1');
 const PORT = Number(argValue('port', '9350')) || 9350;
-const USER = argValue('user', 'wukong');
-const PASS = argValue('pass', 'DevPass_2026!');
+const { user: USER, pass: PASS } = readCredentials({ user: argValue('user', '') });
 const [W, H] = argValue('size', '1320x900').split('x').map(Number);
 const ROOT = path.resolve(__dirname, '..');
 const OUT_FILE = path.isAbsolute(OUT) ? OUT : path.join(ROOT, OUT);

@@ -124,6 +124,22 @@ export function errorText(err, fallback = ERROR_TEXT.unknown) {
   return fallback;
 }
 
+/**
+ * 错误编号：给管理员一个能对照日志的短码。
+ *
+ * 界面上不再显示原始技术错误串（那是接口日志，不是界面语言），
+ * 但出问题时还能定位到具体那一次崩溃：同一个错误算出来的编号是固定的，
+ * 管理员拿编号去 console 里搜就能对上原始堆栈。
+ */
+export function errorCode(err) {
+  const raw = String(err?.stack || err?.message || err || '');
+  let hash = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+  }
+  return 'EB-' + hash.toString(16).toUpperCase().padStart(8, '0');
+}
+
 /** 提示语气：全站只认这四个（ok / error / info / loading） */
 export const TOAST_TONE = {
   ok: 'ok',
