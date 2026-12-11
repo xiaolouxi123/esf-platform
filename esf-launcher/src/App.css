@@ -30,7 +30,9 @@
   width: 100%;
   max-width: 100vw;
   min-width: 0;
-  overflow: hidden;
+  /* 用 clip 而不是 hidden：hidden 的盒子仍能被脚本滚动（scrollIntoView 会连带滚动所有祖先），
+     约战页「去开房」曾借此把外壳那点余量滚掉，把标题栏顶出可视区。clip 视觉一致，但不可被滚动。 */
+  overflow: clip;
 }
 
 /* 氛围底纹：原来铺的是 bg.jpg（5.5MB，带第三方水印），压暗糊成一团还抢内容。
