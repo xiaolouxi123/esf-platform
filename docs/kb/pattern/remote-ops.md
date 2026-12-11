@@ -66,3 +66,12 @@ updated: 2026-12-11T23:35:00+08:00
 7. **`Start-Job -ArgumentList` 传数组会被压成一个字符串**：子作业里 `[string[]]$UrlList` 收到的是空格连接的整串，curl 直接 `exit 3 URL malformed`。要并行拉分块别用 `Start-Job`，用 `Start-Process -FilePath curl.exe -PassThru` 起多个进程再 `WaitForExit()`，或把数组 `-join` 成字符串传进去再 `-split`。
 8. **NSIS 安装包不用装也能解**：`C:\Users\<用户>\AppData\Local\electron-builder\Cache\7zip@1.0.0\7zip-win-x64-*\bin\7za.exe`（electron-builder 缓存里的 7-Zip 24.09）能直接把 `ESF-Platform-Setup-<ver>.exe` 当 7z 打开，解出 `resources\app.asar` 与 `ESF 平台.exe`；本机没有独立安装的 7-Zip。
 9. **在 `tools.bash` 里用 JS 拼多行 PowerShell（含 `@()` 数组字面量与 `+` 续行）会被解析坏**；改成先用 `tools.write` 写 `.run\*.ps1` 再 `-File` 执行。
+
+## 通过 ops 队列在 114 上改配置，并只停一次服（2026-12-12 实操）
+
+- 217 → 114 只有 ops 队列（`ops_jobs`）这一条自动通道：`ops-agent.ps1` 每分钟领一条任务执行并回传 stdout/stderr。
+- 排队要**直接写 `ops_jobs` 表**（平台侧有 DB 连接），不要指望 `/api/ops`（管理端 API 需要管理员 JWT）。做法：把「读 `C:/esf/server/.env` 连 MySQL、INSERT ops_jobs」的 node 脚本放到 217 `C:\esf\tmp` 跑；脚本在 `C:\esf\tmp` 下时 `require('mysql2/promise')` 会解析不到，要写绝对路径 `C:/esf/server/node_modules/mysql2/promise`。
+- **载荷长度上限**：任务命令行是 `powershell -NoProfile -EncodedCommand <UTF-16LE base64>`，base64 后必须 < 8191 → **载荷源码控制在 3000 字符以内**，超了直接报 `cmd too long`。
+- **载荷里不要写带冒号的正则**：跨脚本传递时容易丢字符导致校验误判（本次踩过一次，manifest 校验把 `:` 吃掉后误报「不是 0.71」）；改用 `-like` 或逐字符比较。载荷里避免中文，房间名用 base64 输出。
+- 改 114 两台房配置：房间→端口的权威映射来自**运行中 rehlds 命令行的 `-port`**（`Get-CimInstance Win32_Process` 的 `CommandLine`，如 `-port 27017`），不要靠目录名猜；改前把 `amxx.cfg` 备份到 `C:\esf-agent\backups\cfg-114-<时间戳>\`；写回时**保持原编码与换行**（UTF-8 / GBK 都可能出现）。
+- 看护进程：114 上是 **HL Server Monitor（进程名 `hlsm`）**；更新器只有检测到看护才会停 rehlds，停掉后约 10 秒被拉起。

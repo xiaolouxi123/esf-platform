@@ -34,11 +34,12 @@ updated: 2026-12-09T18:30:00+08:00
 - 根因：数据库里存的就是 0x3F（`?`），来自更早的 GBK/UTF-8 混写，不可逆。
 - 修复：直接改成「[ESF-FCX]新手房[2]」；新写入路径 utf8mb4 正常。
 
-## 5. 插件心跳缺失（新手房）
+## 5. 插件心跳缺失（新手房）——**2026-12-12 已修**
 
 - 现象：`amxx_builds` 只有 `fcx-1v1-1`，没有 `fcx-1v1-2`。
-- 疑似：新手房 `amxx.cfg` 没配 `platform_server_key` / `ranked_server_key`，插件拿不到 server_key 就不写心跳。
-- 状态：待查（不影响游戏，只影响可观测性）。
+- 根因（2026-12-11 定位，**原先「没配 server_key」的判断是错的**）：114 **两台房的 `amxx.cfg` 里 `platform_server_key` / `ranked_server_key` 都写着 `fcx-1v1-1`**，所以两台房的心跳都写到同一行，`fcx-1v1-2` 永远不会出现。平台 `servers` 表的对应关系是：`fcx-1v1-1` = 单挑房（114:27016）、`fcx-1v1-2` = 新手房（114:27017）。
+- 修复（2026-12-12）：按房间**运行中 rehlds 命令行的 `-port`** 回填 key（27016→`fcx-1v1-1`、27017→`fcx-1v1-2`），两房 `amxx_builds` 现在各有两行 0.71。
+- 同源问题见第 17 条（对局记录停写）；改配置必须配合重启房间才生效，见 [[current-state]] 的「114 两台房修复」。
 
 ## 6. 114 无法 WinRM
 
@@ -268,5 +269,28 @@ updated: 2026-12-09T18:30:00+08:00
   或让 `migrate.js` 在执行每个文件前强制 `USE` 回 `env.db.name`。属产品代码改动，
   按「每批只改计划范围内的事」的约定，本轮不并入 KB 之外的改动，等下一批硬伤批次一起做。
 - 相关：[[migration]] 记迁移与发版的关系；[[hardening-plan]] 的 B 批「写入一致性与事务边界」
+
+## 17. `play_sessions` 停写：token 的 server_key 与房间对不上（2026-12-11 定位，**2026-12-12 已修**）
+
+- 现象：`play_sessions` 最后一条是 id 107 / `2026-12-05 15:55:25Z`，之后 0 行；114 插件日志里反复出现 `guest allowed`；`launch_tokens` 里最近一条 token（id 346）`used_at` 为 NULL。
+- 根因（两层叠加）：
+  1. **key 错配**：平台按 `servers.server_key` 签发 token（`server/src/services/tokenService.js` 的 `issueLaunchToken`），插件校验时按 `WHERE t.token = ? AND t.server_key = ?`，`?` 取自本机 `platform_server_key`。114 新手房配的是 `fcx-1v1-1`，而它的 token 按 `fcx-1v1-2` 签 → **命中 0 行**。
+  2. **guest 放行掩盖失败**：命中 0 行时走 `allowGuestEntry`（`platform_allow_guest 1`）——玩家照常进服，但**不写 `play_sessions`、不消费 token、不记战绩**。仓库默认与安装脚本都是 `platform_allow_guest 0`。
+- 修复（2026-12-12）：按第 5 条把两台房的 key 改对，并把 `platform_allow_guest` 从 `1` 改回 `0`（改动需重启房间才生效；两步在同一窗口做完，只停服一次）。
+- 验证：带凭证进服 → `verified id=1 user=Verify071` 且 `play_sessions` 新增 id 108（`fcx-1v1-2`）；不带凭证 → `[ESF-REJECT] code=PLATFORM_TOKEN_MISSING` + `kick`。
+
+## 18. 「游戏服心跳停摆」是观测口径缺陷，不是心跳真的停了（2026-12-11 定位，**插件侧 0.71 已上线，平台侧判定口径仍未上线**）
+
+- 现象：插件中心报「心跳过期 / attention」，`amxx_builds.updated_at` 看起来停更。
+- 根因：0.70 及之前的插件**只在初始化时写一次心跳**，于是 `updated_at` 的真实语义是「上次插件加载时间」；平台侧 `routes/plugins.js` 用 `age_sec > heartbeatStaleSeconds`（默认 900 秒）判 `stale` → 每次重启 15 分钟后必然误报。
+- 修复现状：**插件侧已修**（0.71 起 `platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒周期心跳，`amxx_builds` 实测 age 0 秒）；**平台侧「心跳偏旧且平台自己也拿不到服务器状态才算 stale」的判定还没上线**（仓库分支 `fix/114-serverkey-plugin-0.71` 里有 `server/src/lib/heartbeat.js` 实现，未部署到 217）。周期心跳上线后误报自然消失，平台侧改动可缓。
+- 遗留：`test_ranked` 不写心跳 → 插件中心对所有房间显示 `missing`，房间总状态因此是 `attention`（老问题，与本次无关）。
+
+## 19. 连服 token 只有 120 秒有效期（2026-12-12 观察，**未修**）
+
+- 现象：`server/src/env.js` 的 `launchTokenTtlSeconds` 默认 120 秒（生产 `.env` 未覆盖），插件校验要求 `t.expires_at > NOW()`。
+- 风险：客户端是**点「加入房间」时才签 token**（`esf-launcher/main.cjs` 的 `launch:join`），FCX 客户端加载慢时可能超过 120 秒才连上 → 凭证过期 → `platform_allow_guest 0` 下会直接把人拒掉（错误码 `PLATFORM_TOKEN_EXPIRED`），而不再是按 guest 放行。
+- 缓解：token 被消费时同时写 `authorized_until = NOW() + 12 HOUR`，同一会话换图/重连可复用。
+- 待办：把 TTL 调大（如 300 秒）属平台侧配置变更，需要用户拍板。
   与 C2「回滚不回滚数据库」会碰到同一片迁移代码。
 

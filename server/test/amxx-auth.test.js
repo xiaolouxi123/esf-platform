@@ -274,11 +274,32 @@ test('fail-open paths record verify_timeout=1 (AC-R6-4)', () => {
   );
 });
 
+test('插件心跳必须是周期任务，不能只在初始化写一次', () => {
+  // 事故背景：0.70 及之前只在 ensureDatabase() 成功时写一次 amxx_builds，
+  // updated_at 实际是「上次插件加载时间」；平台侧按 15 分钟阈值判 stale，
+  // 于是每次重启后插件中心必然误报「心跳停摆」。
+  for (const [src, label] of [[source, 'auth'], [lockSource, 'lock']]) {
+    assert.match(src, /public taskHeartbeat\(\)/, label + ' 必须有 taskHeartbeat 周期任务');
+    assert.match(src, /set_task\(interval, "taskHeartbeat"\)/, label + ' 必须自我重排心跳任务');
+    assert.match(src, /recordBuildHeartbeat\(\);/, label + ' 必须在心跳任务里刷新心跳');
+    assert.match(
+      src,
+      /public taskHeartbeat\(\)[\s\S]{0,400}?recordBuildHeartbeat\(\);/,
+      label + ' 心跳任务必须调用 recordBuildHeartbeat',
+    );
+  }
+  assert.match(source, /register_cvar\("platform_heartbeat_sec", "60"\)/, 'auth 必须有 platform_heartbeat_sec');
+  assert.match(lockSource, /register_cvar\("ranked_heartbeat_sec", "60"\)/, 'lock 必须有 ranked_heartbeat_sec');
+  // 连接日志里的构建号必须是真值，不能再写死 0.49
+  assert.match(source, /database connected \(%s\) build %s/, 'auth 连接日志必须打印真实 BUILD');
+  assert.doesNotMatch(source, /build 0\.49/, 'auth 连接日志不得再写死 build 0.49');
+});
+
 test('plugins report their running builds', () => {
-  // 包版本取自 esf_platform_auth.sma 的 BUILD（amxx/tools/build-current.ps1:45-51）；lock 本轮给排位分支补了 spectate 例外 → 二进制变了 → 包版本必须一起递增到 0.70：114 的 ESFAmxxUpdate 先比对版本（docs/kb/pattern/release-amxx.md:29），沿用 0.69 重发不会生效；scripts/publish-amxx.ps1:83-88 对「同版本 + 内容不同」直接抛错。
-  // 部署时必须同步 AMXX_EXPECTED_PLATFORM_AUTH=0.70 与 AMXX_EXPECTED_RANKED_LOCK=0.70，否则插件中心会显示 drift（正确的告警，不是故障）。
-  assert.match(source, /#define BUILD "0\.70"/, 'auth 构建号必须是 0.70');
-  assert.match(lockSource, /#define BUILD "0\.70"/, 'lock 构建号必须是 0.70');
+  // 包版本取自 esf_platform_auth.sma 的 BUILD（amxx/tools/build-current.ps1:45-51）；心跳改成周期任务 → 二进制变了 → 包版本必须一起递增到 0.71：114 的 ESFAmxxUpdate 先比对版本（docs/kb/pattern/release-amxx.md:29），沿用 0.70 重发不会生效；scripts/publish-amxx.ps1:83-88 对「同版本 + 内容不同」直接抛错。
+  // 部署时必须同步 AMXX_EXPECTED_PLATFORM_AUTH=0.71 与 AMXX_EXPECTED_RANKED_LOCK=0.71，否则插件中心会显示 drift（正确的告警，不是故障）。
+  assert.match(source, /#define BUILD "0\.71"/, 'auth 构建号必须是 0.71');
+  assert.match(lockSource, /#define BUILD "0\.71"/, 'lock 构建号必须是 0.71');
   assert.match(source, /#define VERSION "1\.2\.0"/, 'auth 版本必须是 1.2.0');
   assert.match(lockSource, /#define VERSION "1\.4\.0"/, 'lock 版本必须是 1.4.0');
 });

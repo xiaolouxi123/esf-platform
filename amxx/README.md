@@ -83,6 +83,7 @@ platform_sync_name 1
 platform_fail_open 1
 platform_debug 0
 platform_require_name 0
+platform_heartbeat_sec 60
 
 // 排位/约战锁服与结算
 ranked_sql_host "127.0.0.1:3306"
@@ -92,6 +93,7 @@ ranked_sql_db "esf_platform"
 ranked_server_key "fcx-1v1-1"
 ranked_lock 1
 ranked_fail_open 1
+ranked_heartbeat_sec 60
 battle_platform_login 1
 battle_quit_enable 1
 battle_quit_delay 5.0
@@ -107,11 +109,30 @@ esf_force_gamemode -1
 | `platform_sync_name` | `1` | 验证通过后把昵称同步为平台 `game_name` |
 | `platform_fail_open` | `1` | 身份数据库不可用时容灾放行 |
 | `platform_require_name` | `0` | 强制游戏内昵称与平台一致 |
+| `platform_heartbeat_sec` | `60` | 插件写 `amxx_builds` 心跳的周期（秒，下限 10）。0.71 起心跳是周期写入；0.70 及之前只在插件初始化写一次，`updated_at` 其实是「上次插件加载时间」 |
 | `ranked_lock` | `1` | 是否启用排位/约战锁服 |
 | `ranked_fail_open` | `1` | 锁服数据库不可用时容灾放行 |
+| `ranked_heartbeat_sec` | `60` | 锁服插件写 `amxx_builds` 心跳的周期（秒，下限 10），同上 |
 | `BattleLimt` | `10` | legacy 排位淘汰阈值（拼写沿用历史） |
 | `battle_quit_enable` | `1` | 排位结束是否 quit；约战始终回平台 |
 | `battle_quit_delay` | `5.0` | quit 延迟秒，给平台读 `lastResult` |
+
+### 一台主机上的多个房间
+
+**同一台游戏服主机上的每个房间必须用不同的 `server_key`**（`platform_server_key` 与
+`ranked_server_key` 都要改），并且要与平台 `servers.server_key` 一一对应：
+
+| 房间 | 平台 server_key | 监听端口 |
+|---|---|---|
+| 单挑房 | `fcx-1v1-1` | 27016 |
+| 新手房 | `fcx-1v1-2` | 27017 |
+
+配错的后果（2026-12-11 线上实测）：两台房的心跳都写到同一个 `fcx-1v1-1` 行，`fcx-1v1-2`
+永远没有心跳行（插件中心显示「无心跳」）；更严重的是**平台按 server_key 签发的一次性 token
+在新手房永远查不到**（插件 SQL 是 `WHERE t.token = ? AND t.server_key = ?`），命中 0 行后又
+被 `platform_allow_guest 1` 以 guest 放行掩盖 → 玩家能进服但**不写 `play_sessions`、不消费 token、
+不计战绩**。按房间**监听端口**回填 key（不靠目录名猜），改完要等 AMXX 重载插件才生效；
+改配置文件本身不影响在线玩家。
 
 `ranked_sql_host` 必须和 `platform_sql_host` 指向同一个 MySQL（可写 `host:port`，例如
 `127.0.0.1:3307`）；不要填游戏服自己的公网 IP。两套配置不一致时，`test_ranked` /
@@ -179,7 +200,9 @@ EXECUTE ON PROCEDURE esf_platform.settle_challenge_match TO 'esf_amxx'@'<游戏�
 - 源码中文日志建议统一英文，避免 HLDS 控制台按 UTF-8 解释 GBK/混合字节时乱码；
   `client_print` 等游戏内文案用 UTF-8 中文即可（客户端按 UTF-8 渲染）。
 - 两个插件连上数据库后会向 `amxx_builds` 表写心跳（`server_key, plugin, build`），
-  RDP 不可达时用它确认线上实际运行的构建版本。
+  RDP 不可达时用它确认线上实际运行的构建版本。**0.71 起心跳是周期写入**（默认 60 秒，
+  `platform_heartbeat_sec` / `ranked_heartbeat_sec`）；0.70 及之前只在插件初始化写一次，
+  `updated_at` 是「上次插件加载时间」，不能当存活信号看。
 - 无 `_platform_token` 的玩家进服时，若数据库里存在同名参赛记录且本服有 10 分钟内
   未使用的 token，`esf_ranked_lock` 会按「参赛玩家兜底」放行；否则按 `RANKED_LOCKED` 踢出。
 - 旧发布包的 SHA 只对应旧源码，不要拿来校验当前包。

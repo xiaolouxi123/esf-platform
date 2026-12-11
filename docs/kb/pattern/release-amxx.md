@@ -48,3 +48,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish-amxx.ps1 `
 
 - `C:\esf-agent\backups\<时间戳>\<服务器名>\` 下有上一版 .amxx；
   复制回 `esf\addons\amxmodx\plugins`，删 `amxx-version.txt`（或写回旧版本号）并让任务重跑即可。
+
+## 0.71 实操路径（2026-12-12）
+
+- `scripts/publish-amxx.ps1` 的上传环节仍从 `%TEMP%\esf-newbox.pwd` 读口令，**该文件已不存在**（轮换后清理），所以 0.71 走的是：本地 `-SkipUpload` 只出包与 manifest，再用 WinRM（凭据管理器 `esf-deploy-217` 的 **Generic** 条目，口令块可读）把 `esf-challenge-plugins-0.71.zip` 与 `manifest.json` 传到 217 `C:\esf\updates\amxx`。
+- manifest 必须**无 BOM**（0.71 的 manifest.json 首字节 = `{`）；114 的更新器对带 BOM 的会解析成字符串。
+- 产物：zip 42,485 B / sha256 `e48b759c20c59870e53734d5f44ef85743f589ea43543a2a545fb55e2d4d8bba`；`esf_platform_auth.amxx` 6099 B / `878a0c…`、`esf_ranked_lock.amxx` 4916 B / `1cd7ba…`，`esf_gamemode.amxx` 与 `test_ranked.amxx` 与 0.70 相同（更新器日志 `applied=4 unchanged=4`）。
+- **「改配置 + 发插件 = 一次停服」**：改 `amxx.cfg` 不影响在线玩家；插件更新器替换完二进制后会 `Stop-Process rehlds`、看护进程再拉起 —— 在同一个窗口里先改配置、再让更新器应用插件，房间重启时两者一起生效，**只停一次**（本次 00:23:02 → 00:23:12，约 10 秒）。

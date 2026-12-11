@@ -24,7 +24,7 @@
 
 #define PLUGIN  "ESF Ranked Lock"
 #define VERSION "1.4.0"
-#define BUILD "0.70"
+#define BUILD "0.71"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_CHECK 3100
@@ -38,6 +38,7 @@ new g_kickReason[MAX_PLAYERS_ARRAY][128];
 
 new g_pcHost, g_pcUser, g_pcPass, g_pcDb;
 new g_pcServerKey, g_pcLock, g_pcFailOpen;
+new g_pcHeartbeatSec;
 
 /**
  * 本地 listen server 判定（esf_platform_auth.sma 有一份同样的实现，改动需同步）。
@@ -64,12 +65,34 @@ public plugin_init() {
     g_pcServerKey = register_cvar("ranked_server_key", "");
     g_pcLock      = register_cvar("ranked_lock", "1");
     g_pcFailOpen  = register_cvar("ranked_fail_open", "1");
+    g_pcHeartbeatSec = register_cvar("ranked_heartbeat_sec", "60");   // 心跳周期（秒）：插件定时刷新 amxx_builds
 
     set_task(5.0, "taskWarmDatabase");
 }
 
 public taskWarmDatabase() {
     ensureDatabase();
+    // 心跳改成周期任务：以前只在插件初始化时写一次 amxx_builds，
+    // 平台侧把 updated_at 当存活信号，超过阈值（默认 15 分钟）就报 stale，
+    // 于是每次重启之后必然误报「心跳停摆」。现在由这里定时刷新。
+    scheduleHeartbeat();
+}
+
+/**
+ * 心跳调度：AMXX 的循环任务靠函数内部重新 set_task 实现。
+ * 间隔取 ranked_heartbeat_sec，下限 10 秒，避免配置写错时把库打爆。
+ */
+stock scheduleHeartbeat() {
+    new interval = get_pcvar_num(g_pcHeartbeatSec);
+    if (interval < 10) interval = 60;
+    set_task(interval, "taskHeartbeat");
+}
+
+public taskHeartbeat() {
+    scheduleHeartbeat();
+    if (ensureDatabase()) {
+        recordBuildHeartbeat();
+    }
 }
 
 bool:ensureDatabase() {

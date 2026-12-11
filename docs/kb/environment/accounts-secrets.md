@@ -45,6 +45,7 @@ updated: 2026-12-11T20:20:00+08:00
 - 口令轮换后需重新录入：先 `cmdkey /delete:esf-deploy-217`，再按上面命令重新 add。
 - **2026-12-11 实测（本机）**：`cmdkey /list` 里 `esf-deploy-217` 是 **Domain Password** 类型（`Domain:target=esf-deploy-217`，user `administrator`，persist=3）。`CredRead` 能读到条目，但**口令块为空（`CredentialBlobSize=0`）**；本机所有 Domain Password 凭据（含能正常 RDP 自动登录的 `TERMSRV/114.132.84.150`）都是 0，只有 Generic 类型（如 MySQL secret store 那条）才返回口令块。结论：**域凭据无法用来给脚本构造 PSCredential**；脚本现在两种类型都试，命中但读不到口令时以 `win32=-1 / empty password blob` 报错退出，不提示、不连 217。
 - 遗留：老的全流程脚本 `scripts/release.ps1` 仍从 `%TEMP%\esf-newbox.pwd` 读口令，**本轮未改**；它不是 2026-12-11 实际执行部署的脚本。
+- **2026-12-12 补充实测（本机）**：凭据管理器里 `esf-deploy-217` **同时存在 Generic 与 Domain 两条**，**Generic 条目（目标名 `esf-deploy-217`，type=1）口令块可读**（`CredentialBlobSize=44`，user `administrator`），Domain 条目仍是 0 字节 → 用 Generic 那条就能构造 PSCredential 连 217 的 WinRM。本次用它跑通了 217 的只读核对、插件包上传、`.env` 期望值改 0.71 与 API 重启。
 
 ## 密钥与令牌
 

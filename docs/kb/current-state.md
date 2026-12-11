@@ -16,7 +16,7 @@ updated: 2026-12-11T23:45:00+08:00
 |---|---|
 | 启动器线上版本 | **0.6.68**（tag `v0.6.68` → `c782d6d`；安装包 129,668,579 B / sha512 `RmGvhy45…TCA==`；**2026-12-11 23:22 已部署到 217 更新源**，`/api/config` 的 `latestVersion` / `downloadUrl` / 公告与 `release_notes` 都是 0.6.68；服务端 bundle 未动，仍是 `v0.6.67` 那次。内容：界面层设计收口（写死色并入设计令牌、大厅与服务器列表类别标签统一为胶囊 + 色点、错误文案统一、弹层无障碍契约修复），另含登录/注册/大厅新背景与主视觉、水晶龙珠徽标、顶栏神龙动画、设置 3×3 宫格弹层、大厅对局 hero 卡（2K 废墟底图 + 少年悟空人像 + 鼠标靠近视差）。**0.6.66 → 0.6.68 差量离线复算通过**（28 个操作，拷贝 120,927,515 B、需下载 8,741,064 B = 6.74%，拼装 sha512 与 `latest.yml` 一致）；**真机自动更新仍待用户实测**（差量还取决于那台机器更新缓存里有没有配套 `installer.exe`，详见 [[launcher-updater]]）。发布记录 `r-20261211-230538-0.6.68-uov`（停服 3 秒）。此前 0.6.66（tag `v0.6.66` → `58b0738`，134,486,540 B，2026-12-05 18:58）已由本次覆盖；`v0.6.67` 的安装包只在 GitHub release，未部署到 217 |
 | 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线；2026-12-11 18:44 按同一流程再次整包部署，main 已推 origin 并打 tag `v0.6.67`**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**两次 migrate 退出码均为 0**）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**2026-12-11 那次的增量**：`server/scripts/migrate.js` 日志落盘改 UTF-8（`7e3c8e8`）在 217 生效，`C:\esf\logs\migrate.log` 已是 UTF-8 无 BOM、数字不再被转码成 `?`；预检逐文件哈希对比显示线上 103 个文件与仓库字节不一致（`core.autocrlf=true` 的换行差异，内容差异只有 `migrate.js`），整包覆盖后与 main 逐字节一致。**跑后核对通过（2026-12-11 18:44）**：`schema_migrations` 36 条、基表 57 张、3 个存储过程 `last_altered=18:44:36`（重建）、`uk_game_name` non_unique=0、`idx_rmp_user` 在、昵称查重 0 行、已结束未结算押注 0 行、超时未关约战房 0 行、`play_sessions_30m=0`；对外 `/api/health` `ok=true db=up`、`/api/config` 与 `/updates/latest.yml` 仍是 0.6.66（**公告未改**）。备份留档：`C:\esf\backups\esf_platform-pre-release-20261211-184421.sql`（890,687 B）、`server-src-pre-release-20261211-184421.zip`（372,498 B）、`env-20261211-184421.bak`（3,540 B）、`C:\esf\server-bundles\esf-server-bundle-20261211-184421.zip`（103 文件 / 208,627 B / sha256 `69db3ab3…e8a`）；**回滚** = 杀 3000 端口 → `Expand-Archive server-src-pre-release-20261211-184421.zip -DestinationPath C:\esf\server -Force` → `schtasks /run /tn ESFAPI`（本次无新迁移，DB 无需回滚；2026-12-10 那次的备份 `esf_platform-pre-release-20261210-000213.sql` / `server-src-pre-release-20261210-000213.zip` 仍在原处）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq` 停服 67 秒；`r-20261211-184801-0.6.67-wfs` 停服 9 秒，operator 均为 `bunny`）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
-| AMXX 插件 | **0.70**（0.69 的全部行为 + 排位/擂台对 `purpose=spectate` 放行）；已应用到 114 两台游戏服，`fcx-1v1-1` 心跳 2026-12-05 12:45:20 上报 0.70 |
+| AMXX 插件 | **0.71**（0.70 行为不变 + 心跳周期化：`platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒；连接日志里的 build 从写死的 0.49 改成真实 BUILD）；2026-12-12 00:23 已发到 217 更新源并由 114 `ESFAmxxUpdate` 应用到两台房，两台房 `amxx_builds` 均上报 0.71 |
 | 更新源 | https://119.29.82.217/updates/ |
 
 ## 服务端
@@ -50,13 +50,25 @@ updated: 2026-12-11T23:45:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 当前源码 BUILD | **0.70**（`esf_platform_auth.sma:26`、`esf_ranked_lock.sma:27`；包版本只取 auth 的 BUILD，`test_ranked.sma` / `esf_gamemode.sma` 没有 BUILD 常量）。相对 0.69 只加了 `esf_ranked_lock` 排位分支的 spectate 例外，`test_ranked.sma` r16 行为（非平台局/混合局不踢人、回落 legacy、中途不能分队、BattleLimt 每场复位 10）不变 |
-| 生产 `.env` 期望值 | `AMXX_EXPECTED_PLATFORM_AUTH=0.70`、`AMXX_EXPECTED_RANKED_LOCK=0.70`、`AMXX_EXPECTED_TEST_RANKED=0.53`（0.70 包没有改 `test_ranked` 二进制）、`AMXX_EXPECTED_GAMEMODE` 未设（回落 `env.js` 默认 1.0.0） |
-| 线上心跳 | `amxx_builds` 只有 `fcx-1v1-1` 两行（platform_auth / ranked_lock 均 0.70，与期望一致 → 插件中心不再 drift）；`test_ranked` 与其余服务器没有心跳行 → 插件中心显示 `missing`（不是 drift） |
+| 当前源码 BUILD | **0.71**（`esf_platform_auth.sma` 与 `esf_ranked_lock.sma` 的 BUILD 常量；包版本只取 auth 的 BUILD）。相对 0.70 只加了：① 心跳改成周期任务（`platform_heartbeat_sec` / `ranked_heartbeat_sec`，默认 60 秒，下限 10 秒），② 连接日志里写死的 `build 0.49` 改成打印真实 BUILD；`test_ranked.sma` r16 行为不变。仓库改动在分支 `fix/114-serverkey-plugin-0.71`（工作树 `.worktrees/fix-114-071-0.71`），**未合并、未推送、未打 tag** |
+| 生产 `.env` 期望值 | `AMXX_EXPECTED_PLATFORM_AUTH=0.71`、`AMXX_EXPECTED_RANKED_LOCK=0.71`（2026-12-12 00:20 改，备份 `C:\esf\backups\env-pre-071-20261212-002045.bak`）、`AMXX_EXPECTED_TEST_RANKED=0.53`（0.71 包没有改 `test_ranked` 二进制）、`AMXX_EXPECTED_GAMEMODE` 未设（回落 `env.js` 默认 1.0.0） |
+| 线上心跳 | `amxx_builds` 四行：`fcx-1v1-1` 与 `fcx-1v1-2` 各两条（platform_auth / ranked_lock 均 0.71，age 0 秒，周期心跳）；`test_ranked` 与 217 的两台 EVM 房没有心跳行 → 插件中心显示 `missing`（老问题，与本次无关，见待办第 14 条） |
 | 受管插件 | esf_gamemode / esf_platform_auth / esf_ranked_lock / test_ranked |
 | 分发 | `scripts\publish-amxx.ps1` → 217 `C:\esf\updates\amxx` → 114 `ESFAmxxUpdate` 计划任务 |
 | 比赛服 | 仅 114 `fcx-1v1-1`；217 两台 EVM 为约战服/公开服，不参与排位 |
 | 本地编译 | amxxpc 1.10.0.5392 + `-d1` + UTF-8 无 BOM（`amxx\tools\build-current.ps1`） |
+
+## 114 两台房修复（2026-12-12，一次停服完成）
+
+| 项 | 值 |
+|---|---|
+| 根因 | 两台房的 `amxx.cfg` 里 `platform_server_key` / `ranked_server_key` **都写着 `fcx-1v1-1`**（新手房 27017 写成了单挑房的 key），且 `platform_allow_guest` 都是 `1`。平台按 `servers.server_key` 签发 token，插件按本机 `platform_server_key` 查 → 新手房的 token 命中 0 行 → 命中 0 行时走 guest 放行 → 玩家能进服，但**不写 `play_sessions`、不消费 token**（`play_sessions` 最后一条停在 2026-12-05 15:55:25Z） |
+| 改法 | 按**运行中 rehlds 命令行的 `-port`** 回填 key（27016→`fcx-1v1-1`、27017→`fcx-1v1-2`，映射取平台 `servers` 表，不靠目录名猜），并把 `platform_allow_guest` 改 `0`。**改配置不影响在线玩家**，要等插件重载（重启房间）才生效 |
+| 留档 | 配置备份 `C:\esf-agent\backups\cfg-114-20261212-001901\`（27016-amxx.cfg、27017-amxx.cfg）；插件备份 `C:\esf-agent\backups\20261212-002302\`；平台 `.env` 备份 `C:\esf\backups\env-pre-071-20261212-002045.bak` |
+| 回滚 | 把备份的 `amxx.cfg` 拷回原位并重启房间即可恢复旧配置；插件回滚 = 把 `C:\esf-agent\backups\20261212-002302\<房间>\` 的 .amxx 拷回 `esf\addons\amxmodx\plugins`，并把 `C:\esf-agent\amxx-version.txt` 写回 `0.70` 与旧 sha256（`1360f64e4b99…`） |
+| 停服 | 2026-12-12 00:23:02 一次做完：插件更新器替换完 4 个二进制后 `Stop-Process rehlds`，看护进程 `hlsm` 约 10 秒后拉起两台房（rehlds 起于 00:23:12），**两台房只停这一次**；改配置与发插件在同一窗口内完成 |
+| 验证 | 带凭证 → `L20261212.log` 有 `[Platform] verified id=1 user=Verify071 role=user`，`play_sessions` 新增 id 108（`fcx-1v1-2`，00:26:59→00:32:19，**12-05 以来第一条**）；不带凭证 → `[ESF-REJECT] code=PLATFORM_TOKEN_MISSING` + `kick`；`amxx_builds` 四行全 0.71；磁盘 .amxx 哈希与 0.71 包一致；日志 `database connected (119.29.82.217) build 0.71` |
+| 更新通道 | `ESFAmxxUpdate` 每 10 分钟跑一次，2026-12-12 00:23:02 实测拉取 0.71 成功（`update available: 0.70 -> 0.71 (e48b759c20c5)`、`applied=4`）。历史断点：2026-12-05 15:37 Caddy 返回 502、2026-12-10 00:57 主备两个源都超时——属**网络/反代瞬时故障**，不是脚本或任务坏了（任务 `LastTaskResult=0`；成功且无更新时不写日志） |
 
 ## 当前待办
 

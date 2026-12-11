@@ -23,7 +23,7 @@
 
 #define PLUGIN  "ESF Platform Auth"
 #define VERSION "1.2.0"
-#define BUILD "0.70"
+#define BUILD "0.71"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_VERIFY 1000
@@ -48,6 +48,7 @@ enum DbStatus {
 
 new g_pcHost, g_pcUser, g_pcPass, g_pcDb;
 new g_pcServerKey, g_pcEnforce, g_pcFailOpen, g_pcDebug, g_pcRequireName, g_pcAllowGuest, g_pcSyncName;
+new g_pcHeartbeatSec;
 
 new bool:g_authed[MAX_PLAYERS_ARRAY];
 new g_userId[MAX_PLAYERS_ARRAY];
@@ -72,6 +73,7 @@ public plugin_init() {
     g_pcFailOpen  = register_cvar("platform_fail_open", "1");         // 1=数据库挂了放行，避免锁死服务器
     g_pcDebug     = register_cvar("platform_debug", "0");
     g_pcRequireName = register_cvar("platform_require_name", "0");
+    g_pcHeartbeatSec = register_cvar("platform_heartbeat_sec", "60");   // 心跳周期（秒）：插件定时刷新 amxx_builds
 }
 
 public plugin_cfg() {
@@ -82,6 +84,27 @@ public plugin_cfg() {
 
 public taskWarmDatabase() {
     ensureDatabase();
+    // 心跳改成周期任务：以前只在插件初始化时写一次 amxx_builds，
+    // 平台侧把 updated_at 当存活信号，超过阈值（默认 15 分钟）就报 stale，
+    // 于是每次重启之后必然误报「心跳停摆」。现在由这里定时刷新。
+    scheduleHeartbeat();
+}
+
+/**
+ * 心跳调度：AMXX 的循环任务靠函数内部重新 set_task 实现。
+ * 间隔取 platform_heartbeat_sec，下限 10 秒，避免配置写错时把库打爆。
+ */
+stock scheduleHeartbeat() {
+    new interval = get_pcvar_num(g_pcHeartbeatSec);
+    if (interval < 10) interval = 60;
+    set_task(interval, "taskHeartbeat");
+}
+
+public taskHeartbeat() {
+    scheduleHeartbeat();
+    if (ensureDatabase() == DbReady) {
+        recordBuildHeartbeat();
+    }
 }
 
 /**
@@ -125,7 +148,7 @@ DbStatus:ensureDatabase() {
     // 中文昵称必须 utf8mb4，否则读出来是乱码
     SQL_SetCharset(g_db, "utf8mb4");
     g_dbReady = true;
-    log_amx("[Platform] database connected (%s) build 0.49", host);
+    log_amx("[Platform] database connected (%s) build %s", host, BUILD);
     recordBuildHeartbeat();
     return DbReady;
 }
