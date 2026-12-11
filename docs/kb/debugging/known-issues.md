@@ -283,7 +283,7 @@ updated: 2026-12-09T18:30:00+08:00
 
 - 现象：插件中心报「心跳过期 / attention」，`amxx_builds.updated_at` 看起来停更。
 - 根因：0.70 及之前的插件**只在初始化时写一次心跳**，于是 `updated_at` 的真实语义是「上次插件加载时间」；平台侧 `routes/plugins.js` 用 `age_sec > heartbeatStaleSeconds`（默认 900 秒）判 `stale` → 每次重启 15 分钟后必然误报。
-- 修复现状：**插件侧已修**（0.71 起 `platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒周期心跳，`amxx_builds` 实测 age 0 秒）；**平台侧「心跳偏旧且平台自己也拿不到服务器状态才算 stale」的判定还没上线**（仓库分支 `fix/114-serverkey-plugin-0.71` 里有 `server/src/lib/heartbeat.js` 实现，未部署到 217）。周期心跳上线后误报自然消失，平台侧改动可缓。
+- 修复现状：**插件侧已修**（0.71 起 `platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒周期心跳，`amxx_builds` 实测 age 0 秒）；**平台侧「心跳偏旧且平台自己也拿不到服务器状态才算 stale」的判定还没上线**——实现只存在于**未合并的分支 `fix/heartbeat-session-20261210`**（`server/src/lib/heartbeat.js` + `server/src/routes/plugins.js`），**没有进 main、没有部署到 217**（2026-12-12 用户决定暂缓上线）。插件侧周期心跳已让误报自然消失，平台侧改动可缓。
 - 遗留：`test_ranked` 不写心跳 → 插件中心对所有房间显示 `missing`，房间总状态因此是 `attention`（老问题，与本次无关）。
 
 ## 19. 连服 token 只有 120 秒有效期（2026-12-12 观察，**未修**）
