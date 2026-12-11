@@ -718,12 +718,10 @@ export default function SettingsDrawer({
 
           <section {...sectionProps('security')}>
             <h3>账号安全</h3>
-            {/* 没绑邮箱才提示：绑过的账号不再占地方，也不加新配色（复用 field-warn 已有令牌） */}
+            {/* 没绑邮箱才提示：绑过的账号不再占地方。
+                沿用本区块已有的说明行样式（drawer-hint），不新增样式与配色。 */}
             {!boundEmail ? (
-              <p className="field-warn">
-                <Icon name="alert" size={14} />
-                绑定邮箱后可以自助找回密码，不用再找管理员。
-              </p>
+              <p className="drawer-hint">绑定邮箱后可以自助找回密码，不用再找管理员。</p>
             ) : null}
 
             <div className="path-box">
