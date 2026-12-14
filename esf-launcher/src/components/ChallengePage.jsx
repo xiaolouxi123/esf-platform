@@ -681,9 +681,26 @@ export default function ChallengePage({
       );
   }, [state.rooms, roomFilter, roomKeyword]);
 
+  // 去开房：只把「开一间」面板滚进主内容区（.center），绝不碰窗口和外壳。
+  // 原来用 scrollIntoView，它会连带滚动所有可滚祖先：外壳 .app-shell 虽然是 overflow:hidden，
+  // 但仍能被脚本滚动，于是那点余量被滚掉，整个界面（连标题栏）被顶出可视区。
   const focusCreate = () => {
-    createRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    createRef.current?.querySelector('input')?.focus({ preventScroll: true });
+    const panel = createRef.current;
+    if (!panel) return;
+    const scroller = panel.closest('.center');
+    const input = panel.querySelector('input');
+    if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+      const gap = 12;
+      const box = scroller.getBoundingClientRect();
+      const rect = panel.getBoundingClientRect();
+      const below = rect.top - box.top - gap;
+      const overflowBottom = rect.bottom - (box.bottom - gap);
+      const delta = below > 0 ? below : (overflowBottom > 0 ? overflowBottom : 0);
+      if (delta > 0) {
+        scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' });
+      }
+    }
+    input?.focus({ preventScroll: true });
   };
 
   return (

@@ -96,7 +96,9 @@ export default function Lobby({
   const autoJoinRef = useRef(null);
   const joinServerRef = useRef(null);
   // 大厅对局 hero 卡：鼠标靠近时画面轻微跟随（参数参照创意工坊场景的 cameraparallax）
-  const heroRef = useRef(null);
+  // 用 state 存节点而不是 useRef：切到别的模块再回大厅时 hero 会重建 DOM 节点，
+  // ref 里那份是已脱离文档的旧节点，写进去的 CSS 变量没人读 → 视差再也不动。
+  const [heroEl, setHeroEl] = useState(null);
   const [updateInfo, setUpdateInfo] = useState(null);
   const [releaseNotice, setReleaseNotice] = useState(null);
   const [hideUpdateStrip, setHideUpdateStrip] = useState(false);
@@ -172,7 +174,7 @@ export default function Lobby({
   // 鼠标靠近 hero 卡 → 画面轻微平移并提亮，离开后回位。
   // 用 rAF 节流，避免每次 pointermove 都读写布局。
   useEffect(() => {
-    const el = heroRef.current;
+    const el = heroEl;
     if (!el) return undefined;
     let raf = 0;
     let next = null;
@@ -213,7 +215,7 @@ export default function Lobby({
       window.removeEventListener('blur', onLeave);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [heroEl]);
 
 
   useEffect(() => {
@@ -1594,7 +1596,7 @@ export default function Lobby({
 
 
 
-              <section ref={heroRef} className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
+              <section ref={setHeroEl} className={`hero hero--${selectedMeta.tone} hero--mode-${localMode} hero--dragon`}>
                 <DragonHeroBackdrop />
                 {/* 人像靠右：独立前景图层，视差比底图更强、方向相反 */}
                 <img className="hero-figure" src={heroFigureGoku17} alt="" aria-hidden="true" draggable="false" />

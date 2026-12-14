@@ -10,6 +10,7 @@ release/
 .omd/
 .run/
 shots/
+Temp/
 server/uploads/
 .env
 .env.*
