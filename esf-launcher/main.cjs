@@ -1382,6 +1382,25 @@ handle('auth:email-bind', async ({ email, code }) =>
   apiCall(api.bindEmail, getSettings(), requireToken(), email, code)
 );
 
+// 登录页自助绑定邮箱：玩家还没有登录态时，用账号+密码换一枚临时 token，
+// 再复用同一套「发验证码 / 校验绑定」接口（服务端不另起接口，email_codes 目的仍是 bind）。
+// token 只留在主进程，渲染层拿不到 JWT（与 api.cjs 的设计一致）。
+async function bindTokenFor(username, password) {
+  const auth = await api.login(getSettings(), String(username || '').trim(), String(password || ''));
+  if (!auth || !auth.accessToken) throw new api.ApiError('账号或密码错误', 'AUTH_REQUIRED', 401);
+  return auth.accessToken;
+}
+
+handle('auth:email-code-with-password', async ({ username, password, email }) => {
+  const token = await bindTokenFor(username, password);
+  return apiCall(api.bindEmailCode, getSettings(), token, String(email || '').trim());
+});
+
+handle('auth:email-bind-with-password', async ({ username, password, email, code }) => {
+  const token = await bindTokenFor(username, password);
+  return apiCall(api.bindEmail, getSettings(), token, String(email || '').trim(), String(code || '').trim());
+});
+
 // ---- 0.4.16 两步验证 / 设备会话 ----
 handle('auth:2fa-verify', async ({ challengeToken, code }) => {
   const data = await apiCall(api.twoFactorVerify, getSettings(), challengeToken, code);

@@ -266,6 +266,27 @@ export default function SettingsDrawer({
   const [codeSent, setCodeSent] = useState(false);
   const [boundEmail, setBoundEmail] = useState(user?.email || '');
 
+  // 打开设置面板时刷一次账号资料（只在这个时机刷一次）：
+  // 玩家在另一台设备绑了邮箱后，这台机器的「绑定邮箱后可以自助找回密码」提示
+  // 必须跟着更新，否则要重新登录才消失。刷不到就沿用当前显示，不影响其它功能。
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await window.electronAPI.auth.me();
+        const fresh = res?.user || res?.data?.user;
+        if (alive && fresh && typeof fresh.email !== 'undefined') {
+          setBoundEmail(fresh.email || '');
+        }
+      } catch {
+        /* 资料刷不到不影响设置页其它功能 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // ---- 0.4.16 两步验证 / 设备会话 ----
   const [totp, setTotp] = useState({
     enabled: Boolean(user?.totpEnabled),
@@ -854,7 +875,11 @@ export default function SettingsDrawer({
 
           <section {...sectionProps('security')}>
             <h3>账号安全</h3>
-            <p className="drawer-hint">绑定邮箱后，忘记密码可以自助重置，不用再找管理员。</p>
+            {/* 没绑邮箱才提示：绑过的账号不再占地方。
+                沿用本区块已有的说明行样式（drawer-hint），不新增样式与配色。 */}
+            {!boundEmail ? (
+              <p className="drawer-hint">绑定邮箱后可以自助找回密码，不用再找管理员。</p>
+            ) : null}
 
             <div className="path-box">
               <span className="path-label">已绑定邮箱</span>

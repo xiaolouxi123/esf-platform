@@ -43,6 +43,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     forgotReset: (token, password) => call('auth:forgot-reset', { token, password }),
     bindEmailCode: (email) => call('auth:email-code', { email }),
     bindEmail: (email, code) => call('auth:email-bind', { email, code }),
+    bindEmailCodeWithPassword: (username, password, email) =>
+      call('auth:email-code-with-password', { username, password, email }),
+    bindEmailWithPassword: (username, password, email, code) =>
+      call('auth:email-bind-with-password', { username, password, email, code }),
     twoFactor: (challengeToken, code) => call('auth:2fa-verify', { challengeToken, code }),
     totpSetup: () => call('auth:2fa-setup'),
     totpEnable: (code) => call('auth:2fa-enable', { code }),
