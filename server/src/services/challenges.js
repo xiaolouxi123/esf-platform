@@ -12,8 +12,9 @@
 
 const bcrypt = require('bcryptjs');
 
-const { pool, q, one } = require('../db');
+const { q, one, getConnection } = require('../db');
 const { badRequest, forbidden, notFound, conflict } = require('../lib/errors');
+const { bumpRoomState } = require('./roomState');
 
 const MODE_SLOTS = { '1v1': 1, '2v2': 2 };
 const MODES = Object.keys(MODE_SLOTS);
@@ -256,6 +257,15 @@ async function getRoom(roomId, viewerId) {
   };
 }
 
+/**
+ * 回收过期房（A2）。
+ *
+ * 以前这个函数由读接口（listRooms / listLiveRooms）触发：
+ * 一个 GET /api/challenges 会顺手跑 3 条 UPDATE，客户端 5s 轮询一次
+ * → 读接口持续写库，binlog 膨胀 + 写锁竞争。
+ * 现在读接口只做「读时判定过期」（查询里带状态谓词），真正的回收交给
+ * serverPoller 的 15s 定时器调用本函数（无人访问时也会回收）。
+ */
 async function expireStaleRooms() {
   try {
     await q(
@@ -290,6 +300,8 @@ async function expireStaleRooms() {
               ) < DATE_SUB(NOW(), INTERVAL ? SECOND)`,
       [READY_TIMEOUT_SEC]
     );
+    // 房态变了（关房/回收），服务器列表的短缓存要立刻失效
+    bumpRoomState();
   } catch {
     /* 非关键路径，失败不阻塞主流程 */
   }
@@ -376,7 +388,7 @@ async function queueList(serverKey, viewerId) {
 }
 
 async function listRooms() {
-  await expireStaleRooms();
+  // A2：读接口不再触发写库。过期判定放进查询谓词里。
   const rows = await q(
     `SELECT r.*, u.username AS host_username, u.game_name AS host_game_name,
             u.avatar AS host_avatar, u.avatar_url AS host_avatar_url,
@@ -391,9 +403,22 @@ async function listRooms() {
        LEFT JOIN challenge_configs c ON c.room_id = r.id
       WHERE r.status = 'waiting'
         AND r.updated_at > (NOW() - INTERVAL ? HOUR)
+        -- 读时判定过期（A2）：空房超时、准备超时的房直接不返回，读接口零写入
+        AND NOT (
+          (SELECT COUNT(*) FROM challenge_room_players p WHERE p.room_id = r.id) < r.max_players
+          AND r.created_at < DATE_SUB(NOW(), INTERVAL ? SECOND)
+        )
+        AND NOT (
+          (SELECT COUNT(*) FROM challenge_room_players p WHERE p.room_id = r.id) = r.max_players
+          AND (SELECT COUNT(*) FROM challenge_room_players p WHERE p.room_id = r.id AND p.ready = 1) < r.max_players
+          AND GREATEST(
+            r.updated_at,
+            COALESCE((SELECT MAX(p.joined_at) FROM challenge_room_players p WHERE p.room_id = r.id), r.created_at)
+          ) < DATE_SUB(NOW(), INTERVAL ? SECOND)
+        )
       ORDER BY r.created_at DESC
       LIMIT 30`,
-    [STALE_HOURS]
+    [STALE_HOURS, EMPTY_ROOM_TIMEOUT_SEC, READY_TIMEOUT_SEC]
   );
   return rows.map((row) => ({
     ...roomBase(row),
@@ -404,7 +429,7 @@ async function listRooms() {
 }
 
 async function listLiveRooms() {
-  await expireStaleRooms();
+  // A2：读接口不再触发写库。live 房按「started_at + 时限 + 宽限」判定过期。
   const rows = await q(
     `SELECT r.*, u.username AS host_username, u.game_name AS host_game_name,
             u.avatar AS host_avatar, u.avatar_url AS host_avatar_url,
@@ -420,9 +445,12 @@ async function listLiveRooms() {
        LEFT JOIN challenge_configs c ON c.room_id = r.id
       WHERE r.status = 'live'
         AND r.updated_at > (NOW() - INTERVAL ? HOUR)
+        -- 读时判定过期（A2）：超时未结束的 live 房不再出现在列表里
+        AND r.started_at IS NOT NULL
+        AND r.started_at >= DATE_SUB(NOW(), INTERVAL r.time_limit_sec + ? SECOND)
       ORDER BY r.started_at DESC, r.id DESC
       LIMIT 6`,
-    [STALE_HOURS]
+    [STALE_HOURS, CHALLENGE_TIME_GRACE_SEC]
   );
   return rows.map((row) => {
     const spectators = Number(row.spectator_count || 0);
@@ -551,10 +579,13 @@ async function activeChallengesByServer() {
             (SELECT COUNT(*) FROM challenge_room_players p WHERE p.room_id = r.id) AS players
        FROM challenge_rooms r
        LEFT JOIN challenge_configs c ON c.room_id = r.id
-      WHERE r.status = 'live' AND r.server_key IS NOT NULL`
+      WHERE r.status = 'live' AND r.server_key IS NOT NULL
+      ORDER BY r.id DESC`
   );
   const map = new Map();
   for (const row of rows) {
+    // 每台服只认最新的一局（id 最大的那个），与 challengeAccess 的取房规则一致
+    if (map.has(row.server_key)) continue;
     map.set(row.server_key, {
       id: Number(row.id),
       roomId: Number(row.id),
@@ -570,6 +601,48 @@ async function activeChallengesByServer() {
       status: row.status || null,
     });
   }
+  return map;
+}
+
+/**
+ * 批量取「我在哪些 live 房里、是哪队」（A1）。
+ *
+ * 原来 challengeAccess(userId, serverKey) 是每台服 2 条查询
+ * （找该服最新 live 房 + 查我是不是成员），4 台服就是 8 条。
+ * 现在房 id 由 activeChallengesByServer 一次取回，成员身份再用一条 IN 查询查回来。
+ * 返回 Map: roomId -> { participant, team }
+ */
+async function challengeAccessForUser(userId, roomIds) {
+  const map = new Map();
+  const ids = (roomIds || []).map(Number).filter(Boolean);
+  if (!ids.length) return map;
+  const rows = await q(
+    `SELECT room_id, team
+       FROM challenge_room_players
+      WHERE room_id IN (?)
+        AND user_id = ?`,
+    [ids, userId]
+  );
+  for (const row of rows) {
+    const roomId = Number(row.room_id);
+    if (!map.has(roomId)) map.set(roomId, { participant: true, team: row.team || null });
+  }
+  return map;
+}
+
+/** 批量取各房观战人数（A1）：一次 GROUP BY 取代「每房一条 COUNT」 */
+async function spectatorCountsByRoom(roomIds) {
+  const map = new Map();
+  const ids = (roomIds || []).map(Number).filter(Boolean);
+  if (!ids.length) return map;
+  const rows = await q(
+    `SELECT room_id, COUNT(*) AS n
+       FROM challenge_spectators
+      WHERE room_id IN (?)
+      GROUP BY room_id`,
+    [ids]
+  );
+  for (const row of rows) map.set(Number(row.room_id), Number(row.n || 0));
   return map;
 }
 
@@ -666,7 +739,7 @@ async function latestResultOf(userId) {
 }
 
 async function withTransaction(fn) {
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const result = await fn(conn);
@@ -1230,7 +1303,7 @@ async function finishRound(roomId, { winner, scoreA, scoreB, userId } = {}) {
   const w = winner === 'b' ? 'b' : 'a';
   let roundNo = 1;
   let bestOf = null;
-  const conn = await pool.getConnection();
+  const conn = await getConnection();
   try {
     await conn.beginTransaction();
     const [[room]] = await conn.query(
@@ -1346,6 +1419,20 @@ async function rematch(roomId, user) {
   return { room, skipped };
 }
 
+/**
+ * 写操作之后让服务器列表的短缓存立刻失效（A1）。
+ *
+ * 房态一变（开房/开始/结束/换队/退房…），/api/servers 的 5s 缓存就不能再发了，
+ * 否则会出现「服务端已经锁服，客户端还能点加入」的陈旧窗口。
+ */
+function withRoomState(fn) {
+  return async (...args) => {
+    const result = await fn(...args);
+    bumpRoomState();
+    return result;
+  };
+}
+
 module.exports = {
   MODES,
   MODE_SLOTS,
@@ -1353,26 +1440,30 @@ module.exports = {
   getState,
   getRoom,
   listLiveRooms,
+  listRooms,
   historyOf,
-  createRoom,
-  joinRoom,
-  leaveRoom,
-  transferHost,
-  closeRoom,
-  finishRound,
-  rematch,
-  invite,
-  respond,
-  setReady,
-  switchTeam,
-  startRoom,
+  createRoom: withRoomState(createRoom),
+  joinRoom: withRoomState(joinRoom),
+  leaveRoom: withRoomState(leaveRoom),
+  transferHost: withRoomState(transferHost),
+  closeRoom: withRoomState(closeRoom),
+  finishRound: withRoomState(finishRound),
+  rematch: withRoomState(rematch),
+  invite: withRoomState(invite),
+  respond: withRoomState(respond),
+  setReady: withRoomState(setReady),
+  switchTeam: withRoomState(switchTeam),
+  startRoom: withRoomState(startRoom),
   spectatorCount,
-  joinSpectate,
-  leaveSpectate,
+  joinSpectate: withRoomState(joinSpectate),
+  leaveSpectate: withRoomState(leaveSpectate),
   joinQueue,
   leaveQueue,
   queueList,
   activeChallengesByServer,
   challengeAccess,
+  challengeAccessForUser,
+  spectatorCountsByRoom,
+  expireStaleRooms,
   resultOf,
 };

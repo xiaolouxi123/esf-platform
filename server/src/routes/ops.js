@@ -16,7 +16,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const env = require('../env');
-const { pool, q, one } = require('../db');
+const { q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { requireAtLeast } = require('../middleware/roles');
 const { badRequest, unauthorized, notFound, ApiError } = require('../lib/errors');
@@ -66,7 +66,7 @@ router.post('/ops/claim', requireAgentKey, async (req, res, next) => {
       [agentId, hostname, ip, version]
     );
 
-    conn = await pool.getConnection();
+    conn = await getConnection();
     await conn.beginTransaction();
     const [rows] = await conn.query(
       `SELECT id, cmd, cwd, timeout_sec FROM ops_jobs

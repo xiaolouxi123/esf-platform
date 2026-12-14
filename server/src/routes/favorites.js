@@ -3,7 +3,7 @@
 const express = require('express');
 const { z } = require('zod');
 
-const { pool, q, one } = require('../db');
+const { q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { badRequest, notFound } = require('../lib/errors');
 
@@ -41,7 +41,7 @@ router.put('/favorites', async (req, res, next) => {
       if (!server) throw badRequest(`服务器 ${key} 不存在`);
     }
 
-    const conn = await pool.getConnection();
+    const conn = await getConnection();
     try {
       await conn.beginTransaction();
       await conn.query('DELETE FROM server_favorites WHERE user_id = ?', [req.user.id]);

@@ -139,3 +139,26 @@ updated: 2026-12-11T23:45:00+08:00
     已实跑走通「绑定 → 找回密码 → 改密 → 登录」，**线上 0.6.68 仍需等 0.6.69 才带上修复**；
     **服务端那两处改动只进仓库、尚未部署到 217**。详见 [[forgot-password-flow-2026-12]]。
 
+19. **架构修复 A 批（读路径放大与查询健康）5 条 + C2 迁移可逆约定（2026-12-10，本地完成，未上线）**：
+    ① `/api/servers` 的查询放大：查询数从「`3 + 活跃排位局数 + Σ每台服务器(0|3|4|7)`」的公式值降到**固定 8 条**
+    （排位选手一条 `IN` 查询取回所有局、约战身份/观战人数各一条、擂台态一条窗口函数查询）；
+    另加 **5s 短缓存**（`SERVERS_CACHE_MS=0` 可关，按 userId 分，写操作经房态版本号立刻失效）。
+    ② 连接池补 `connectTimeout` / `acquireTimeout` / `queueLimit`，取不到连接时返回 **503 + `code:'DB_BUSY'`**
+    （不再是无限排队；客户端轮询失败保留旧数据）。
+    ③ `GET /api/challenges` 不再写库：过期回收交给已有的 15s 定时器（`serverPoller.expireChallenges()`），
+    读接口只按状态谓词判定过期。
+    ④ 新增迁移 **`server/sql/055_ranked_profiles_indexes.sql`**（`idx_rp_rank (rating, wins)` + `idx_rp_matches (matches)`），
+    配套 `server/sql/down/055_ranked_profiles_indexes.down.sql`；**下一个可用迁移编号 056**。
+    ⑤ 轮询端点限流：`serversLimiter` / `membersLimiter` / `membersPresenceLimiter` / `rankedStateLimiter` / `presenceLimiter`
+    （60s 窗口，阈值按真实轮询频率留 3~5 倍余量，可用环境变量单独覆盖），计数键 `userId || ip`；
+    限流器挂在 `requireAuth` 之后，测试环境可用 `RATE_LIMIT_ENFORCE=1` 强制生效。
+    ⑥ 成员名册不再按 `u.id ASC LIMIT 500` 截断（**id>500 的成员原本永远不出现**），改为游标分页
+    （`?cursor=&limit=`，默认 200、上限 500，响应追加 `nextCursor` / `hasMore` / `total`）。
+    ⑦ **C2 迁移可逆约定先行落地**：`server/sql/down/`（约定见该目录 README）、回滚执行器
+    `server/scripts/migrate-down.js`、migrate 全量复核改为先自愈再中止；**migrate 的授权签发已前移到
+    存储过程重建之前**（MySQL 的 `DROP PROCEDURE` 会连带删掉过程上的 `GRANT EXECUTE`，所以重建后还要补签）。
+    **本地验证**：`npm test` **196/197**（干净库上唯一失败项是既有的 `api.test.js:541`，与 A 批无关，见 [[known-issues]] 第 16 条；A 批新增的 20 项全通过）；最坏态 `/api/servers` 端点查询数 8 条（旧口径约 35 条）、
+    缓存命中 0 条；名次统计 EXPLAIN 命中 `idx_rp_rank`、1 万行下 P95 4ms；down 回滚后 migrate 自动补回结构。
+    **未发版、未打包、未连生产库做任何写操作、未 push、未打 tag、未合并主目录**；
+    发版脚本的「回滚含数据库」分支（mysqldump 备份/恢复）属 C 批，本次未做。
+

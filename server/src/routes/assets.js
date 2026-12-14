@@ -9,7 +9,7 @@ const path = require('path');
 const { z } = require('zod');
 
 const env = require('../env');
-const { pool, q, one } = require('../db');
+const { pool, q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { requireRole, isStaff } = require('../middleware/roles');
 const { logAction } = require('../services/audit');
@@ -500,7 +500,7 @@ router.post(
       const coverMime = cover ? COVER_MIME[extOf(cover.originalname)] || cover.mimetype : null;
       const coverSha = cover ? await sha256File(cover.path) : null;
 
-      conn = await pool.getConnection();
+      conn = await getConnection();
       await conn.beginTransaction();
 
       let assetId;

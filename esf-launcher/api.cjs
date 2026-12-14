@@ -630,8 +630,12 @@ const pingPresence = (settings, token, payload) =>
 
 const presenceList = (settings, token) => request(settings, { path: '/api/presence', token });
 
-const membersList = (settings, token) => request(settings, { path: '/api/members', token });
-const membersPresence = (settings, token) => request(settings, { path: '/api/members/presence', token });
+/** 成员名册：游标分页（cursor = 上一页最后一条的 user id，limit = 每页条数） */
+const membersList = (settings, token, params) =>
+  request(settings, { path: `/api/members${queryString(params)}`, token });
+/** 轻量在线状态：同样支持游标分页，只回状态字段 */
+const membersPresence = (settings, token, params) =>
+  request(settings, { path: `/api/members/presence${queryString(params)}`, token });
 const memberDetail = (settings, token, id) =>
   request(settings, { path: `/api/members/${encodeURIComponent(id)}`, token });
 const setCombatLevel = (settings, token, id, combatLevel) =>

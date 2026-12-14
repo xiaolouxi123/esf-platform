@@ -233,6 +233,42 @@ ALTER TABLE `esf_platform`.`users`
 手工执行前请先确认第 1 条查重已通过：**手工 ALTER 失败会留下明确的错误，不会留下半成品**；
 但如果库里真有重复值，ALTER 报错的信息不如 migrate 的清单友好。
 
+
+## 迁移可逆约定（C2 确立，2026-12-10 落地）
+
+发版回滚原来只还原源码 zip（`scripts/release.ps1` 的回滚分支），**不回滚数据库**：
+存储过程每次 migrate 都 DROP + CREATE，回滚后旧代码跑新过程；新迁移也没有反向脚本。
+A 批的迁移（055）必须先有这套约定，否则 A 批上线后回滚仍然不安全。
+
+### 约定（权威副本在 `server/sql/down/README.md`）
+
+1. **编号顺延、不复用**：`schema_migrations.filename` 是主键，复用编号会让迁移记录错乱。
+   已占用 001–054；**055 = `ranked_profiles` 索引（A3）**，下一个可用编号 **056**。
+2. **幂等**：每个迁移重复执行不报错、中断后重跑能补齐。
+   MySQL 8 没有 `ADD INDEX IF NOT EXISTS`，统一写法是先查 `information_schema` 再决定要不要执行
+   （见 `053` / `055`）。
+3. **down 脚本**：每个迁移配 `server/sql/down/<同名>.down.sql`，
+   默认**只回滚结构、不删数据**；确实要删数据的，文件头必须写 `-- DESTRUCTIVE:` 并人工确认。
+4. **执行**：`node server/scripts/migrate-down.js 055_ranked_profiles_indexes`
+   （与 `migrate.js` 用同一套 root 连接参数；不改 `schema_migrations`，
+   回滚后再跑一次 `migrate.js` 就能把结构补回来）。
+5. **存储过程与授权**：`DROP PROCEDURE` 会**连带删掉**过程上的 `GRANT EXECUTE`。
+   所以 migrate 的**授权签发已前移到过程重建之前**（步骤 1.4，签表/视图级授权），
+   过程重建之后立刻补签过程级 EXECUTE 授权（步骤 1.6），
+   结构演进之后还有一次兜底补签（步骤 2.5，给全新库内联建出来的表补授权）。
+
+### 已落地的迁移
+
+| 编号 | 文件 | 内容 | down 脚本 |
+|---|---|---|---|
+| 055 | `server/sql/055_ranked_profiles_indexes.sql` | `ranked_profiles` 加 `idx_rp_rank (rating, wins)` 与 `idx_rp_matches (matches)`，服务名次统计与排行榜 | `server/sql/down/055_ranked_profiles_indexes.down.sql` |
+
+> `ranked_profiles` 的建表 DDL 唯一来源在 `server/scripts/migrate.js`（不在 `sql/` 目录），
+> 两处都必须有同样的索引，否则「全新建库」与「存量库升级」的结构对不上 —— 055 与 migrate.js 已同步。
+
+> 发版脚本的「回滚含数据库」分支（发版前 mysqldump 备份、回滚时按 down 脚本回滚或从备份恢复）
+> 属于 C 批，尚未实现；在此之前 down 脚本是人工执行的兜底手段。
+
 ## 风险与遗留
 
 - 迁移期间数据库是单点，没有主从；新机挂了只能回切老机（老机 MySQL 仍在，但数据是迁移时点）。
