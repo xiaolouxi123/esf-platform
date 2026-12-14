@@ -21,8 +21,11 @@ const titles = [
 ];
 const customServers = [{ name: '朋友的服', address: '1.2.3.4:27016', addedAt: new Date().toISOString() }];
 
+// 2026-12-12：Steam 目录那条提示只在 hlPath 含 "steamapps" 时才渲染，
+// 假数据默认路径不含，所以截图永远拍不到它。
+// 用 MOCK_HL_PATH 覆盖即可拍到 Steam 分支，其它场景不受影响。
 const settings = {
-  hlPath: 'G:\\FCX1\\FCX7.02融合版\\hl.exe',
+  hlPath: process.env.MOCK_HL_PATH || 'G:\\FCX1\\FCX7.02融合版\\hl.exe',
   esfModDir: 'G:\\FCX1\\FCX7.02融合版\\esf',
   apiBaseUrl: 'http://127.0.0.1:3000',
   localServerKey: 'fcx-1v1-1',

@@ -118,18 +118,23 @@ export default function TitleBar({
 
       {!minimal && (
         <nav className="nav" ref={navRef} aria-label="主导航">
-          {navItems.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={`nav-item${page === item.key ? ' is-active' : ''}`}
-              data-sfx={item.key === 'settings' ? 'click' : 'tab'}
-              onClick={() => handleNav(item.key)}
-            >
-              <Icon name={item.icon} size={16} />
-              <span>{item.label}</span>
-            </button>
-          ))}
+          {navItems.map((item) => {
+            const active = page === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                className={`nav-item${active ? ' is-active' : ''}`}
+                data-sfx={item.key === 'settings' ? 'click' : 'tab'}
+                // 2026-12-12：告诉读屏「当前在哪一页」，别只靠颜色区分
+                aria-current={active ? 'page' : undefined}
+                onClick={() => handleNav(item.key)}
+              >
+                <Icon name={item.icon} size={16} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
       )}
 

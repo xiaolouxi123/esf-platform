@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar';
 import { roleLabel } from '../lib/format';
+import { mapMeta } from '../lib/maps';
 
 const ROLE_RANK = { owner: 4, admin: 3, ops: 2, creator: 1, user: 0 };
 /* 角色色走 tokens.css 的 --role-*（与成员栏同一套角色身份色）。 */
@@ -219,7 +220,7 @@ export default function PresencePanel({
                       <span className="member-level">{roleLabel(item.role)}</span>
                       {item.online
                         ? item.state === 'ingame'
-                          ? `游戏中 · ${item.serverMap || item.serverName || '服务器'}`
+                          ? `游戏中 · ${item.serverMap ? mapMeta(item.serverMap).name : item.serverName || '服务器'}`
                           : '在大厅'
                         : '离线'}
                     </small>
