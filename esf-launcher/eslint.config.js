@@ -19,6 +19,14 @@ export default defineConfig([
     },
   },
   {
+    // LeiBox 第三方组件源码（上游原样保留，只做接入适配）：放宽未使用变量，
+    // 其余规则照常，避免第三方代码风格拖累项目门禁。
+    files: ['src/components/leibox/**/*.js'],
+    rules: {
+      'no-unused-vars': 'off',
+    },
+  },
+  {
     // 主进程 / 预加载 / 脚本 都是 Node 侧代码，不能用 browser globals
     files: ['**/*.cjs', 'preload.js', 'scripts/**/*.js'],
     languageOptions: {

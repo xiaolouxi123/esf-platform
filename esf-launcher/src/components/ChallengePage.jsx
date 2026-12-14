@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
+import EsfWaitMatrix from './EsfWaitMatrix';
 import EmptyState from './EmptyState';
 import { Sheet } from './Overlay';
 import Avatar from './Avatar';
@@ -846,9 +847,13 @@ export default function ChallengePage({
                       disabled={Boolean(busy) || Boolean(queueBusy)}
                       title={queuedServers[room.server.serverKey] ? '再点一次取消候场' : '登记候场顺序，等这台服务器空出下一场（不自动进场）'}
                     >
-                      <Icon name="clock" size={12} />
+                      {queueBusy === room.server.serverKey ? (
+                        <EsfWaitMatrix variant="micro" label="正在登记候场" />
+                      ) : (
+                        <Icon name="clock" size={12} />
+                      )}
                       {queueBusy === room.server.serverKey
-                        ? '处理中…'
+                        ? '正在登记候场…'
                         : queuedServers[room.server.serverKey]
                           ? `排队中 · 第 ${queuedServers[room.server.serverKey].position} 位`
                           : '排队'}
@@ -1253,8 +1258,8 @@ export default function ChallengePage({
                 disabled={Boolean(busy) || !selectedServerKey}
                 title={!selectedServerKey ? '当前没有在线的约战服务器' : ''}
               >
-                {busy === 'create' ? <span className="spinner" /> : <Icon name="plus" size={15} />}
-                创建约战房间
+                {busy === 'create' ? <EsfWaitMatrix variant="micro" label="正在创建约战房间" /> : <Icon name="plus" size={15} />}
+                {busy === 'create' ? '正在创建…' : '创建约战房间'}
               </button>
             </div>
 

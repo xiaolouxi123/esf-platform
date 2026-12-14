@@ -10,7 +10,8 @@ import Pager from './Pager';
 import { formatBytes, formatNumber, formatRelative } from '../lib/format';
 import { askConfirm, askText } from '../lib/dialog';
 import { errorText } from '../lib/errorText';
-
+import { UploadTray } from './leibox/upload-tile/UploadTray';
+import useReducedMotion from '../lib/useReducedMotion';
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
   if (value < 1024) return `${value} B/s`;
@@ -122,6 +123,49 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const [uploading, setUploading] = useState(false);
   const [uploadMode, setUploadMode] = useState('files');
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [uploadSession, setUploadSession] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const sessionRef = useRef(null);
+  const tileProgressRef = useRef(new Map());
+  const reducedMotion = useReducedMotion();
+
+  /* 上传会话：把 LeiBox 上传卡片接到真实上传请求上
+   * - 进度来自主进程上报的字节级进度（整包 + 每个文件的字节区间）
+   * - 失败 / 取消都来自真实请求的结束状态，不是演示动画
+   */
+  const pushTileProgress = useCallback((progress) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const callbacks = tileProgressRef.current;
+    if (session.mode === 'files' && Array.isArray(progress.files)) {
+      session.files.forEach((file, index) => {
+        const detail = progress.files[index];
+        const report = callbacks.get(file.id);
+        if (!report || !detail || !detail.total) return;
+        report(Math.min(1, (detail.sent || 0) / detail.total));
+      });
+      return;
+    }
+    const report = callbacks.get('package');
+    if (!report) return;
+    report(Math.min(1, (progress.percent || 0) / 100));
+  }, []);
+
+  const uploadTileFile = useCallback(async (file, onProgress, signal) => {
+    const session = sessionRef.current;
+    if (!session) throw new Error('上传会话不存在');
+    tileProgressRef.current.set(file.id, onProgress);
+    const onAbort = () => {
+      window.electronAPI.assets.uploadCancel?.(session.id);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      await session.promise;
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+      tileProgressRef.current.delete(file.id);
+    }
+  }, []);
   const [pickedFiles, setPickedFiles] = useState([]);
   const [picking, setPicking] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -322,12 +366,15 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
   useEffect(() => {
     if (!uploadOpen) return undefined;
-    const off = window.electronAPI.assets.onUploadProgress?.((progress) => setUploadProgress(progress));
+    const off = window.electronAPI.assets.onUploadProgress?.((progress) => {
+      setUploadProgress(progress);
+      pushTileProgress(progress);
+    });
     return () => {
       off?.();
       setUploadProgress(null);
     };
-  }, [uploadOpen]);
+  }, [uploadOpen, pushTileProgress]);
 
   const trapUploadFocus = (event) => {
     if (event.key !== 'Tab') return;
@@ -749,23 +796,37 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     setFormError(null);
     setUploading(true);
     setUploadProgress({ phase: 'prepare', current: 0, total: 0 });
+    const uploadId = 'up-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    const request = window.electronAPI.assets.upload({
+      uploadId,
+      mode: uploadMode,
+      fileIds: uploadMode === 'files' ? pickedFiles.map((file) => file.id) : undefined,
+      assetId: form.assetId || undefined,
+      kind: form.kind,
+      name: form.name.trim(),
+      version: form.version.trim() || '1.0.0',
+      targetPath: form.targetPath.trim() || undefined,
+      description: form.description.trim() || undefined,
+      tags: form.tags.trim() || undefined,
+      compat: form.compat,
+      changelog: form.changelog.trim() || undefined,
+      coverBase64: cover?.base64,
+      coverName: cover?.name,
+      coverMime: cover?.mime,
+    });
+    const session = {
+      id: uploadId,
+      mode: uploadMode,
+      promise: request,
+      files:
+        uploadMode === 'files'
+          ? pickedFiles.map((file) => ({ id: file.id, name: file.name, size: file.size }))
+          : [{ id: 'package', name: uploadMode === 'folder' ? '整个文件夹' : 'ZIP 压缩包', size: 0 }],
+    };
+    sessionRef.current = session;
+    setUploadSession(session);
     try {
-      const result = await window.electronAPI.assets.upload({
-        mode: uploadMode,
-        fileIds: uploadMode === 'files' ? pickedFiles.map((file) => file.id) : undefined,
-        assetId: form.assetId || undefined,
-        kind: form.kind,
-        name: form.name.trim(),
-        version: form.version.trim() || '1.0.0',
-        targetPath: form.targetPath.trim() || undefined,
-        description: form.description.trim() || undefined,
-        tags: form.tags.trim() || undefined,
-        compat: form.compat,
-        changelog: form.changelog.trim() || undefined,
-        coverBase64: cover?.base64,
-        coverName: cover?.name,
-        coverMime: cover?.mime,
-      });
+      const result = await request;
       const asset = result.asset || result;
 
       toast(
@@ -797,24 +858,59 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setCover(null);
       await refresh();
     } catch (err) {
-      if (err.code === 'CANCELED') toast('已取消选择文件');
-      else toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      if (err.code === 'CANCELED') {
+        toast('已取消上传，请重新选择文件');
+        setPickedFiles([]);
+      } else {
+        toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      }
     } finally {
       setUploading(false);
+      setUploadSession(null);
+      sessionRef.current = null;
+      tileProgressRef.current.clear();
     }
   };
 
-  // 上传状态提示：原 footer 左侧说明，改由 Sheet 的 note 承载
+  // 取消上传：真的把主进程那次请求掐掉，不是只关界面
+  const cancelUpload = async () => {
+    const session = sessionRef.current;
+    if (!session || cancelling) return;
+    setCancelling(true);
+    try {
+      await window.electronAPI.assets.uploadCancel?.(session.id);
+    } catch (err) {
+      toast(errorText(err, '取消失败，请重试'), 'error');
+      setCancelling(false);
+    }
+  };
+
+  // 每个文件的状态来自主进程上报的真实字节进度
+  const fileStateOf = (index) => {
+    if (!uploading) return { text: '待上传', tone: 'idle' };
+    if (!uploadProgress) return { text: '准备中', tone: 'idle' };
+    if (uploadProgress.phase === 'prepare') return { text: '准备中', tone: 'idle' };
+    if (uploadProgress.phase === 'done') return { text: '已完成', tone: 'done' };
+    const detail = (uploadProgress.files || [])[index];
+    if (!detail || !detail.total) return { text: '等待中', tone: 'idle' };
+    if (detail.sent >= detail.total) return { text: '已完成', tone: 'done' };
+    if (detail.sent > 0) {
+      return { text: '上传中 ' + Math.round((detail.sent / detail.total) * 100) + '%', tone: 'active' };
+    }
+    return { text: '等待中', tone: 'idle' };
+  };
+
+  // 上传状态提示：Sheet 页脚说明 + 上传区状态行共用这一份文案
   const uploadStatusText =
     uploading && uploadProgress
       ? uploadProgress.phase === 'prepare'
-        ? '正在准备上传…'
+        ? '正在打包上传…'
         : uploadProgress.phase === 'upload'
-          ? `正在上传 ${uploadProgress.percent || 0}%${uploadProgress.name ? ' · ' + uploadProgress.name : ''}`
+          ? '正在上传 ' + (uploadProgress.percent || 0) + '%'
           : '上传完成，正在校验…'
       : uploadMode === 'files'
         ? pickedFiles.length
-          ? `${pickedFiles.length} 个文件 · ${formatBytes(pickedTotal)}`
+          ? pickedFiles.length + ' 个文件 · ' + formatBytes(pickedTotal) + ' · 一次请求整批上传'
           : ''
         : uploadMode === 'folder'
           ? '整包保留相对路径'
@@ -1470,9 +1566,21 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       {formError.message}
                     </span>
                   ) : null}
-                  <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>
-                    取消
-                  </button>
+                  {uploading ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={cancelUpload}
+                      disabled={cancelling}
+                    >
+                      {cancelling ? '正在取消…' : '取消上传'}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-ghost" onClick={closeUpload}>
+                      取消
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -1597,37 +1705,39 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                       onDrop={dropFiles}
                     >
                       <span className="field-label">
-                        已选文件
-                        <em className="asset-picked-count">
+                        上传文件
+                        <em className="asset-upload-count">
                           {pickedFiles.length}/8
                           {pickedFiles.length ? ` · ${formatBytes(pickedTotal)}` : ''}
                         </em>
                       </span>
                       {pickedFiles.length ? (
-                        <ul className="asset-picked">
-                          {pickedFiles.map((file) => (
-                            <li
-                              key={file.id}
-                              className={Number(file.size) > 8 * 1024 * 1024 ? 'is-large' : ''}
-                            >
-                              <span className="asset-picked-name" title={file.path}>
-                                {file.name}
-                              </span>
-                              <span className="asset-picked-size">{formatBytes(file.size)}</span>
-                              <button
-                                type="button"
-                                className="asset-picked-remove"
-                                aria-label={`移除 ${file.name}`}
-                                onClick={() => removePicked(file.id)}
-                                disabled={uploading}
-                              >
-                                <Icon name="close" size={13} />
-                              </button>
-                            </li>
-                          ))}
+                        <ul className="asset-upload-files">
+                          {pickedFiles.map((file, index) => {
+                            const state = fileStateOf(index);
+                            return (
+                              <li key={file.id} className={'asset-upload-file is-' + state.tone}>
+                                <span className="asset-upload-file-index">{String(index + 1).padStart(2, '0')}</span>
+                                <span className="asset-upload-file-main">
+                                  <b title={file.path}>{file.name}</b>
+                                  <em>{formatBytes(file.size)}</em>
+                                </span>
+                                <span className="asset-upload-file-state">{state.text}</span>
+                                <button
+                                  type="button"
+                                  className="asset-upload-file-remove"
+                                  aria-label={'移除 ' + file.name}
+                                  onClick={() => removePicked(file.id)}
+                                  disabled={uploading}
+                                >
+                                  <Icon name="close" size={13} />
+                                </button>
+                              </li>
+                            );
+                          })}
                         </ul>
                       ) : (
-                        <p className="asset-picked-empty">
+                        <p className="asset-upload-empty">
                           {dragOver ? '松开即可加入列表' : '把文件拖到这里，或点下方「选择文件」'}
                         </p>
                       )}
@@ -1732,25 +1842,29 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                   </div>
                 </div>
 
-                {uploading && uploadProgress && uploadProgress.phase === 'upload' && uploadProgress.total ? (
-                  <div
-                    className="asset-upload-progress"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={uploadProgress.percent || 0}
-                    aria-label="上传进度"
-                  >
-                    <div className="asset-upload-progress-track">
-                      <div
-                        className="asset-upload-progress-bar"
-                        style={{ width: `${Math.max(2, uploadProgress.percent || 0)}%` }}
+                {uploading && uploadSession ? (
+                  <div className="asset-upload-live" role="group" aria-label="上传进度">
+                    <div className="asset-upload-tray">
+                      <UploadTray
+                        files={uploadSession.files}
+                        upload={uploadTileFile}
+                        locale="zh"
+                        size={64}
+                        gap={8}
+                        maxSize={256 * 1024 * 1024}
+                        reducedMotion={reducedMotion}
+                        haptics={false}
                       />
                     </div>
-                    <span className="asset-upload-progress-text">
-                      {uploadProgress.percent || 0}% · {formatSpeed(uploadProgress.speed)} ·{' '}
-                      {formatBytes(uploadProgress.sent || 0)} / {formatBytes(uploadProgress.total)}
-                    </span>
+                    <div className="asset-upload-status">
+                      <span role="status" aria-live="polite">{uploadStatusText}</span>
+                      {uploadProgress && uploadProgress.phase === 'upload' && uploadProgress.total ? (
+                        <span className="asset-upload-status-meta">
+                          {uploadProgress.percent || 0}% · {formatSpeed(uploadProgress.speed)} ·{' '}
+                          {formatBytes(uploadProgress.sent || 0)} / {formatBytes(uploadProgress.total)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
 

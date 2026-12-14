@@ -258,14 +258,33 @@ async function uploadAsset(settings, token, fields, fileBuffer, fileName, cover)
   }
 }
 
+/* 进行中的整包上传：uploadId -> 请求句柄。渲染层点「取消上传」时真的把请求掐断，
+ * 不是只关界面。 */
+const activePackageUploads = new Map();
+
+/** 取消整包上传 */
+function cancelAssetUpload(uploadId) {
+  const key = String(uploadId || '');
+  const entry = activePackageUploads.get(key);
+  if (!entry) return false;
+  entry.cancelled = true;
+  activePackageUploads.delete(key);
+  try {
+    entry.req.destroy(new ApiError('已取消上传', 'CANCELED'));
+  } catch {
+    /* 请求可能已经结束，忽略 */
+  }
+  return true;
+}
+
 /** 整包上传：files 为 [{ path, absolute, size, name }]，边读盘边发，带字节级进度 */
 async function uploadAssetPackage(settings, token, fields, files, cover, onProgress) {
   const base = normalizeBase(settings && settings.apiBaseUrl);
   const target = new URL(`${base}/api/assets`);
   const lib = target.protocol === 'https:' ? require('https') : require('http');
   const boundary = `----esf${crypto.randomBytes(12).toString('hex')}`;
+  const uploadId = String(fields.uploadId || '');
   const report = typeof onProgress === 'function' ? onProgress : () => {};
-
   const quote = (value) => String(value).replace(/"/g, '%22').replace(/\r|\n/g, ' ');
   const fieldHead = (name, value) =>
     Buffer.from(
@@ -313,6 +332,24 @@ async function uploadAssetPackage(settings, token, fields, files, cover, onProgr
   }
   parts.push({ kind: 'buffer', data: Buffer.from(`--${boundary}--\r\n`) });
 
+  // 每个文件在 multipart 里的字节区间：把整包进度精确摊到单个文件
+  const fileSpans = [];
+  {
+    let offset = 0;
+    let fileIndex = 0;
+    for (const part of parts) {
+      const size = part.kind === 'file' ? Number(part.size) || 0 : part.data.length;
+      if (part.kind === 'file') {
+        fileSpans.push({
+          name: (files[fileIndex] && files[fileIndex].name) || 'file-' + (fileIndex + 1),
+          start: offset,
+          size,
+        });
+        fileIndex += 1;
+      }
+      offset += size;
+    }
+  }
   const totalBytes = parts.reduce((sum, part) => sum + (part.kind === 'file' ? part.size : part.data.length), 0);
   let sent = 0;
   let lastTick = 0;
@@ -328,7 +365,13 @@ async function uploadAssetPackage(settings, token, fields, files, cover, onProgr
       total: totalBytes,
       percent: totalBytes ? Math.min(100, Math.round((sent / totalBytes) * 100)) : 0,
       speed: Math.round(sent / elapsed),
+      files: fileSpans.map((span) => ({
+        name: span.name,
+        sent: Math.max(0, Math.min(span.size, sent - span.start)),
+        total: span.size,
+      })),
     });
+
   };
 
   report({ phase: 'prepare', current: 0, total: files.length, totalBytes });
@@ -379,6 +422,10 @@ async function uploadAssetPackage(settings, token, fields, files, cover, onProgr
     );
 
     const startedWall = Date.now();
+    if (uploadId) activePackageUploads.set(uploadId, { req, cancelled: false });
+    req.on('close', () => {
+      if (uploadId) activePackageUploads.delete(uploadId);
+    });
     req.setTimeout(90000, () => req.destroy(new ApiError('上传超时：连接 90 秒没有进展', 'TIMEOUT')));
     req.on('error', fail);
     req.on('response', () => {
@@ -811,6 +858,7 @@ const assignTitle = (settings, token, userId, titleId) =>
   });
 
 module.exports = {
+  cancelAssetUpload,
   ApiError,
   normalizeBase,
   health,

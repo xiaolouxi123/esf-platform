@@ -1,0 +1,64 @@
+/* ESF · LeiBox 等待矩阵（ai-generating）配套样式
+ * 规则：色板只走 tokens.css 语义名，不写死颜色；动效可被「减少动效」整体关掉。
+ */
+.esf-wait {
+  --esf-wait-dot-base: color-mix(in oklab, var(--amber) 20%, var(--stage));
+  --esf-wait-dot-active: var(--amber);
+  --esf-wait-title: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  line-height: 0;
+}
+
+.esf-wait__surface {
+  display: block;
+  width: var(--esf-wait-size, 60px);
+  height: var(--esf-wait-size, 60px);
+}
+
+.esf-wait--micro {
+  --esf-wait-size: 22px;
+}
+
+.esf-wait--card {
+  --esf-wait-size: 60px;
+}
+
+/* 视觉矩阵对辅助技术隐藏，状态文案由组件旁的可见文字承担 */
+.esf-wait__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 大厅「正在为你找对手」状态条：图标位换成矩阵后放大一档 */
+.lobby-match-icon.is-waiting {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  background: var(--amber-060);
+  color: var(--amber-hi-200);
+}
+
+/* 约战候场按钮里的矩阵：与文字保持 6px 间距 */
+.challenge-live-queue .esf-wait {
+  margin-right: 2px;
+}
+
+/* 减少动效：项目开关（data-motion）或系统偏好命中时，矩阵定格并压暗 */
+[data-motion='reduced'] .esf-wait,
+.is-static-motion .esf-wait {
+  --esf-wait-dot-base: color-mix(in oklab, var(--amber) 26%, var(--stage));
+  --esf-wait-dot-active: color-mix(in oklab, var(--amber) 52%, var(--stage));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esf-wait {
+    --esf-wait-dot-base: color-mix(in oklab, var(--amber) 26%, var(--stage));
+    --esf-wait-dot-active: color-mix(in oklab, var(--amber) 52%, var(--stage));
+  }
+}

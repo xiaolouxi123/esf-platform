@@ -1,0 +1,156 @@
+/* ESF · 资源库上传区（LeiBox upload-tile / Dissolve 粒子上传）配套样式
+ * 规则：
+ *   1) 色板只走 tokens.css 语义名，不写死颜色；
+ *   2) 组件主题变量 --dissolve-* 在这里映射到项目 token，组件自带样式不受影响；
+ *   3) 动效可被项目「减少动效」整体关掉。
+ */
+
+/* ---- 上传进度区 ---- */
+.asset-upload-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--r-md, 12px);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+/* LeiBox 溶解上传组件的主题变量 → 项目 token */
+.asset-upload-tray {
+  --dissolve-primary: var(--amber);
+  --dissolve-primary-foreground: var(--stage);
+  --dissolve-accent: var(--amber);
+  --dissolve-surface-2: var(--raised-2);
+  --dissolve-foreground: var(--ink);
+  --dissolve-muted: var(--ink-3);
+  --dissolve-border: var(--line-2);
+  --dissolve-danger: var(--bad);
+}
+
+.asset-upload-tray .dissolve-upload-row {
+  padding-bottom: 2px;
+}
+
+.asset-upload-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-micro);
+  color: var(--ink-2);
+}
+
+.asset-upload-status-meta {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 已选文件卡片 ---- */
+.asset-upload-count {
+  margin-left: 8px;
+  font-style: normal;
+  color: var(--ink-3);
+}
+
+.asset-upload-files {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.asset-upload-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.asset-upload-file.is-active {
+  border-color: var(--accent-line);
+  background: var(--amber-040);
+}
+
+.asset-upload-file.is-done {
+  border-color: color-mix(in oklab, var(--ok) 34%, transparent);
+}
+
+.asset-upload-file-index {
+  flex: none;
+  min-width: 22px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--fs-micro);
+  color: var(--ink-3);
+}
+
+.asset-upload-file-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.asset-upload-file-main b {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.asset-upload-file-main em {
+  font-style: normal;
+  font-size: var(--fs-micro);
+  color: var(--ink-3);
+}
+
+.asset-upload-file-state {
+  flex: none;
+  font-size: var(--fs-micro);
+  color: var(--ink-2);
+}
+
+.asset-upload-file.is-active .asset-upload-file-state {
+  color: var(--amber);
+}
+
+.asset-upload-file.is-done .asset-upload-file-state {
+  color: var(--ok);
+}
+
+.asset-upload-file-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--ink-3);
+  background: none;
+  border: 1px solid transparent;
+}
+
+.asset-upload-file-remove:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--raised-2);
+  border-color: var(--line);
+}
+
+.asset-upload-file-remove:disabled {
+  opacity: 0.4;
+}
+
+.asset-upload-empty {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
