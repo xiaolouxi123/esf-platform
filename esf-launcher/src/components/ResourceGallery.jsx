@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import Pager from './Pager';
 import { Sheet } from './Overlay';
@@ -134,6 +134,31 @@ export default function ResourceGallery({
   onInstall, onRestore, onUninstall, onDetailChanged, assetUrl, toast, user,
 }) {
   const [openId, setOpenId] = useState(null);
+  const gridRef = useRef(null);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (event.ctrlKey) return;
+      const dx = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (!dx) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      if ((el.scrollLeft <= 0 && dx < 0) || (el.scrollLeft >= max - 1 && dx > 0)) return;
+      event.preventDefault();
+      el.scrollLeft = Math.max(0, Math.min(max, el.scrollLeft + dx));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [loading, loadError, pageRows.length]);
+  useEffect(() => {
+    if (gridRef.current) gridRef.current.scrollLeft = 0;
+  }, [keyword, kind, sort, pageSafe]);
+  const scrollCards = (direction) => {
+    const el = gridRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 510, behavior: 'smooth' });
+  };
   const featured = useMemo(() => assets.find((asset) => asset.featured) || assets[0] || null, [assets]);
   const showSpotlight = featured && !keyword.trim() && !kind && sort === 'recent';
   const opened = openId == null ? null : activeAsset && Number(activeAsset.id) === Number(openId) ? activeAsset : assets.find((asset) => Number(asset.id) === Number(openId)) || null;
@@ -171,12 +196,15 @@ export default function ResourceGallery({
         <label className="res-sort"><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="排序方式">{SORT_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </div>
       {showSpotlight ? <ResourceSpotlight asset={featured} coverUrl={assetUrl} onOpen={openDetail} /> : null}
-      <div className="res-feed-head"><h2>{hasFilter ? '筛选结果' : '全部资源'}</h2><span>{loadError ? '暂时读不到资源' : loading && !assets.length ? '正在整理封面…' : '共 ' + pageTotal + ' 件'}</span></div>
+      <div className="res-feed-head">
+        <div className="res-feed-heading"><h2>{hasFilter ? '筛选结果' : '全部资源'}</h2><span>{loadError ? '暂时读不到资源' : loading && !assets.length ? '正在整理封面…' : '共 ' + pageTotal + ' 件'}</span></div>
+        <div className="res-feed-nav"><span>滚轮横向浏览</span><button type="button" className="res-scroll-btn res-scroll-btn--prev" aria-label="向左查看资源" onClick={() => scrollCards(-1)}><Icon name="chevronRight" size={13} /></button><button type="button" className="res-scroll-btn" aria-label="向右查看资源" onClick={() => scrollCards(1)}><Icon name="chevronRight" size={13} /></button></div>
+      </div>
       {loadError ? <div className="res-state" role="alert"><Icon name="alert" size={18} /><p>{loadError}</p><button type="button" className="btn btn-ghost btn-sm" onClick={onRefresh}>重试</button></div> : loading && !assets.length ? (
         <div className="res-grid">{[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="res-card res-card--skeleton" aria-hidden="true"><span className="res-card__cover" /><span className="res-card__text"><i /></span></div>)}</div>
       ) : pageRows.length === 0 ? <div className="res-state"><Icon name="search" size={18} /><p>没有找到符合条件的资源。</p>{hasFilter ? <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>清除筛选</button> : null}</div> : (
         <>
-          <div className="res-grid">{pageRows.map((asset) => <ResourceCard key={asset.id} asset={asset} coverUrl={assetUrl} onOpen={openDetail} installed={receipts.some((r) => Number(r.id) === Number(asset.id) || (asset.slug && r.slug === asset.slug))} />)}</div>
+          <div className="res-grid" ref={gridRef} tabIndex={0} onKeyDown={(event) => { if (event.key === 'ArrowLeft') { event.preventDefault(); scrollCards(-1); } if (event.key === 'ArrowRight') { event.preventDefault(); scrollCards(1); } }} aria-label="资源封面横向列表，可使用左右方向键或鼠标滚轮浏览">{pageRows.map((asset) => <ResourceCard key={asset.id} asset={asset} coverUrl={assetUrl} onOpen={openDetail} installed={receipts.some((r) => Number(r.id) === Number(asset.id) || (asset.slug && r.slug === asset.slug))} />)}</div>
           <div className="res-feed-foot"><span>{hasFilter ? '筛选 ' + pageRows.length + ' 件' : '全部资源'} · 第 {pageSafe} / {pageCount} 页</span><Pager page={pageSafe} pages={pageCount} total={pageRows.length} onChange={setPage} /></div>
         </>
       )}

@@ -8,6 +8,7 @@ updated: 2026-12-16T02:43:00+08:00
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-16 · **资源库封面轨道按 m09360 缩卡 + 滚轮横滑**：.res-grid 3列grid→单行flex rail，卡310→244px（≤1200 232px）；wheel deltaY→scrollLeft（可滚区间preventDefault、边缘放行页面纵滚），左右按钮/键盘←→/滚动提示；特辑164px不变。三尺寸重新一屏（scrollH==clientH 780/648/668），轨道 scrollWidth 1016/1016/968 vs client 956/882/780；wheel 0→60/134/188，pageTop不变。lint/build/client44/44/check:fonts通过。未改版本未发版。
 - 2026-12-16 · **资源库封面画报流改版视觉样稿**：`ResourceGallery.jsx` + `asset-gallery.css`，默认全部资源改为「本期特辑横幅 + 3列封面卡（作者/版本/下载/星级）+ 点击居中详情 Sheet（720×557）+ AssetDetailExtras」。1440/1366/1180 无横向溢出、无未命名控件、<11px=0；三尺寸 assets.png/assets-gallery-detail.png。仅默认 all 视图迁移，其余管理视图与合集保留旧版；lint/build/client44/44/font通过，未改版本未发版。
 - 2026-12-16 · **资源库视觉样稿 · 格斗技巧图鉴**：用户 m09057 选 A（先视觉）。新增 `TechniqueAtlas.jsx` + `asset-techniques.css` + 3 张真 ESF 截图 WebP；AssetLibrary 新 `view=techniques` tab，四条可切换招式（图集三图、步骤解说、要诀、B站外链视频入口）。1440/1366/1180 实测一屏无滚动、无未命名按钮、字号>=11；下一张/切招式交互通过；lint/build/client44/44/check:fonts0/0 通过。设计说明 docs/design/asset-technique-atlas-2026-12-16.md。未改版本未发版。
 - 2026-12-16 · **Timeline 报告上下文超限根因修复**：dsh-timeline 0.3.0-rc.2 的 llm/stream 快照复用主请求前缀（5660 条）导致 119 次 failure / 0 report；本地 patch `boundTimelineReportMessages`（360k chars 预算，从 user 边界起），trim 时 prefixLength=0；重开 reports 后 00:26:42–52 连续生成 level0/1/2 三份报告，00:27:24 failure 仍 119 无新增。detail 见 [[decision/timeline-report-context-2026-12-16]]。
