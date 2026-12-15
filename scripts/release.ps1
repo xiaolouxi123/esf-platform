@@ -102,7 +102,7 @@ $serverBundleManifest = Join-Path $root 'deploy\esf-server-bundle.manifest.json'
 $bundleSha = ''
 $bundleSize = 0
 $remoteBundle = ''
-if (-not $SkipServerDeploy) {
+if (-not $SkipServerDeploy.IsPresent) {
   if (-not (Test-Path $serverBundle)) { throw "Missing $serverBundle (build-server-bundle.cjs did not run)" }
   if (-not (Test-Path $serverBundleManifest)) { throw "Missing $serverBundleManifest" }
   $mf = Get-Content -Raw -Path $serverBundleManifest | ConvertFrom-Json
@@ -362,7 +362,7 @@ function Deploy-NewBox {
     }
     Copy-Item -ToSession $s -Path $releasePath -Destination 'C:\esf\server\scripts\release-settings.js' -Force
 
-    if (-not $SkipServerDeploy) {
+    if (-not $SkipServerDeploy.IsPresent) {
       Invoke-Command -Session $s -ScriptBlock {
         param($dir)
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -370,7 +370,7 @@ function Deploy-NewBox {
       Copy-Item -ToSession $s -Path $serverBundle -Destination $remoteBundle -Force
     }
 
-    $text = Invoke-Command -Session $s -ArgumentList $notesB64, $Version, $remoteBundle, $bundleSha, $bundleSize, [bool]$SkipServerDeploy -ScriptBlock {
+    $text = Invoke-Command -Session $s -ArgumentList $notesB64, $Version, $remoteBundle, $bundleSha, $bundleSize, $SkipServerDeploy.IsPresent -ScriptBlock {
       param($b64, $ver, $bundlePath, $bundleSha, $bundleSize, $skipServer)
       $nodeDir = 'C:\esf\node'
       $nodeExe = Join-Path $nodeDir 'node.exe'
@@ -482,6 +482,7 @@ function Deploy-NewBox {
       "config latest=$($c.data.latestVersion) notes=$($c.data.releaseNotes.Length)chars"
       "settings: $($settingsOut | Select-Object -Last 1)"
     }
+    if (-not $SkipServerDeploy.IsPresent -and -not (($text -join "`n") -match 'server bundle applied')) { throw 'Release blocked: server bundle deploy was requested but the host did not confirm applying it.' }
     $text | Where-Object { $_ } | ForEach-Object { "$Label $_" }
   } finally {
     if ($s) { $s | Remove-PSSession }

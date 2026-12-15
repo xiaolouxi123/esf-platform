@@ -2,16 +2,15 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-15T08:12:00+08:00
+updated: 2026-12-15T08:32:00+08:00
 ---
 
 # 线上现状（2026-12-05）
 
-> 2026-12-15 整合：五条分支已合入 main（`f4b8414`），尚未发版；线上客户端仍是 0.6.68、服务端 bundle 仍是 v0.6.67。
-> 2026-12-15 审核版硬约束：全机只保留 C:/Users/Administrator/ESF审核版/ESF平台-审核版 一份，桌面唯一快捷方式 ESF平台-审核版.lnk；npm.cmd run review:build 原地覆盖，不再新建带提交号/时间戳的目录（旧 build-review-local.cjs 已改成转发同一入口）。
-> 2026-12-15 06:50 本地审核候选（未提交、未发版）：正式排位接入九段新表与 2D 透明徽章、单挑/双人独立积分池（新表 ranked_mode_profiles + 056 迁移；旧表旧 rating 未改），ESF-Hero 九主题背景/粒子/晋级动画/音效。本地验证全绿（详见 [[log]]）；唯一审核版已原地重建，仍连线上旧后端，拆池待 0.6.69 部署后验收。
-> 2026-12-15 07:25 第三轮改动（未提交、未发版）：排位 hero 的 HUD/模式/CTA 移到当前段位卡下；排行榜改透明徽章列并折入规则公告；当前段位卡加旋转粒子边框；RankMedal 拆 core/aura/cloud/particles 独立分层（9段各自粒子形态与动画），详见 [[log]]。
-> 2026-12-15 08:12 LeiBox 打磨轮（未提交、未发版，0.6.68）：大厅/排位 CTA 玻璃化、本地对局与组队标签蓝、房间加入按钮按 kind 对齐色、左轨流体胶囊、自己头像三态状态器（仅本机）、全站立体按压微尘、上传类型下拉裁切修复；dissolve 上传复查仍在。验证与审核版见 [[log]]。
+> 2026-12-15 08:30 已发版 **0.6.69**（tag `v0.6.69` → `9c03f0f`，main 已推 origin；用户 m06217 审核版验收后批准）：217 更新源与 GitHub release 的安装包 132,272,633 B、`latest.yml` 0.6.69、sha512 校验通过；公网 `/api/config` `latestVersion=0.6.69`，223 字玩家公告已上线。
+> 服务端：首次 release 的远端分支意外报“server code untouched”（API 未重启），08:29 用同一 `release.ps1` 的备份→停API→安装→migrate→重启块单独补发成功；bundle 0.6.69 / 227,483 B / sha256 `10b8828861c7…a68` / 110 文件，备份 `C:\esf\backups\server-src-pre-0.6.69-20261215-082905.zip`。migrate 已执行 055/056（SUMMARY tables=58 servers=4），`ranked_mode_profiles` 1v1=51 行、2v2=51 行；旧 `ranked_profiles` 与旧 rating 未改。重启后 `/api/health` ok=true db=up，uptime 已在 38 秒验证为重启后新进程，在线代码含按 mode 拆池路由。
+> 0.6.69 内容：九段天梯（村民0 / 拳王250 / 武者500 / 龟仙弟子750 / 龟仙传人1000 / 超级赛亚人1250 / 神之境1500 / 界王神1750 / 破坏神2000+）、1v1/2v2 各自积分/战绩/榜、ESF-Hero 九主题背景/能量/晋级（2D 透明徽章 + 核/云/气焰/粒子分层 rig）、HTML 徽章榜 + 规则公告、邮箱绑定/找回密码、Thinking Orb 龙珠等待、资源上传多选逐文件进度/取消、LeiBox 大厅/排位玻璃 CTA、房间加入按钮同色、本地对局/组队蓝、流体 rail 提示、本机三态头像状态器、立体按压微尘、上传下拉修复。
+> 审核版唯一目录 `C:/Users/Administrator/ESF审核版/ESF平台-审核版` + 桌面唯一快捷方式 `ESF平台-审核版.lnk`；`npm.cmd run review:build` 原地覆盖。**待真人验**：从 0.6.68 真机检查更新安装 0.6.69、两模式实局/榜、邮箱找回全链路、九主题与晋级音效、LeiBox 实际点击。
 
 只放"现在是什么"，决策理由见 [[migration]]、[[launcher-updater]]、[[ranked-challenge]]、[[amxx-plugins]]、[[lobby-presence-sound]]、[[account-security]]、[[maintenance-channel]]。
 任何数字变化后**直接改这里**，不要留下旧值。
@@ -20,8 +19,8 @@ updated: 2026-12-15T08:12:00+08:00
 
 | 项 | 值 |
 |---|---|
-| 启动器线上版本 | **0.6.68**（tag `v0.6.68` → `c782d6d`；安装包 129,668,579 B / sha512 `RmGvhy45…TCA==`；**2026-12-11 23:22 已部署到 217 更新源**，`/api/config` 的 `latestVersion` / `downloadUrl` / 公告与 `release_notes` 都是 0.6.68；服务端 bundle 未动，仍是 `v0.6.67` 那次。内容：界面层设计收口（写死色并入设计令牌、大厅与服务器列表类别标签统一为胶囊 + 色点、错误文案统一、弹层无障碍契约修复），另含登录/注册/大厅新背景与主视觉、水晶龙珠徽标、顶栏神龙动画、设置 3×3 宫格弹层、大厅对局 hero 卡（2K 废墟底图 + 少年悟空人像 + 鼠标靠近视差）。**0.6.66 → 0.6.68 差量离线复算通过**（28 个操作，拷贝 120,927,515 B、需下载 8,741,064 B = 6.74%，拼装 sha512 与 `latest.yml` 一致）；**真机自动更新仍待用户实测**（差量还取决于那台机器更新缓存里有没有配套 `installer.exe`，详见 [[launcher-updater]]）。发布记录 `r-20261211-230538-0.6.68-uov`（停服 3 秒）。此前 0.6.66（tag `v0.6.66` → `58b0738`，134,486,540 B，2026-12-05 18:58）已由本次覆盖；`v0.6.67` 的安装包只在 GitHub release，未部署到 217 |
-| 服务端线上 bundle | **发 1 / 发 2 / 发 3 已于 2026-12-10 00:03 上线；2026-12-11 18:44 按同一流程再次整包部署，main 已推 origin 并打 tag `v0.6.67`**（服务端 bundle 部署：本地打包 → WinRM 上传 sha256 校验 → 备份 → 解压覆盖 `C:\esf\server` → `npm install` → `migrate`，**两次 migrate 退出码均为 0**）：① 发 1 = 迁移 baseline 核对式 + `053_ranked_match_players_user_index.sql`；② 发 2 = 排位/约战结算统一到存储过程 `settle_ranked_match` / `settle_challenge_match` / `report_challenge_round`（每次 migrate 重建）；③ 发 3 = `users.game_name` 唯一索引 `uk_game_name` + 注销账号昵称唯一化。**2026-12-11 那次的增量**：`server/scripts/migrate.js` 日志落盘改 UTF-8（`7e3c8e8`）在 217 生效，`C:\esf\logs\migrate.log` 已是 UTF-8 无 BOM、数字不再被转码成 `?`；预检逐文件哈希对比显示线上 103 个文件与仓库字节不一致（`core.autocrlf=true` 的换行差异，内容差异只有 `migrate.js`），整包覆盖后与 main 逐字节一致。**跑后核对通过（2026-12-11 18:44）**：`schema_migrations` 36 条、基表 57 张、3 个存储过程 `last_altered=18:44:36`（重建）、`uk_game_name` non_unique=0、`idx_rmp_user` 在、昵称查重 0 行、已结束未结算押注 0 行、超时未关约战房 0 行、`play_sessions_30m=0`；对外 `/api/health` `ok=true db=up`、`/api/config` 与 `/updates/latest.yml` 仍是 0.6.66（**公告未改**）。备份留档：`C:\esf\backups\esf_platform-pre-release-20261211-184421.sql`（890,687 B）、`server-src-pre-release-20261211-184421.zip`（372,498 B）、`env-20261211-184421.bak`（3,540 B）、`C:\esf\server-bundles\esf-server-bundle-20261211-184421.zip`（103 文件 / 208,627 B / sha256 `69db3ab3…e8a`）；**回滚** = 杀 3000 端口 → `Expand-Archive server-src-pre-release-20261211-184421.zip -DestinationPath C:\esf\server -Force` → `schtasks /run /tn ESFAPI`（本次无新迁移，DB 无需回滚；2026-12-10 那次的备份 `esf_platform-pre-release-20261210-000213.sql` / `server-src-pre-release-20261210-000213.zip` 仍在原处）。发布记录见 `docs/kb/release/releases.jsonl`（`r-20261210-012157-0.6.67-skq` 停服 67 秒；`r-20261211-184801-0.6.67-wfs` 停服 9 秒，operator 均为 `bunny`）。此前 2026-12-05 15:36 的观战闸门 + 大厅字段补齐（193,474 B / 34 SQL / 21 路由，sha256 `6fff32a8…`，源码已随 `v0.6.66` 入库）已含在其中 |
+| 启动器线上版本 | **0.6.69**（tag `v0.6.69` → `9c03f0f`；2026-12-15 08:23 上线 217/GitHub；安装包 132,272,633 B、latest.yml 356 B / sha512 一致；公网 `/api/config` latestVersion 0.6.69，announcement/releaseNotes 223 字。内容见上方与 [[log]]；从 0.6.68 真机自动更新仍待实测。） |
+| 服务端线上 bundle | **0.6.69 / server 0.1.0**（bundle 227,483 B，sha256 `10b8828861c7…a68`，110 文件；2026-12-15 08:29 从原发布包补部署，备份 `C:\esf\backups\server-src-pre-0.6.69-20261215-082905.zip` → migrate 055/056 → 重启）。新表 `ranked_mode_profiles`：1v1 51 行 / 2v2 51 行，各 9 胜 9 负；旧 `ranked_profiles` 保留。线上 `/api/health` ok=true db=up。此前 0.6.67 发版过程见 [[log]]。 |
 | AMXX 插件 | **0.71**（0.70 行为不变 + 心跳周期化：`platform_heartbeat_sec` / `ranked_heartbeat_sec` 默认 60 秒；连接日志里的 build 从写死的 0.49 改成真实 BUILD）；2026-12-12 00:23 已发到 217 更新源并由 114 `ESFAmxxUpdate` 应用到两台房，两台房 `amxx_builds` 均上报 0.71 |
 | 更新源 | https://119.29.82.217/updates/ |
 
@@ -134,18 +133,17 @@ updated: 2026-12-15T08:12:00+08:00
     彻底修法（去掉文件里的库名，或让 migrate 每个文件前强制 `USE` 回 `env.db.name`）属产品代码改动，
     按「每批只改计划范围内的事」的约定并入下一批硬伤批次，本轮只记 KB。
 
-20. **0.6.68 客户端已上线（2026-12-11 23:22），真机自动更新待实测**：只发了客户端（服务端 bundle 仍是 `v0.6.67` 那次，未重建、未迁移）。0.6.66 → 0.6.68 的差量已离线复算通过（需下载 8,741,064 B = 6.74%），但真机能否走差量取决于该机器更新缓存里有没有配套的 `installer.exe`（没有就回落 129 MB 全量）——**需用户在一台 0.6.66 真机上实测「检查更新 → 下载 → 立即重启安装」**。另：main push 的 CI 工作流（run 48807467348）失败原因未查，不阻塞 tag 触发的 release。
+20. **0.6.69 客户端已上线（2026-12-15 08:23），真机自动更新待实测**：从 0.6.68 真机「检查更新 → 下载 → 立即重启安装」仍未实测；服务端已同版部署（见上）。历史 0.6.66 → 0.6.68 的差量离线复算通过（6.74%），只作参考。
 
-21. **线上客户端 0.6.68 的「忘记密码」走不通 + 没有自助绑定邮箱入口（2026-12-12 定位，2026-12-15 已并入 main，未发版）**：
+21. **「忘记密码」走不通 + 没有自助绑定邮箱入口（2026-12-12 定位；修复已随 0.6.69 上线）**：
     登录页点「忘记密码」能打开弹层，但点「发送验证码」会**整页刷新**（客户端把找回密码卡片的 `<form>`
     渲染在登录表单内部，触发原生表单提交），接口一次都没发、验证码页根本到不了；
     登录页也没有自助绑定邮箱的入口（只有设置 → 账号安全里有），所以「没绑邮箱」的账号（生产 107 个里 104 个）
     只能找管理员。修复已随 `feat/auto-20261212-35646dea` 于 2026-12-15 并入 main（客户端：表单结构、错误文案、重发倒计时、
     掩码邮箱、绑定邮箱入口与三步卡片；服务端：SMTP 投递失败 503、`deploy` 脚本 `.env` 补 `SMTP_*`），
-    已实跑走通「绑定 → 找回密码 → 改密 → 登录」，**线上 0.6.68 仍需等 0.6.69 才带上修复**；
-    **服务端那两处改动只进仓库、尚未部署到 217**。详见 [[forgot-password-flow-2026-12]]。
+    已实跑走通「绑定 → 找回密码 → 改密 → 登录」，修复已随 0.6.69 上线；仍需真人走查一次完整链。详见 [[forgot-password-flow-2026-12]]。
 
-19. **架构修复 A 批（读路径放大与查询健康）5 条 + C2 迁移可逆约定（2026-12-10 完成；2026-12-15 已并入 main，待 0.6.69 发版）**：
+19. **架构修复 A 批（读路径放大与查询健康）5 条 + C2 迁移可逆约定（2026-12-10 完成；2026-12-15 已并入 main 并随 0.6.69 上线）**：
     ① `/api/servers` 的查询放大：查询数从「`3 + 活跃排位局数 + Σ每台服务器(0|3|4|7)`」的公式值降到**固定 8 条**
     （排位选手一条 `IN` 查询取回所有局、约战身份/观战人数各一条、擂台态一条窗口函数查询）；
     另加 **5s 短缓存**（`SERVERS_CACHE_MS=0` 可关，按 userId 分，写操作经房态版本号立刻失效）。
@@ -154,7 +152,7 @@ updated: 2026-12-15T08:12:00+08:00
     ③ `GET /api/challenges` 不再写库：过期回收交给已有的 15s 定时器（`serverPoller.expireChallenges()`），
     读接口只按状态谓词判定过期。
     ④ 新增迁移 **`server/sql/055_ranked_profiles_indexes.sql`**（`idx_rp_rank (rating, wins)` + `idx_rp_matches (matches)`），
-    配套 `server/sql/down/055_ranked_profiles_indexes.down.sql`；**下一个可用迁移编号 056**。
+    配套 `server/sql/down/055_ranked_profiles_indexes.down.sql`；**056 已用于 `056_ranked_mode_profiles.sql`，下一个可用 057**。
     ⑤ 轮询端点限流：`serversLimiter` / `membersLimiter` / `membersPresenceLimiter` / `rankedStateLimiter` / `presenceLimiter`
     （60s 窗口，阈值按真实轮询频率留 3~5 倍余量，可用环境变量单独覆盖），计数键 `userId || ip`；
     限流器挂在 `requireAuth` 之后，测试环境可用 `RATE_LIMIT_ENFORCE=1` 强制生效。
@@ -165,6 +163,6 @@ updated: 2026-12-15T08:12:00+08:00
     存储过程重建之前**（MySQL 的 `DROP PROCEDURE` 会连带删掉过程上的 `GRANT EXECUTE`，所以重建后还要补签）。
     **本地验证**：分支阶段 `npm test` 196/197；2026-12-15 整合后主目录全新本地库实测 **197/198**（27 个测试文件，干净库上唯一失败项是既有的 `api.test.js:541`，与 A 批无关，见 [[known-issues]] 第 16 条；新增的 6 个测试文件均通过）；最坏态 `/api/servers` 端点查询数 8 条（旧口径约 35 条）、
     缓存命中 0 条；名次统计 EXPLAIN 命中 `idx_rp_rank`、1 万行下 P95 4ms；down 回滚后 migrate 自动补回结构。
-    **2026-12-15 已并入 main（`122483f`），未 push、未打 tag、未发版、未部署 217**；
+    **2026-12-15 已并入 main（`122483f`）并随 v0.6.69 推送、构建、部署到 217**；
     发版脚本的「回滚含数据库」分支（mysqldump 备份/恢复）属 C 批，本次未做。
 
