@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import GameDirCallout from './GameDirCallout';
-import stageLogin from '../assets/stage-login.webp';
+import stageLogin from '../assets/auth-login-shenron.webp';
 import coreMark from '../assets/mark-super.webp';
 import { errorText } from '../lib/errorText';
 
@@ -261,11 +261,11 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
   };
 
   return (
-    <div className="auth auth--cinematic auth--login">
-      {/* 2026-12-09 新素材：登录页专用舞台（体积光 + 能量核心），与注册页、大厅 hero 各一套独立构图 */}
+    <div className="auth auth--cinematic auth--login auth-screen auth-screen--login">
+      {/* 2026-12-15 新素材：神龙降临 · 七龙珠与悬空神殿（启动/登录页专用背景） */}
       <div
         className="auth-bg"
-        style={{ backgroundImage: `url(${stageLogin})`, backgroundPosition: 'center 46%' }}
+        style={{ backgroundImage: `url(${stageLogin})` }}
         aria-hidden="true"
       />
       <div className="auth-veil" aria-hidden="true" />

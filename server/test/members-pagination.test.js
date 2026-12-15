@@ -28,7 +28,7 @@ const CREATED = 520;
 const loginUsername = `pg_${stamp}_in`;
 const createdUsernames = [loginUsername];
 
-/** 改造前 /api/members 每个成员对象的字段集合（一个都不许删、不许改名） */
+/** /api/members 每个成员对象的字段集合：保留改造前全部字段，并加入跨端同步的 presenceMode。 */
 const MEMBER_FIELDS = [
   'id',
   'username',
@@ -41,6 +41,7 @@ const MEMBER_FIELDS = [
   'online',
   'state',
   'statusText',
+  'presenceMode',
   'serverKey',
   'serverName',
   'serverMap',
@@ -54,6 +55,8 @@ const PRESENCE_FIELDS = [
   'id',
   'online',
   'state',
+  'statusText',
+  'presenceMode',
   'serverKey',
   'serverName',
   'serverMap',

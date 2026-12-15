@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Pop } from './Overlay';
+import { buildRadarNodes, radarOkCount } from '../lib/radarNodes';
 
 /**
  * 左侧栏的迷你龙珠雷达。
@@ -35,16 +36,9 @@ export default function RadarBadge({
     };
   }, []);
 
-  const nodes = [
-    { key: 'api', label: '平台服务', ok: Boolean(backend?.ok) },
-    { key: 'db', label: '数据库', ok: backend?.db === 'up' },
-    { key: 'dir', label: '游戏目录', ok: Boolean(hasGameDir) },
-    { key: 'mod', label: '游戏模组', ok: Boolean(settings?.esfModDir) },
-    { key: 'servers', label: '服务器在线', ok: serversOnline > 0 },
-    { key: 'presence', label: '在线状态', ok: presenceOk },
-    { key: 'update', label: '版本更新', ok: !updateInfo?.hasUpdate },
-  ];
-  const okCount = nodes.filter((node) => node.ok).length;
+  const nodes = buildRadarNodes({ backend, hasGameDir, settings, serversOnline, presenceOk, updateInfo });
+
+  const okCount = radarOkCount(nodes);
 
   return (
     <div className="radar-badge">
@@ -76,6 +70,7 @@ export default function RadarBadge({
       {open &&
         createPortal(
           <Pop
+            open
             placement="rail"
             className="radar-popover"
             onClose={() => setOpen(false)}
@@ -91,7 +86,10 @@ export default function RadarBadge({
                 return (
                   <li key={node.key}>
                     <span className={`radar-dot${node.ok ? ' is-ok' : ' is-off'}`} />
-                    {node.label}
+                    <span className="radar-item-copy">
+                      <b>{node.label}</b>
+                      <small>{node.detail}</small>
+                    </span>
                     {fixable ? (
                       <button type="button" className="radar-fix" onClick={onOpenGameDir}>
                         {node.ok ? '更换' : '去设置'}

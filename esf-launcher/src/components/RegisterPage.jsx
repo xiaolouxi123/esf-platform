@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon';
-import stageRegister from '../assets/stage-register.webp';
+import stageRegister from '../assets/auth-register-shenron.webp';
 import coreMark from '../assets/mark-super.webp';
 import { errorText } from '../lib/errorText';
 
@@ -87,14 +87,11 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
   const cState = fieldState('confirm');
 
   return (
-    <div className="auth auth--cinematic auth--register">
-      {/* 2026-12-09 新素材：注册页专用舞台（对称光柱 + 低处核心），与登录页、大厅 hero 各一套独立构图 */}
+    <div className="auth auth--cinematic auth--register auth-screen auth-screen--register">
+      {/* 2026-12-15 新素材：神龙天门 · 金色能量入口与武道阶梯（注册页专用背景） */}
       <div
         className="auth-bg"
-        style={{
-          backgroundImage: `url(${stageRegister})`,
-          backgroundPosition: 'center center',
-        }}
+        style={{ backgroundImage: `url(${stageRegister})` }}
         aria-hidden="true"
       />
       <div className="auth-veil" aria-hidden="true" />

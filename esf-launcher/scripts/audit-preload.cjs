@@ -44,6 +44,8 @@ Module._load = origLoad;
 
 const base = captured.electronAPI || {};
 const scenario = process.env.MOCK_SCENARIO || 'dashboard';
+/* 模拟线上仍是旧版：/members/presence 不含新增字段；用来验证 800ms 轮询不会冲掉本地选择。 */
+const legacyPresenceServer = scenario === 'presence-legacy';
 
 /* 每个场景都要干净状态：更新公告弹窗等被 localStorage 记忆挡住 */
 try {
@@ -215,6 +217,12 @@ const memberRows = [
     lastLoginAt: iso(60 * 50),
   },
 ];
+
+/* 每个成员都带三态同步字段；在线端收到别处客户端改状态后即按 priority 显示。 */
+memberRows.forEach((row) => { if (!row.presenceMode) row.presenceMode = 'online'; });
+if (scenario === 'presence-remote-focus') memberRows[3].presenceMode = 'focus';
+if (scenario === 'presence-remote-dnd') memberRows[3].presenceMode = 'dnd';
+if (legacyPresenceServer) memberRows[0].statusText = '苦逼的程序员';
 
 /* ---------------- 资源库 ---------------- */
 const cover = (label, hue) =>
@@ -437,7 +445,13 @@ const extensions = {
 
   members: {
     list: async () => ({ members: memberRows }),
-    presence: async () => ({ members: memberRows.filter((row) => row.online) }),
+    presence: async () => ({
+      members: memberRows.filter((row) => row.online).map((row) => {
+        if (!legacyPresenceServer) return row;
+        const { presenceMode, ...legacyRow } = row;
+        return legacyRow;
+      }),
+    }),
     detail: async (id) => ({
       member: {
         ...(memberRows.find((row) => Number(row.id) === Number(id)) || memberRows[0]),
@@ -452,7 +466,13 @@ const extensions = {
   },
 
   presence: {
-    ping: async () => ({ state: 'lobby', serverKey: null, wallet: { coins: 128, totalEarned: 328 } }),
+    ping: async (payload = {}) => {
+      const mode = ['online', 'focus', 'dnd'].includes(payload?.presenceMode) ? payload.presenceMode : null;
+      if (mode) memberRows[0].presenceMode = mode;
+      const reply = { state: memberRows[0].state || 'lobby', serverKey: null, presenceMode: mode || memberRows[0].presenceMode, wallet: { coins: 128, totalEarned: 328 } };
+      if (legacyPresenceServer) delete reply.presenceMode;
+      return reply;
+    },
     list: async () => ({ online: memberRows.filter((row) => row.online) }),
   },
 

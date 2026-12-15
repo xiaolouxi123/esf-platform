@@ -85,7 +85,7 @@ Mark "version sync + server bundle + checks"
 
 # ---------------------------------------------------------------- 2. checks
 Step "lint + tests + build"
-npx.cmd eslint src main.cjs api.cjs preload.js store.cjs launcher-core.cjs
+npx.cmd eslint src main.cjs game-window-probe.cjs api.cjs preload.js store.cjs launcher-core.cjs
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "eslint failed" }
 
 node --test tests/

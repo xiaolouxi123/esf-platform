@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
+import PresenceGlyph from './PresenceGlyph';
 import Icon from './Icon';
 import { Pop } from './Overlay';
 import { roleLabel, formatDuration, formatRelative } from '../lib/format';
-import { mapMeta } from '../lib/maps';
 import { DEFAULT_RANKS, normalizeRanks, rankFor } from '../lib/ranks';
 import { playSfx } from '../lib/sfx';
 import { errorText } from '../lib/errorText';
 import LeiBoxStatusPicker from './LeiBoxStatusPicker';
-import { presenceMeta, readPresenceMode, writePresenceMode } from '../lib/presenceMode';
+import { normalizePresence, presenceMeta, readPresenceMode, writePresenceMode } from '../lib/presenceMode';
+import { activityOf, activityWeight, presenceToneFor, mergePresenceFields } from '../lib/presenceDisplay';
 
 const ROLE_RANK = { owner: 5, admin: 4, ops: 3, creator: 2, user: 1 };
 /* 角色色走 tokens.css 的 --role-*（角色身份色，不参与「行动色唯一」）。 */
@@ -47,15 +48,6 @@ const mergeMembers = (prev, list) => {
   return [...merged, ...added];
 };
 
-const activityWeight = (member) => {
-  if (!member.online) return 9;
-  if (member.challenge?.status === 'live') return 2;
-  if (member.ranked?.status === 'live') return 2;
-  if (member.ranked?.status === 'waiting') return 3;
-  if (member.ranked?.status === 'queued') return 4;
-  if (member.state === 'ingame') return 2;
-  return member.statusText ? 1 : 0;
-};
 
 /** Discord 式右侧成员名单：在线优先、离线折叠、详情走浮层 */
 export default function MemberSidebar({
@@ -176,6 +168,7 @@ export default function MemberSidebar({
   const canManageRoles = user?.role === 'admin' || user?.role === 'owner';
   const selfMember = members.find((item) => Number(item.id) === Number(user?.id));
   const selfStatus = String(selfMember?.statusText || '');
+  const selfActivity = activityOf(selfMember ? { ...selfMember, presenceMode: presence } : { online: true, presenceMode: presence });
   const profileServer = profile?.serverKey
     ? (Array.isArray(servers) ? servers.find((item) => item.serverKey === profile.serverKey) : null)
     : null;
@@ -222,40 +215,7 @@ export default function MemberSidebar({
     setEditingStatus(false);
   };
 
-  /**
-   * 成员行状态：优先自定义状态，其次约战/排位/游戏内自动推导。
-   *
-   * 2026-12-12 打磨：原来「游戏中」后面直接跟原始地图代号
-   * （ape_foreshadow / esf_cell_night），玩家看不懂这是哪张图；
-   * 现在走 lib/maps 的中文名，未登记的图也能生成可读名。
-   */
-  const activityOf = (member) => {
-    if (!member.online) return '离线';
-    if (member.statusText) return member.statusText;
-    if (member.challenge) {
-      const c = member.challenge;
-      if (c.status === 'live') {
-        return `约战游戏中 · ${c.mode || '1v1'}${c.map ? ` · ${mapMeta(c.map).name}` : ''}`;
-      }
-      return c.ready ? '约战中 · 已准备' : '约战中 · 未准备';
-    }
-    if (member.ranked) {
-      const label =
-        member.ranked.status === 'queued'
-          ? '匹配中'
-          : member.ranked.status === 'waiting'
-            ? '待准备'
-            : '比赛中';
-      return `${label} · ${member.ranked.mode}`;
-    }
-    if (member.state === 'ingame') {
-      // 优先报地图中文名；没有地图再退到服务器名，都没有就说「游戏中」
-      if (member.serverMap) return `游戏中 · ${mapMeta(member.serverMap).name}`;
-      if (member.serverName) return `游戏中 · ${member.serverName}`;
-      return '游戏中';
-    }
-    return '在大厅';
-  };
+
 
   const closeProfile = () => {
     profileReqRef.current += 1;
@@ -449,6 +409,15 @@ export default function MemberSidebar({
           return;
         }
         const byId = new Map(rows.map((row) => [Number(row.id), row]));
+        const selfRow = byId.get(Number(user?.id));
+        if (selfRow?.presenceMode !== undefined) {
+          const serverMode = normalizePresence(selfRow.presenceMode);
+          setPresence((current) => {
+            if (current === serverMode) return current;
+            writePresenceMode(user?.id, serverMode);
+            return serverMode;
+          });
+        }
         setProfile((prev) => {
           if (!prev) return prev;
           const next = byId.get(Number(prev.id));
@@ -461,6 +430,7 @@ export default function MemberSidebar({
             serverKey: online ? next.serverKey : null,
             serverName: online ? next.serverName : null,
             serverMap: online ? next.serverMap : null,
+            ...mergePresenceFields(prev, next),
             ranked: online ? next.ranked : null,
             challenge: online ? next.challenge : null,
             updatedAt: next.updatedAt,
@@ -478,6 +448,7 @@ export default function MemberSidebar({
               serverKey: online ? next.serverKey : null,
               serverName: online ? next.serverName : null,
               serverMap: online ? next.serverMap : null,
+              ...mergePresenceFields(member, next),
               ranked: online ? next.ranked : null,
               challenge: online ? next.challenge : null,
               updatedAt: next.updatedAt,
@@ -514,7 +485,7 @@ export default function MemberSidebar({
       window.removeEventListener('esf:presence', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
+  }, [user?.id]);
 
   // 已加载成员里的最大 id：presence 轮询只要覆盖到它为止
   useEffect(() => {
@@ -749,6 +720,8 @@ export default function MemberSidebar({
     const online = Boolean(member.online);
     const meta = metaOf(member);
     const rank = rankOf(member);
+    const tone = presenceToneFor(member);
+    const activity = activityOf(member);
     const dotClass = !online
       ? ' is-offline'
       : member.challenge
@@ -763,9 +736,10 @@ export default function MemberSidebar({
         key={`${scope}:${member.id}`}
         role="button"
         tabIndex={0}
-        aria-label={`${member.gameName}，${activityOf(member)}`}
+        aria-label={`${member.gameName}，${activity}`}
         data-member-id={member.id}
-        className={`member-row member-row--v2${isSelf ? ' is-self' : ''}${member.online ? '' : ' is-offline'}${compact ? ' is-compact' : ''}${active ? ' is-active' : ''}`}
+        data-presence-tone={tone || undefined}
+        className={`member-row member-row--v2${isSelf ? ' is-self' : ''}${member.online ? '' : ' is-offline'}${compact ? ' is-compact' : ''}${active ? ' is-active' : ''}${tone ? ` presence-tone--${tone}` : ''}`}
         onContextMenu={(event) => openMenu(event, member)}
         onClick={(event) => openProfile(member, event)}
         onKeyDown={(event) => {
@@ -813,7 +787,7 @@ export default function MemberSidebar({
                     {rank.name}
                   </span>
                 ) : null}
-                <span className="member-row-activity">{activityOf(member)}</span>
+                <span className="member-row-activity">{activity}</span>
               </>
             )}
           </span>
@@ -877,7 +851,7 @@ export default function MemberSidebar({
         </button>
       </header>
 
-      <div className="member-self member-self--v2">
+      <div className="member-self member-self--v2" data-presence={presence}>
         <button
           type="button"
           className="member-self-avatar-btn"
@@ -924,11 +898,12 @@ export default function MemberSidebar({
             ) : (
               <button
                 type="button"
-                className={`member-self-status${selfStatus ? '' : ' is-empty'}`}
-                title="点击设置我的状态"
+                className={`member-self-status${presence === 'online' && selfActivity === '在大厅' ? ' is-empty' : ''}`}
+                title={`当前头像状态：${presenceMeta(presence).label}。点击设置我的状态`}
                 onClick={beginStatusEdit}
               >
-                {statusSaving ? '保存中…' : selfStatus || activityOf(selfMember || { online: true })}
+                <PresenceGlyph mode={presence} size={14} />
+                <span className="member-self-status__text">{statusSaving ? '保存中…' : selfActivity}</span>
               </button>
             )}
           </div>
@@ -948,7 +923,15 @@ export default function MemberSidebar({
           onChange={(next) => {
             setPresence(next);
             writePresenceMode(user?.id, next);
+            // 先给自己一份即时反馈；服务器成功后再让 800ms 轮询拿到其他客户端也能看到的版本。
+            setMembers((prev) => prev.map((member) => (
+              Number(member.id) === Number(user?.id) ? { ...member, presenceMode: next } : member
+            )));
+            setProfile((prev) => prev && Number(prev.id) === Number(user?.id) ? { ...prev, presenceMode: next } : prev);
             playSfx('tab');
+            window.electronAPI.presence.ping({ presenceMode: next })
+              .then(() => window.dispatchEvent(new Event('esf:presence')))
+              .catch(() => toast?.('头像状态已保存到本机，稍后会自动重试同步', 'error'));
           }}
           onClose={closePresencePicker}
         />
@@ -1320,6 +1303,7 @@ export default function MemberSidebar({
       {menu &&
         createPortal(
           <Pop
+            open
             placement="menu"
             className="member-menu"
             style={{ left: menu.x, top: menu.y }}

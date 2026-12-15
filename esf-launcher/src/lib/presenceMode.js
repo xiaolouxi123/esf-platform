@@ -1,4 +1,4 @@
-// 本地头像状态（仅启动器展示）：不修改平台成员资料，也不参与匹配/排位。
+// 头像状态：本地记录并同步到在线成员名单；不修改平台成员资料，也不参与匹配/排位。
 export const PRESENCE_KEY = 'esf.memberPresence.v1';
 
 export const PRESENCE_MODES = [

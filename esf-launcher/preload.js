@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   presence: {
-    ping: () => call('presence:ping'),
+    ping: (payload) => call('presence:ping', payload),
     list: () => call('presence:list'),
   },
 

@@ -42,6 +42,7 @@ const desktopDir = path.join(os.homedir(), 'Desktop');
 
 const APP_FILES = [
   'main.cjs',
+  'game-window-probe.cjs',
   'preload.js',
   'api.cjs',
   'archive.cjs',

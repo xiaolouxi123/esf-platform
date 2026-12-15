@@ -14,6 +14,7 @@ import { bindLbxPressFx } from './lib/lbxFx';
 import './App.css';
 import './styles/rank-theme.css';
 import './styles/lbx-polish.css';
+import './styles/auth-art.css';
 import { errorText } from './lib/errorText';
 
 function Splash({ message }) {

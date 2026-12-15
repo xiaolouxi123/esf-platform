@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import { PRESENCE_MODES, presenceMeta } from '../lib/presenceMode';
+import PresenceGlyph from './PresenceGlyph';
 
 /**
  * 自己头像的三选一状态器：LeiBox status-picker 的“玻璃状态圆点 + 弹性气泡”
@@ -89,13 +90,13 @@ export default function LeiBoxStatusPicker({ open, anchor, user, status, onChang
             data-presence={item.id}
             onClick={(event) => { event.stopPropagation(); onChange?.(item.id); onClose?.(); }}
           >
-            <span className="lbx-status-orb__disc"><i /></span>
+            <span className="lbx-status-orb__disc"><PresenceGlyph mode={item.id} size={24} /></span>
             <b>{item.label}</b>
             <small>{item.desc}</small>
           </button>
         ))}
       </div>
-      <p className="lbx-status-picker__foot">只改变启动器里的头像状态，不改变平台资料或匹配。</p>
+      <p className="lbx-status-picker__foot">状态会显示给在线成员；不改变平台资料、战绩或匹配。</p>
     </div>,
     document.body,
   );

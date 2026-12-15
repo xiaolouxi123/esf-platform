@@ -40,6 +40,7 @@ import {
   saveFavoriteSet,
 } from '../lib/format';
 import { errorText } from '../lib/errorText';
+import { readPresenceMode } from '../lib/presenceMode';
 
 const FAV_SERVERS = 'esf:favServers';
 const FAV_MAPS = 'esf:favMaps';
@@ -582,7 +583,7 @@ export default function Lobby({
   useEffect(() => {
     const ping = async () => {
       try {
-        const data = await window.electronAPI.presence.ping();
+        const data = await window.electronAPI.presence.ping({ presenceMode: readPresenceMode(user?.id) });
         if (data?.wallet) setCoins(Number(data.wallet.coins || 0));
         window.dispatchEvent(new Event('esf:presence'));
       } catch {
@@ -606,7 +607,7 @@ export default function Lobby({
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
+  }, [user?.id]);
 
   // 员工才拉管理概览（玩家端不请求、也不显示）
   useEffect(() => {
@@ -772,7 +773,7 @@ export default function Lobby({
           : `已启动本地游戏：${result.map} · ${result.mode === 'deathmatch' ? '混战' : '组队'}`,
         'ok'
       );
-      window.electronAPI.presence.ping().catch(() => {});
+      window.electronAPI.presence.ping({ presenceMode: readPresenceMode(user?.id) }).catch(() => {});
       refreshStats();
     } catch (err) {
       toast(errorText(err, '操作没成功，请稍后再试'), 'error');
@@ -811,7 +812,7 @@ export default function Lobby({
             : `正在连接 ${result.address}`,
         'ok'
       );
-      window.electronAPI.presence.ping().catch(() => {});
+      window.electronAPI.presence.ping({ presenceMode: readPresenceMode(user?.id) }).catch(() => {});
       refreshStats();
       // 进游戏后列表里的在线人数/地图会变，几秒后静默补两次
       setTimeout(() => refreshServers({ silent: true }), 4000);
@@ -843,7 +844,7 @@ export default function Lobby({
         port: server.port,
       });
       toast(`正在以观战模式进入 ${result.address}`, 'ok');
-      window.electronAPI.presence.ping().catch(() => {});
+      window.electronAPI.presence.ping({ presenceMode: readPresenceMode(user?.id) }).catch(() => {});
       setTimeout(() => refreshServers({ silent: true }), 5000);
     } catch (err) {
       toast(errorText(err, '操作没成功，请稍后再试'), 'error');

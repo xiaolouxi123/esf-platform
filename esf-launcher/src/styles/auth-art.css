@@ -1,0 +1,78 @@
+/* 2026-12-15 · 神龙主题登录/注册背景
+   素材来自 C:\Users\Administrator\Desktop\ESF-main bg\ESF-Auth-DragonBall
+   仅替换舞台背景与叠层，不改表单、文案与布局；渐变和呼吸层取素材设计规范。 */
+
+.auth-screen { background-color: #050a12; }
+
+.auth-screen .auth-bg {
+  background-position: center 46%;
+  filter: brightness(0.98) saturate(1.06) contrast(1.02);
+}
+.auth-screen--register .auth-bg {
+  background-position: center 50%;
+  filter: brightness(0.92) saturate(1.04) contrast(1.02);
+}
+
+/* 左右、上下各压一层暗角；避免把艺术图里原有的神殿亮部压死。 */
+.auth-screen .auth-bg::after {
+  background:
+    linear-gradient(90deg,
+      rgba(3, 7, 13, 0.44) 0%,
+      rgba(3, 7, 13, 0.12) 43%,
+      rgba(3, 7, 13, 0.24) 69%,
+      rgba(3, 7, 13, 0.64) 100%),
+    linear-gradient(180deg,
+      rgba(3, 7, 13, 0.30) 0%,
+      transparent 24%,
+      transparent 65%,
+      rgba(3, 7, 13, 0.68) 100%);
+}
+.auth-screen--register .auth-bg::after {
+  background:
+    linear-gradient(90deg,
+      rgba(3, 7, 13, 0.54) 0%,
+      rgba(3, 7, 13, 0.18) 42%,
+      rgba(3, 7, 13, 0.23) 66%,
+      rgba(3, 7, 13, 0.58) 100%),
+    linear-gradient(180deg,
+      rgba(3, 7, 13, 0.26) 0%,
+      transparent 22%,
+      transparent 68%,
+      rgba(3, 7, 13, 0.62) 100%);
+}
+
+.auth-screen .auth-veil {
+  opacity: 0.2;
+  background: radial-gradient(ellipse 46% 42% at 52% 39%, rgba(239, 166, 75, 0.16), transparent 68%);
+  transform-origin: 52% 39%;
+  animation: authShenronBreathe 8s ease-in-out infinite;
+}
+.auth-screen--register .auth-veil {
+  background: radial-gradient(ellipse 46% 44% at 50% 28%, rgba(255, 192, 104, 0.15), transparent 68%);
+  transform-origin: 50% 28%;
+}
+
+@keyframes authShenronBreathe {
+  0%, 100% { opacity: 0.20; transform: scale(1); }
+  50% { opacity: 0.44; transform: scale(1.035); }
+}
+
+/* 窄窗口保持神龙头部、天门/武徽章在画面中心；文案/表单沿用现有单列规则。 */
+@media (max-width: 900px) {
+  .auth-screen--login .auth-bg { background-position: 48% center; }
+  .auth-screen--register .auth-bg { background-position: 44% center; }
+}
+
+.app-root.is-static-motion .auth-screen .auth-veil { animation: none; opacity: 0.28; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-screen .auth-veil { animation: none; opacity: 0.28; }
+}
+
+
+/* 新背景亮部更集中在人物与天门处；给左侧文案补一层柔和的暗影，保持小字/落款可读。 */
+.auth-screen .auth-visual-inner {
+  text-shadow: 0 2px 16px rgba(2, 5, 10, 0.62);
+}
+.auth-screen .auth-caption {
+  text-shadow: 0 1px 10px rgba(2, 5, 10, 0.85);
+}

@@ -60,7 +60,7 @@ router.get('/members', requireAuth, membersLimiter, async (req, res, next) => {
     const { limit, cursor } = readPaging(req);
     const rows = await q(
       `SELECT u.id, u.username, u.game_name, u.avatar, u.avatar_url, u.title_id, u.role,
-              u.combat_level, u.status_text, p.state, p.server_key, p.updated_at,
+              u.combat_level, u.status_text, p.state, p.server_key, p.presence_mode, p.updated_at,
               s.name AS server_name, st.map AS server_map,
               (SELECT rq.mode FROM ranked_queue rq
                 WHERE rq.user_id = u.id AND rq.matched_match_id IS NULL
@@ -113,6 +113,7 @@ router.get('/members', requireAuth, membersLimiter, async (req, res, next) => {
           online: Boolean(row.updated_at),
           state: row.updated_at ? row.state : 'offline',
           statusText: row.status_text || '',
+          presenceMode: row.updated_at ? (row.presence_mode || 'online') : 'online',
           serverKey: row.server_key || null,
           serverName: row.server_name || null,
           serverMap: row.server_map || null,
@@ -202,7 +203,7 @@ router.get('/members/presence', requireAuth, membersPresenceLimiter, async (req,
   try {
     const { limit, cursor } = readPaging(req);
     const rows = await q(
-      `SELECT u.id, p.state, p.server_key, p.updated_at,
+      `SELECT u.id, u.status_text, p.state, p.server_key, p.presence_mode, p.updated_at,
               s.name AS server_name, st.map AS server_map,
               (SELECT rq.mode FROM ranked_queue rq
                 WHERE rq.user_id = u.id AND rq.matched_match_id IS NULL
@@ -246,6 +247,8 @@ router.get('/members/presence', requireAuth, membersPresenceLimiter, async (req,
           id: Number(row.id),
           online: Boolean(row.updated_at),
           state: row.updated_at ? row.state : 'offline',
+          statusText: row.status_text || '',
+          presenceMode: row.updated_at ? (row.presence_mode || 'online') : 'online',
           serverKey: row.server_key || null,
           serverName: row.server_name || null,
           serverMap: row.server_map || null,
@@ -287,7 +290,7 @@ router.get('/members/:id', requireAuth, async (req, res, next) => {
               u.combat_level, u.status_text, u.created_at, u.last_login_at,
               (SELECT COUNT(*) FROM play_sessions p WHERE p.user_id = u.id) AS sessions,
               (SELECT COALESCE(SUM(p.duration_sec), 0) FROM play_sessions p WHERE p.user_id = u.id) AS total_seconds,
-              p.state, p.server_key, p.updated_at,
+              p.state, p.server_key, p.presence_mode, p.updated_at,
               s.name AS server_name, st.map AS server_map,
               cr.id AS challenge_room_id, cr.status AS challenge_status,
               cr.mode AS challenge_mode, cr.map AS challenge_map,
@@ -331,6 +334,7 @@ router.get('/members/:id', requireAuth, async (req, res, next) => {
           online: Boolean(row.updated_at),
           state: row.updated_at ? row.state : 'offline',
           statusText: row.status_text || '',
+          presenceMode: row.updated_at ? (row.presence_mode || 'online') : 'online',
           serverName: row.server_name || null,
           serverMap: row.server_map || null,
           sessions: Number(row.sessions || 0),

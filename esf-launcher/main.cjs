@@ -30,6 +30,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const core = require('./launcher-core.cjs');
+const gameWindow = require('./game-window-probe.cjs');
 const archive = require('./archive.cjs');
 const store = require('./store.cjs');
 const api = require('./api.cjs');
@@ -859,6 +860,7 @@ function spawnGame(args) {
 
   log('🚀 启动命令:', core.formatCommand(current.hlPath, spawnArgs));
   appendLaunchLog(`launch exe=${current.hlPath} cwd=${gameDir} compat=${!!current.compatMode} args=${JSON.stringify(spawnArgs)}`);
+  appendLaunchLog('spawn options windowsHide=false (normal visible window)');
 
   return new Promise((resolve, reject) => {
     let child;
@@ -867,7 +869,8 @@ function spawnGame(args) {
         cwd: gameDir,
         detached: true,
         stdio: 'ignore',
-        windowsHide: true,
+        // 不能用 windowsHide:true：它给 SDL2 游戏传 SW_HIDE，新版 Steam Half-Life 会一直隐藏窗口。
+        windowsHide: false,
       });
     } catch (err) {
       appendLaunchLog(`spawn throw: ${err.message}`);
@@ -885,7 +888,7 @@ function spawnGame(args) {
         if (typeof timer.unref === 'function') timer.unref();
       }
       child.unref();
-      watchGameWindow(gameDir);
+      watchGameWindow(gameDir).catch((err) => appendLaunchLog(`window watcher error: ${err.message}`));
       resolve(child.pid);
     });
 
@@ -981,45 +984,110 @@ async function spawnGameWithRetry(args) {
   throw lastError || new Error('游戏启动失败');
 }
 
-/** 查当前是否有带主窗口的游戏进程（PowerShell MainWindowHandle） */
-function hasGameWindow() {
-  const names = [...gameProcessNames()].filter((name) => name.endsWith('.exe'));
-  if (names.length === 0) return false;
-  const filter = names
-    .map((name) => `$_.ProcessName -ieq '${name.replace(/\.exe$/i, '')}'`)
-    .join(' -or ');
-  const script = `Get-Process -ErrorAction SilentlyContinue | Where-Object { ${filter} } | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 -ExpandProperty Id`;
+let lastGameWindowProbe = { processes: [], windows: [], visible: [], hidden: [] };
+
+/**
+ * 读游戏窗口的真实可见性。Get-Process 的 MainWindowHandle 对隐藏窗口返回 0，
+ * 不能用来判断“游戏有没有建出窗口”；这里用 EnumWindows + IsWindowVisible。
+ */
+function probeGameWindows() {
   try {
-    const result = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], {
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 8000,
+    const script = gameWindow.buildGameWindowProbeScript([...gameProcessNames()], [...spawnedGamePids]);
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8', windowsHide: true, timeout: 6000,
     });
-    return Boolean(String(result.stdout || '').trim());
-  } catch {
+    if (result.error || result.status === null) {
+      return { processes: [], windows: [], visible: [], hidden: [], error: result.error ? result.error.message : 'probe timeout' };
+    }
+    const summary = gameWindow.summarizeGameWindowProbe(gameWindow.parseGameWindowProbe(result.stdout));
+    lastGameWindowProbe = summary;
+    return summary;
+  } catch (err) {
+    return { processes: [], windows: [], visible: [], hidden: [], error: err.message };
+  }
+}
+
+function windowBrief(windows) {
+  return (windows || []).slice(0, 3).map((w) => (w.title || '?') + ' [' + (w.className || '?') + ' pid=' + w.pid + ' hwnd=' + w.hwnd + ']').join(', ');
+}
+
+function revealHiddenGameWindows(handles) {
+  const hwnds = [...new Set((handles || []).map(Number).filter((h) => Number.isInteger(h) && h > 0))];
+  if (hwnds.length === 0) return false;
+  try {
+    const script = gameWindow.buildGameWindowRevealScript(hwnds);
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8', windowsHide: true, timeout: 6000,
+    });
+    const text = String(result.stdout || '').trim();
+    if (text) appendLaunchLog('window reveal: ' + text.replace(/\r?\n/g, ' ; '));
+    return /REVEAL\|\d+\|True/i.test(text);
+  } catch (err) {
+    appendLaunchLog('window reveal failed: ' + err.message);
     return false;
   }
 }
 
-/** 拉起后 15s / 25s 各检查一次；进程在但没窗口 → 给出回退与日志入口 */
+/**
+ * 启动后立刻看窗口，而不是等 15 秒：
+ * - 正常窗口：立刻记日志，不弹任何东西；
+ * - 发现隐藏窗口：只在启动 9 秒内尝试一次 ShowWindow（旧隐藏数分钟的进程强显会崩）；
+ * - 2.4 秒后仍完全无进程：提前结束监听并弹启动失败提示；
+ * - 进程在但 25 秒仍无可见窗口：弹诊断提示，不再误导让玩家换掉 Steam 目录。
+ */
 async function watchGameWindow(gameDir) {
   noWindowDialogShown = false;
-  await wait(15000);
-  if (!isGameRunning()) {
-    appendLaunchLog('no game process 15s after spawn');
+  const startedAt = Date.now();
+  let sawProcess = false;
+  let revealTried = false;
+  let probeErrorLogged = false;
+  let nextDelay = 600;
+  let elapsed = 0;
+  while (elapsed < 26000) {
+    await wait(nextDelay);
+    elapsed = Date.now() - startedAt;
+    const probe = probeGameWindows();
+    if (probe.error) {
+      if (!probeErrorLogged) { probeErrorLogged = true; appendLaunchLog('window probe error: ' + probe.error); }
+      continue;
+    }
+    if (probe.processes.length > 0) sawProcess = true;
+    if (probe.visible.length > 0) {
+      appendLaunchLog('window detected at ' + (Math.round(elapsed / 100) / 10) + 's ' + windowBrief(probe.visible));
+      return;
+    }
+    if (probe.hidden.length > 0 && !revealTried && elapsed <= 9000) {
+      revealTried = true;
+      appendLaunchLog('window hidden at ' + (Math.round(elapsed / 100) / 10) + 's ' + windowBrief(probe.hidden) + '; trying ShowWindow');
+      revealHiddenGameWindows(probe.hidden.map((w) => w.hwnd));
+      await wait(500);
+      const after = probeGameWindows();
+      if (!after.error && after.visible.length > 0) {
+        appendLaunchLog('window revealed at ' + (Math.round((Date.now() - startedAt) / 100) / 10) + 's ' + windowBrief(after.visible));
+        return;
+      }
+    }
+    if (!probe.processes.length && !probe.visible.length && !probe.hidden.length) {
+      if (elapsed >= 2400) {
+        appendLaunchLog('game process exited before window at ' + (Math.round(elapsed / 100) / 10) + 's');
+        showNoWindowDialog(gameDir, 'exited');
+        return;
+      }
+    } else if (sawProcess && !probe.processes.length && !probe.windows.length && elapsed >= 5000) {
+      appendLaunchLog('game process exited before window at ' + (Math.round(elapsed / 100) / 10) + 's');
+      showNoWindowDialog(gameDir, 'exited');
+      return;
+    }
+    nextDelay = elapsed < 3500 ? 600 : (elapsed < 10000 ? 1100 : (elapsed < 16000 ? 2500 : 6000));
+  }
+  const finalProbe = probeGameWindows();
+  if (!isGameRunning() && !finalProbe.processes.length) {
+    appendLaunchLog('game process exited before window at 25s');
+    showNoWindowDialog(gameDir, 'exited');
     return;
   }
-  if (hasGameWindow()) {
-    appendLaunchLog('window detected');
-    return;
-  }
-  await wait(10000);
-  if (hasGameWindow()) {
-    appendLaunchLog('window detected late');
-    return;
-  }
-  appendLaunchLog('process running but no window after 25s');
-  showNoWindowDialog(gameDir);
+  appendLaunchLog('process running but no window after 25s' + (finalProbe.hidden.length ? ' (hidden window remains: ' + windowBrief(finalProbe.hidden) + ')' : ''));
+  showNoWindowDialog(gameDir, finalProbe.hidden.length ? 'hidden' : 'no-window');
 }
 
 function launchDirectNoHl(gameDir) {
@@ -1030,7 +1098,7 @@ function launchDirectNoHl(gameDir) {
       cwd: gameDir,
       detached: true,
       stdio: 'ignore',
-      windowsHide: true,
+      windowsHide: false, // 直接启动同样必须是正常可见窗口
     });
     child.once('spawn', () => {
       appendLaunchLog(`fallback direct no_hl.exe pid=${child.pid}`);
@@ -1045,36 +1113,30 @@ function launchDirectNoHl(gameDir) {
   }
 }
 
-function showNoWindowDialog(gameDir) {
+function showNoWindowDialog(gameDir, reason = 'no-window') {
   if (noWindowDialogShown) return;
   noWindowDialogShown = true;
-  const steam = /[\\/]steamapps[\\/]/i.test(String(gameDir || ''));
+  showMainWindow(); // 失败时平台还在托盘里，先把平台叫回来，避免提示框没有可见父窗
   const canDirect = fs.existsSync(path.join(gameDir, 'no_hl.exe'));
-  if (steam) appendLaunchLog('no window: steam install detected');
-  const buttons = [...(steam ? ['打开设置换整合包'] : []), ...(canDirect ? ['直接启动 no_hl.exe'] : []), '打开启动日志', '关闭'];
-  const options = steam
-    ? {
-      type: 'warning',
-      title: 'Steam 正版目录打不开 ESF',
-      message: '当前选的是 Steam 正版 Half-Life 目录，游戏进程会起来但没有窗口。',
-      detail: 'ESF 需要整合包自带的引擎（FCX）。请点「打开设置换整合包」，'
-        + '把游戏目录改成整合包文件夹（里面有 hl.exe 和 esf 目录，例如 D:\\FCX\\FCX7.02融合版）。\n'
-        + 'Steam 正版目录只保留给还没装整合包的玩家做提示，不会用来启动游戏。',
-    }
-    : {
-      type: 'warning',
-      title: '游戏已启动但没有窗口',
-      message: '游戏进程已经起来了，但 25 秒内没有检测到窗口。',
-      detail: '常见原因：显卡驱动/渲染模式不兼容、杀毒或 Overlay 拦截、Windows 兼容性问题。\n'
-        + '可以先试“直接启动 no_hl.exe”，或在设置里打开兼容模式（窗口化 800×600 + OpenGL）。',
-    };
-  dialog.showMessageBox({ ...options, buttons, defaultId: 0, cancelId: buttons.length - 1 }).then(({ response }) => {
+  appendLaunchLog('no window dialog: reason=' + reason);
+  const isExited = reason === 'exited';
+  const isHidden = reason === 'hidden';
+  const message = isExited
+    ? '游戏进程还没显示出窗口就退出了。'
+    : (isHidden ? '检测到游戏窗口仍处于隐藏状态，自动显示没有成功。' : '游戏进程已经起来了，但 25 秒内没有检测到可见窗口。');
+  const buttons = [...(canDirect ? ['直接启动 no_hl.exe'] : []), '打开启动日志', '关闭'];
+  const options = {
+    type: 'warning',
+    title: isExited ? '游戏启动失败' : '游戏已启动，但窗口没有显示',
+    message,
+    detail: '平台已改为正常窗口方式启动，不再用隐藏方式拉起游戏。\n'
+      + '如果偶尔仍出现：可以先点“直接启动 no_hl.exe”（整合包有）；没有的话在设置 → 启动兼容里试兼容模式，或在设置里导出诊断包。\n'
+      + 'Steam 正版目录的本地文件也能正常启动，原因不在 -game esf 参数，也不需要因此换整合包。\n'
+      + '启动日志：' + launchLogPath(),
+  };
+  dialog.showMessageBox(mainWindow || undefined, { ...options, buttons, defaultId: 0, cancelId: buttons.length - 1 }).then(({ response }) => {
     const choice = buttons[response];
-    if (choice === '打开设置换整合包') {
-      try {
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ui:open-settings');
-      } catch {}
-    } else if (choice === '直接启动 no_hl.exe') {
+    if (choice === '直接启动 no_hl.exe') {
       if (!launchDirectNoHl(gameDir)) {
         dialog.showErrorBox('没找到 no_hl.exe', '游戏目录下没有 no_hl.exe，请检查整合包是否完整。');
       }
@@ -1202,6 +1264,10 @@ handle('app:export-diagnosis', async () => {
   } catch {
     lines.push('(读取失败)');
   }
+  lines.push('');
+  lines.push('--- 游戏窗口探针（最近一次） ---');
+  try { lines.push(JSON.stringify(lastGameWindowProbe)); } catch { lines.push('(读取失败)'); }
+  lines.push('启动方式: windowsHide=false（正常可见窗口）');
   lines.push('');
   lines.push('--- launcher.log（最近 300 行） ---');
   try {
@@ -1523,14 +1589,20 @@ handle('favorites:remove', async ({ serverKey } = {}) =>
 );
 
 // ---- 在线状态 / 大厅频道 ----
-handle('presence:ping', async () => {
+handle('presence:ping', async (payload = {}) => {
   requireToken();
 
   const running = isGameRunning();
   const state = running ? 'ingame' : 'lobby';
   const serverKey = running ? lastServerKey || getSettings().localServerKey : undefined;
+  const wantedMode = payload?.presenceMode;
+  const presenceMode = ['online', 'focus', 'dnd'].includes(wantedMode) ? wantedMode : undefined;
 
-  return apiCall(api.pingPresence, getSettings(), requireToken(), { state, serverKey });
+  return apiCall(api.pingPresence, getSettings(), requireToken(), {
+    state,
+    serverKey,
+    ...(presenceMode ? { presenceMode } : {}),
+  });
 });
 
 handle('presence:list', async () => apiCall(api.presenceList, getSettings(), requireToken()));

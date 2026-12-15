@@ -656,7 +656,7 @@ export default function SettingsDrawer({
           
           <section {...sectionProps('game')}>
             <h3>游戏目录</h3>
-            <p className="drawer-hint">启动器需要知道 hl.exe 和 esf 模组文件夹的位置。</p>
+            <p className="drawer-hint">启动器需要知道 hl.exe 和 esf 模组文件夹的位置。Steam 正版目录可以直接启动，不需要换整合包；选到含 hl.exe 和 esf 的 Half-Life 文件夹即可。</p>
 
             <div className="path-box">
               <span className="path-label">hl.exe</span>
@@ -666,13 +666,6 @@ export default function SettingsDrawer({
               <span className="path-label">模组</span>
               <code title={draft.esfModDir || '未设置'}>{draft.esfModDir || '未设置'}</code>
             </div>
-
-            {/steamapps/i.test(draft.hlPath || '') && (
-              <p className="field-warn">
-                <Icon name="alert" size={14} />
-                Steam 正版目录打不开 ESF。请选择整合包文件夹（目录里同时有 hl.exe 和 esf）。
-              </p>
-            )}
 
             <div className="drawer-actions">
               <button type="button" className="btn btn-ghost" onClick={autoFindDir} disabled={busy}>

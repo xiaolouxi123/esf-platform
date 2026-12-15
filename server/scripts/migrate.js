@@ -1342,14 +1342,13 @@ async function main() {
          CONSTRAINT fk_ranked_mode_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
     );
-    // 存量用户：两个池都以迁移时的旧分作为起点；INSERT IGNORE 保证重复 migrate 不覆盖新战绩。
-    for (const mode of ['1v1', '2v2']) {
-      await conn.query(
-        `INSERT IGNORE INTO ranked_mode_profiles (user_id, mode, rating, wins, losses, matches, updated_at)
-         SELECT user_id, ?, rating, wins, losses, matches, updated_at FROM ranked_profiles`,
-        [mode]
-      );
-    }
+    // 存量用户只回填 1v1（旧表就是 1v1 的分数）；2v2 是本赛季新池，没有历史对局，
+    // 由 ensureProfile 以 1000 分、0 场开始，不能再复制一次旧 1v1 分数（见 057 对旧迁移的修正）。
+    // INSERT IGNORE 保证重复 migrate 不覆盖新战绩。
+    await conn.query(
+      `INSERT IGNORE INTO ranked_mode_profiles (user_id, mode, rating, wins, losses, matches, updated_at)
+       SELECT user_id, '1v1', rating, wins, losses, matches, updated_at FROM ranked_profiles`
+    );
 
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_queue (

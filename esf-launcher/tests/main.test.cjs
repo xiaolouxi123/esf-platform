@@ -20,6 +20,7 @@ const EventEmitter = require('events');
 const handlers = new Map();
 const spawned = [];
 const openedPaths = [];
+const presencePosts = [];
 let dialogResult = { canceled: true, filePaths: [] };
 
 const tmpUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'esf-userdata-'));
@@ -75,7 +76,11 @@ const electronStub = {
     quit: () => {},
   },
   BrowserWindow: class {},
-  dialog: { showOpenDialog: async () => dialogResult },
+  dialog: {
+    showOpenDialog: async () => dialogResult,
+    showMessageBox: async () => ({ response: 0 }),
+    showErrorBox: () => {},
+  },
   ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
   Menu: { setApplicationMenu: () => {} },
   shell: {
@@ -293,7 +298,10 @@ global.fetch = async (url, options = {}) => {
     });
   }
   if (pathname === '/api/config') return ok({ version: '0.1.0', latestVersion: '9.9.9', db: 'up', notice: '', releaseNotes: '测试版本说明', downloadUrl: 'https://example.com/dl' });
-  if (pathname === '/api/presence' && method === 'POST') return ok({ state: body?.state || 'lobby', serverKey: body?.serverKey || null });
+  if (pathname === '/api/presence' && method === 'POST') {
+    presencePosts.push(body || {});
+    return ok({ state: body?.state || 'lobby', serverKey: body?.serverKey || null, presenceMode: body?.presenceMode || undefined });
+  }
   if (pathname === '/api/presence') {
     return ok({
       online: [
@@ -421,6 +429,11 @@ function ipc(channel, payload) {
     assert.equal(last.options.cwd, gameRoot);
   });
 
+  check('正常启动用可见窗口方式拉起，不设置 windowsHide', () => {
+    const last = spawned[spawned.length - 1];
+    assert.equal(last.options.windowsHide, false);
+  });
+
   check('launcher.cfg 用的是后端签发的 Token', () => {
     const cfg = fs.readFileSync(path.join(modDir, 'launcher.cfg'), 'utf8');
     assert.ok(cfg.includes('setinfo "_platform_token" "abcdef0123456789abcdef0123456789"'), cfg);
@@ -446,6 +459,11 @@ function ipc(channel, payload) {
     ]);
   });
 
+  check('本地开图同样不隐藏游戏窗口', () => {
+    const last = spawned[spawned.length - 1];
+    assert.equal(last.options.windowsHide, false);
+  });
+
   const badMap = await ipc('launch:local', { map: '' });
   check('空地图被拒绝', () => assert.equal(badMap.ok, false));
 
@@ -454,6 +472,22 @@ function ipc(channel, payload) {
   check('心跳返回大厅状态（测试环境没有游戏进程）', () => {
     assert.equal(ping.ok, true, JSON.stringify(ping));
     assert.equal(ping.data.state, 'lobby');
+  });
+
+  check('旧心跳不带 presenceMode，不会把已有状态冲掉', () => {
+    assert.equal('presenceMode' in presencePosts.at(-1), false);
+  });
+  for (const mode of ['focus', 'dnd', 'online']) {
+    const changed = await ipc('presence:ping', { presenceMode: mode });
+    check('presence:ping 把 ' + mode + ' 发给后端', () => {
+      assert.equal(changed.ok, true, JSON.stringify(changed));
+      assert.equal(presencePosts.at(-1).presenceMode, mode);
+    });
+  }
+  const badMode = await ipc('presence:ping', { presenceMode: 'busy' });
+  check('无效 presenceMode 被过滤，不污染后端', () => {
+    assert.equal(badMode.ok, true, JSON.stringify(badMode));
+    assert.equal('presenceMode' in presencePosts.at(-1), false);
   });
 
   const online = await ipc('presence:list');

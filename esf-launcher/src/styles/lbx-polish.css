@@ -93,8 +93,8 @@ button[class]:focus-visible:not(:disabled):not(.select-menu-option):not(.select-
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
-  will-change: transform, width;
-  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
+  will-change: transform;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
 }
 .rail-fluid-tip > i {
   width: 5px;
@@ -165,7 +165,7 @@ button[class]:focus-visible:not(:disabled):not(.select-menu-option):not(.select-
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 0 42px rgba(255, 170, 85, 0.08);
   color: #eef3fc;
   font-size: var(--fs-sm);
-  animation: lbxStatusPickerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: lbxStatusPickerIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes lbxStatusPickerIn {
   from { opacity: 0; transform: translateY(7px) scale(0.94); }
@@ -182,7 +182,7 @@ button[class]:focus-visible:not(:disabled):not(.select-menu-option):not(.select-
 .lbx-status-picker__rule { height: 1px; margin: 0 1px 9px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13) 16%, rgba(255, 255, 255, 0.13) 84%, transparent); }
 .lbx-status-picker__choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .lbx-status-orb { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 3px 7px; border: 1px solid transparent; border-radius: 13px; background: rgba(255, 255, 255, 0.025); color: #aab5c9; cursor: pointer; }
-.lbx-status-orb__disc { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 2px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 50%; background: radial-gradient(circle at 34% 27%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 36%, rgba(6, 11, 19, 0.86) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(0, 0, 0, 0.3), 0 3px 2px rgba(0, 0, 0, 0.26); transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease; }
+.lbx-status-orb__disc { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 2px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 50%; background: radial-gradient(circle at 34% 27%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 36%, rgba(6, 11, 19, 0.86) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(0, 0, 0, 0.3), 0 3px 2px rgba(0, 0, 0, 0.26); transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease; }
 .lbx-status-orb__disc i { width: 9px; height: 9px; border-radius: 50%; }
 .lbx-status-orb b { font-size: var(--fs-sm); line-height: 1.3; color: #d1d9e8; }
 .lbx-status-orb small { font-size: var(--fs-micro); line-height: 1.33; color: #8792a7; text-align: center; }
@@ -407,4 +407,158 @@ html[data-motion="reduced"] button[class]:not(:disabled):not(.select-menu-option
   box-shadow: none !important;
   transform: none;
   filter: none;
+}
+/* p1：雷达明细不是只报“正常/异常”，每项带一行真实读数（版本、连接、在线数等）。 */
+.radar-popover { width: 278px; }
+.radar-popover li { align-items: center; gap: 8px; }
+.radar-item-copy { display: flex; flex-direction: column; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.radar-item-copy b { color: var(--snow-170); font-size: var(--fs-micro); font-weight: 600; line-height: 1.35; }
+.radar-item-copy small { color: var(--dim); font-size: var(--fs-micro); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.radar-popover li > em, .radar-popover .radar-fix { flex: none; margin-left: auto; }
+
+
+/* p3：公告头「版本记录」不再是有棱角的长方块；玻璃胶囊取公告栏的暖金光作环境色。 */
+.feed .feed-history {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 3px 10px 3px 11px;
+  border: 1px solid color-mix(in srgb, var(--amber) 26%, rgba(255, 255, 255, 0.10));
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--amber) 12%, rgba(255, 255, 255, 0.055)),
+      color-mix(in srgb, var(--amber) 5%, rgba(255, 255, 255, 0.018)));
+  color: color-mix(in srgb, var(--amber-hi-300, #ffd58b) 64%, #ecf3ff);
+  -webkit-backdrop-filter: blur(12px) saturate(1.12);
+  backdrop-filter: blur(12px) saturate(1.12);
+  --lbx-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(5, 8, 16, 0.16);
+  --lbx-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 5px 14px rgba(5, 8, 16, 0.18);
+  --lbx-shadow-active: inset 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.feed .feed-history:hover {
+  color: color-mix(in srgb, var(--amber-hi-300, #ffd58b) 78%, #f7fbff);
+  border-color: color-mix(in srgb, var(--amber) 40%, rgba(255, 255, 255, 0.14));
+}
+
+/* p5：自己名字旁的状态与角色信息改成随在线状态/角色色染色的圆角玻璃胶囊。 */
+.member-self.member-self--v2 {
+  --member-presence: #8fc7ff;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--member-presence) 30%, rgba(255, 255, 255, 0.09));
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--member-presence) 15%, transparent) 0%, transparent 57%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025) 55%, rgba(0, 0, 0, 0.04));
+  -webkit-backdrop-filter: blur(16px) saturate(1.14);
+  backdrop-filter: blur(16px) saturate(1.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 8px 22px rgba(4, 8, 16, 0.16);
+  transition: border-color 0.22s ease, background 0.22s ease;
+}
+.member-self--v2[data-presence="online"] { --member-presence: #52e0a1; }
+.member-self--v2[data-presence="focus"] { --member-presence: #ffbc57; }
+.member-self--v2[data-presence="dnd"] { --member-presence: #ff6a73; }
+
+.member-self--v2 .member-self-status {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 21px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--member-presence) 27%, rgba(255, 255, 255, 0.07));
+  border-radius: 999px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--member-presence) 15%, rgba(255, 255, 255, 0.035)),
+    color-mix(in srgb, var(--member-presence) 6%, rgba(0, 0, 0, 0.12)));
+  color: color-mix(in srgb, var(--member-presence) 50%, #f2f7ff);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  box-shadow: none;
+  --lbx-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 12px color-mix(in srgb, var(--member-presence) 13%, transparent);
+  --lbx-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 16px color-mix(in srgb, var(--member-presence) 20%, transparent);
+  --lbx-shadow-active: inset 0 1px 3px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.member-self--v2 .member-self-status:hover {
+  border-color: color-mix(in srgb, var(--member-presence) 48%, rgba(255, 255, 255, 0.12));
+  color: color-mix(in srgb, var(--member-presence) 65%, #ffffff);
+}
+.member-self--v2 .member-self-status.is-empty { color: color-mix(in srgb, var(--member-presence) 32%, #cfdaee); }
+.member-self--v2 .member-self-meta > small {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 18px;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, rgba(255, 255, 255, 0.05));
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.014));
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.member-self--v2 .member-self-gear {
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  --lbx-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 8px rgba(4, 8, 16, 0.14);
+  --lbx-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 4px 10px rgba(4, 8, 16, 0.18);
+  --lbx-shadow-active: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+
+/* 2026-12-15 · 三态状态栏图标：在线=武字气旋，专注=聚能准星，请勿打扰=封印铃。
+   图标用 currentColor，颜色与 --member-presence / data-presence 状态色一致。 */
+.presence-glyph { display: block; flex: none; overflow: visible; }
+.presence-glyph__ring { transform-box: view-box; transform-origin: 50% 50%; animation: presenceGlyphRing 12s linear infinite; }
+.presence-glyph--focus .presence-glyph__ring { animation-duration: 9s; animation-direction: reverse; }
+.presence-glyph--dnd .presence-glyph__ring { animation-duration: 18s; }
+@keyframes presenceGlyphRing { to { transform: rotate(360deg); } }
+.lbx-status-orb[data-presence="online"] .lbx-status-orb__disc { color: #6df0b7; }
+.lbx-status-orb[data-presence="focus"] .lbx-status-orb__disc { color: #ffd078; }
+.lbx-status-orb[data-presence="dnd"] .lbx-status-orb__disc { color: #ff8f97; }
+.lbx-status-orb__disc .presence-glyph { width: 24px; height: 24px; opacity: 0.78; filter: drop-shadow(0 0 4px currentColor); transition: opacity 0.18s ease; }
+.lbx-status-orb:hover .lbx-status-orb__disc .presence-glyph,
+.lbx-status-orb[aria-checked="true"] .lbx-status-orb__disc .presence-glyph { opacity: 1; }
+.member-self--v2 .member-self-status { gap: 5px; }
+.member-self--v2 .member-self-status > .presence-glyph { width: 14px; height: 14px; opacity: 0.92; filter: drop-shadow(0 0 4px currentColor); }
+.member-self--v2 .member-self-status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-root.is-static-motion .presence-glyph__ring { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .presence-glyph__ring { animation: none; }
+}
+
+
+/* 在线成员名单的三态底色：仅当「手动状态」胜出且为 focus/dnd 时给行染底色。
+   online 不加 class，继续用原来的身份色/身份高亮；游戏中、房间中也不受这里影响。 */
+.member-row--v2.presence-tone--focus:not(.is-active) {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, #ffbc57 17%, transparent) 0%,
+    color-mix(in srgb, #ffbc57 8%, transparent) 100%);
+}
+.member-row--v2.presence-tone--focus:not(.is-active):hover {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, #ffbc57 25%, transparent) 0%,
+    color-mix(in srgb, #ffbc57 12%, transparent) 100%);
+}
+.member-row--v2.presence-tone--dnd:not(.is-active) {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, #ff6a73 17%, transparent) 0%,
+    color-mix(in srgb, #ff6a73 8%, transparent) 100%);
+}
+.member-row--v2.presence-tone--dnd:not(.is-active):hover {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, #ff6a73 25%, transparent) 0%,
+    color-mix(in srgb, #ff6a73 12%, transparent) 100%);
 }
