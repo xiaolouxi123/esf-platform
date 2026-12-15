@@ -8,11 +8,12 @@
 ## 1. 我（开发者）每次改完必须做的
 
 1. 自测：`npx.cmd eslint .`、`npm.cmd test`、`npm.cmd run build` 全绿；涉及界面的改动补截图/自动化点击。
-2. 产出桌面审核版：`cd esf-launcher && npm.cmd run review:build`（约 5 秒，不跑 electron-builder）。
+2. 产出桌面审核版（桌面只有快捷方式；唯一审核版目录在 `ESF审核版\` 下）：`cd esf-launcher && npm.cmd run review:build`（约 5 秒，不跑 electron-builder）。
    - 做法：直接复制 `node_modules\electron\dist` + 源码目录到审核目录，`resources\app\` 是解包状态，不是 asar。
    - 为什么不用 electron-builder：本机 `electron-builder --dir` 的 packaging 阶段会卡死（0 文件产出、无 7z 子进程），与审核版无关；正式安装包仍由 release.ps1 走 CI 构建，不受影响。
-   - 产物：`桌面\ESF平台-审核版\`（绿色目录，不改注册表、不动正式安装目录）
-   - 快捷方式：`桌面\ESF 平台 - 审核版.lnk`，参数 `--review-build`
+   - 产物：唯一固定目录 `C:\Users\Administrator\ESF审核版\ESF平台-审核版\`（绿色目录，不改注册表、不动正式安装目录）
+   - 快捷方式：`C:\Users\Administrator\Desktop\ESF平台-审核版.lnk`，参数 `--review-build`
+   - **2026-12-15 用户硬约束**：全机只保留这一份审核版，`review:build` 原地覆盖复用，不再按提交号/时间戳新建目录；旧入口 `scripts/build-review-local.cjs` 已改成转发同一脚本。
    - 独立 profile：`%APPDATA%\esf-launcher-review`（和正式版、开发测试互不干扰）
    - 连正式后端、**不参与自更新**（避免审核目录被正式更新覆盖）
 3. 在回复里写清：这一版改了什么、看哪几个页面、旧问题哪条被修掉、还剩什么。

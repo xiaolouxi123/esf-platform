@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ESF 排位天梯 · 可点击视觉样机</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">
+      <span class="brand-orb" aria-hidden="true">武</span>
+      <span class="brand-text"><b>ESF PLATFORM</b><small>RANK SYSTEM · VISUAL PROTOTYPE</small></span>
+    </div>
+    <nav class="topnav" aria-label="主导航（静态示意）">
+      <span>大厅</span><span class="is-active">排位</span><span>约战</span><span>服务器</span><span>资源库</span><span>管理台</span><span>设置</span>
+    </nav>
+    <div class="lab-bar" aria-label="视觉样机演示控制">
+      <span class="lab-tag">视觉样机<i>仅本地</i></span>
+      <button type="button" class="lab-btn" data-action="win">模拟胜利 +25</button>
+      <button type="button" class="lab-btn" data-action="lose">模拟失败 −20</button>
+      <button type="button" class="lab-btn lab-btn--amber" data-action="promote">晋级演示</button>
+      <button type="button" class="lab-btn" data-action="reset">重置 870</button>
+    </div>
+    <div class="profile"><span class="profile-avatar" aria-hidden="true">测</span><span><b>测试玩家</b><small>所有者</small></span></div>
+  </header>
+
+  <main class="stage">
+    <section class="hero" aria-labelledby="pageTitle">
+      <div class="hero-copy">
+        <div class="eyebrow"><i class="live-dot"></i><span>天梯排位</span><span class="season-pill">赛季进行中</span><span class="eyebrow-note">全员准备后 3 秒进入比赛</span></div>
+        <h1 id="pageTitle">排位竞技场</h1>
+        <p class="hero-lead">磨炼技艺，向更高段位进发。</p>
+        <div class="hero-meta" id="heroMeta"></div>
+        <div class="growth-line"><span>段位进阶 · 战力成长</span></div>
+      </div>
+      <button type="button" class="current-card" id="currentCard" aria-label="查看当前段位与九段奖章图鉴">
+        <span class="medal-live hero-medal" aria-hidden="true">
+          <span class="aura-rays"></span>
+          <span class="aura-halo"></span>
+          <span class="aura-wisp aura-wisp--a"></span>
+          <span class="aura-wisp aura-wisp--b"></span>
+          <img class="aura-echo" id="currentBadgeEcho" alt="" draggable="false" />
+          <img class="aura-core" id="currentBadgeImg" alt="" draggable="false" />
+          <span class="aura-orbit aura-orbit--a"></span>
+          <span class="aura-orbit aura-orbit--b"></span>
+          <span class="aura-sparks" id="heroSparks"></span>
+        </span>
+        <span class="current-body">
+          <span class="cc-label">当前段位 <i>CURRENT MEDAL</i></span>
+          <strong class="cc-name" id="currentName"></strong>
+          <span class="cc-score"><b id="currentScore"></b><em>排位积分</em></span>
+          <span class="stars" id="currentStars"></span>
+          <span class="cc-meter" aria-hidden="true"><i id="currentMeterFill"></i></span>
+          <span class="cc-progress" id="currentProgress"></span>
+        </span>
+        <span class="cc-foot"><span>9 段 × 5 星 · 每 50 分一颗</span><span class="cc-more">点击奖章 · 九段图鉴 <b aria-hidden="true">›</b></span></span>
+      </button>
+    </section>
+
+    <section class="action-row" aria-label="排位状态与操作">
+      <div class="stat-card"><span class="stat-k">积分</span><span class="stat-v" id="statScore"></span><small id="statScoreSub">当前排位积分</small></div>
+      <div class="stat-card"><span class="stat-k">胜 · 负</span><span class="stat-v" id="statWl"></span><small id="statWlSub"></small></div>
+      <div class="stat-card"><span class="stat-k">胜率</span><span class="stat-v"><span id="statWinrate"></span><i class="unit">%</i></span><small>赛季胜率</small></div>
+      <div class="mode-switch" role="group" aria-label="排位模式">
+        <button type="button" class="mode-btn is-active" data-mode="1v1" aria-pressed="true"><b>1v1</b><span>单排</span></button>
+        <button type="button" class="mode-btn" data-mode="2v2" aria-pressed="false"><b>2v2</b><span>双人</span></button>
+      </div>
+      <button type="button" class="cta" id="matchBtn"><i class="cta-icon" aria-hidden="true">⚔</i><span>开始匹配</span></button>
+      <p class="action-note">样机不会发起真实匹配<br />所有数字仅用于演示交互</p>
+    </section>
+
+    <div class="lower-grid">
+      <article class="panel history-panel" aria-labelledby="historyTitle">
+        <div class="panel-head"><div><span class="panel-kicker">SEASON 01</span><h2 id="historyTitle">我的战绩</h2></div><button type="button" class="ghost-btn" id="historyBtn">历史战绩 ›</button></div>
+        <div class="history-summary" id="historySummary">
+          <div><span>近 5 场</span><b id="sumLast5"></b></div>
+          <div><span>近 5 场净胜分</span><b id="sumNet"></b></div>
+          <div><span>场均对局</span><b>4 分 57 秒</b></div>
+          <div><span>当前段位</span><b id="sumTier"></b></div>
+        </div>
+        <ol class="history-list" id="historyList" aria-label="最近战绩"></ol>
+      </article>
+      <div class="side-col">
+        <article class="panel board-panel" aria-labelledby="boardTitle">
+          <div class="panel-head"><div><span class="panel-kicker">LEADERBOARD</span><h2 id="boardTitle">天梯排行榜</h2></div><button type="button" class="ghost-btn ghost-btn--small" id="boardBtn">TOP 8 ›</button></div>
+          <div class="board-head" aria-hidden="true"><span>#</span><span>玩家</span><span>段位</span><span>积分</span><span>胜率</span></div>
+          <ol class="board-list" id="boardList"></ol>
+          <div class="board-foot"><span class="board-me" id="boardMe"></span><span>每 60 秒刷新</span></div>
+        </article>
+        <article class="panel rules-panel" aria-labelledby="rulesTitle">
+          <div class="panel-head panel-head--tight"><div><span class="panel-kicker">SEASON 01</span><h2 id="rulesTitle">赛季规则</h2></div></div>
+          <ol class="rules-list">
+            <li><i>01</i><p>胜利 <b>+25</b>，失败 <b>−20</b>，平局 0；积分最低为 <b>0</b>。</p></li>
+            <li><i>02</i><p>每 50 分点亮一颗星，每 250 分晋级一个大段位。</p></li>
+            <li><i>03</i><p>比赛开始后服务器锁定，普通玩家无法加入。</p></li>
+            <li><i>04</i><p>竞猜仅限赛前，参赛玩家不能下注自己的比赛。</p></li>
+          </ol>
+        </article>
+      </div>
+    </div>
+    <footer class="page-foot"><span>内部视觉样机 · 870 分示例 · 不读取也不修改正式账户与排位数据</span><span>INTERNAL · NOT FOR PRODUCTION</span></footer>
+  </main>
+
+  <div class="overlay" id="infoBackdrop" hidden>
+    <section class="sheet" id="infoSheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle"></section>
+  </div>
+
+  <div class="overlay overlay--rankup" id="rankupBackdrop" hidden>
+    <section class="rankup" role="dialog" aria-modal="true" aria-labelledby="rankupTitle">
+      <button type="button" class="modal-close" id="rankupClose" aria-label="关闭晋级演示">×</button>
+      <p class="rankup-kicker">RANK UP <span>·</span> 段位晋升</p>
+      <h2 id="rankupTitle">晋级成功</h2>
+      <p class="rankup-sub" id="rankupSub"></p>
+      <div class="rankup-stage" id="rankupStage">
+        <span class="rankup-ring rankup-ring--a" aria-hidden="true"></span>
+        <span class="rankup-ring rankup-ring--b" aria-hidden="true"></span>
+        <span class="rankup-core" aria-hidden="true"></span>
+        <img class="rankup-old" id="rankupOld" src="assets/05-turtle-disciple.png" alt="" draggable="false" />
+        <img class="rankup-new" id="rankupNew" src="assets/06-turtle-successor.png" alt="" draggable="false" />
+      </div>
+      <div class="rankup-readout"><span>排位积分</span><b id="rankupScore"></b><i>NEW TIER</i></div>
+      <ol class="rankup-steps" id="rankupSteps"><li>星核点亮</li><li>气聚</li><li>原徽章过渡</li><li>新徽章显现</li></ol>
+      <p class="rankup-note" id="rankupNote"></p>
+      <div class="rankup-actions"><button type="button" class="cta cta--wide" id="rankupConfirm">继续修行</button><button type="button" class="text-btn" id="rankupSkip">跳过动画</button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

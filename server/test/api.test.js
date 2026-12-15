@@ -12,6 +12,17 @@ const bcrypt = require('bcryptjs');
 const app = require('../src/app');
 const { q, ping, close } = require('../src/db');
 
+// 种子库可能还没有 A2S 轮询生成的 server_status 行。比赛服名额判断必须自带这个前置条件，
+// 不能靠 UPDATE 隐式命中一条不存在的行（全新建库时曾导致 409 断言失败）。
+async function setServerPlayers(serverKey, players) {
+  await q(
+    `INSERT INTO server_status (server_id, players, max_players, ping_ms, online)
+     SELECT id, ?, 16, 0, 1 FROM servers WHERE server_key = ?
+     ON DUPLICATE KEY UPDATE players = VALUES(players), online = VALUES(online), updated_at = NOW()`,
+    [players, serverKey]
+  );
+}
+
 const stamp = Date.now().toString(36);
 const username = `t_${stamp}`;
 const password = 'Passw0rd_test';
@@ -508,11 +519,7 @@ test('连服 Token：未知服务器 404', async () => {
 
 test('连服 Token：签发 32 位 hex，重复请求复用同一条', async () => {
   // 监控可能刚把真实在线人数写进来；先清零，免得被「已开赛」规则拦下
-  await q(
-    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
-        SET st.players = 0
-      WHERE s.server_key = 'fcx-1v1-1'`
-  );
+  await setServerPlayers('fcx-1v1-1', 0);
   const first = await api('POST', '/api/launch-token', {
     token: accessToken,
     body: { serverKey: 'fcx-1v1-1' },
@@ -539,11 +546,7 @@ test('连服 Token：签发 32 位 hex，重复请求复用同一条', async () 
 });
 
 test('连服 Token：比赛服已经开打时，后来的人不能签加入，只能观战', async () => {
-  await q(
-    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
-        SET st.players = 3
-      WHERE s.server_key = 'fcx-1v1-1'`
-  );
+  await setServerPlayers('fcx-1v1-1', 3);
   const join = await api('POST', '/api/launch-token', {
     token: accessToken,
     body: { serverKey: 'fcx-1v1-1' },
@@ -573,11 +576,7 @@ test('连服 Token：比赛服已经开打时，后来的人不能签加入，�
     );
   }
 
-  await q(
-    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
-        SET st.players = 0
-      WHERE s.server_key = 'fcx-1v1-1'`
-  );
+  await setServerPlayers('fcx-1v1-1', 0);
 });
 
 test('GET /api/config 返回公告与数据库状态', async () => {

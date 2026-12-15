@@ -2,12 +2,13 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-15T23:56:00+08:00
+updated: 2026-12-16T00:22:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-16 · **P1/P2 开工：服务端测试 203/203 + release 缺文件回归测试**：`server/test/api.test.js` 新增 `setServerPlayers(serverKey, players)`，用 `INSERT INTO server_status (...) SELECT id ... FROM servers ... ON DUPLICATE KEY UPDATE` 给比赛服创建/更新前置行（原 UPDATE 在全新建库无行时更新 0 行，导致「连服 Token 已开打 409」测试 200!==409）；全量 server `203 tests / 203 pass`。client `44 tests / 44 pass`，新 `tests/release-whitelist.test.cjs` 锁住 release.ps1 `$files` 白名单、`$requiredTracked`、git ls-files 守卫与 package build.files。`docs/REVIEW-WORKFLOW.md` 与 `design/rank-system-2026-12/` 归档提交。未改版本、未发版。
 - 2026-12-15 · **0.6.70→0.6.71 紧急修复并上线**：0.6.70 安装包漏 `game-window-probe.cjs`（release commit 未含该文件），实测 app.asar top-level 缺而 main require→启动失败；`scripts/release.ps1` 白名单补文件名并在 git add 后验证 `$requiredTracked`（Exist + git ls-files），commit d937daa/tag v0.6.71；发布安装包 app.asar 有 /game-window-probe.cjs (1281 files)，公开 latest/config 0.6.71 + 103字公告，server bundle applied backup server-src-pre-0.6.71-20261215-235357.zip。见 [[decision/release-0-6-71-probe-hotfix-2026-12]]。
 
 - 2026-12-15 · **状态选择回退修复 + 服务端热修（已部署，client版本仍0.6.69；未commit/push）**：用户 m08144 反馈约800ms回退。根因=线上仍是旧服务端无 presence_mode，800ms `/members/presence` 缺字段被当 online 写回；且 activityOf 旧序让 statusText 盖手动focus/dnd。`presenceDisplay.mergePresenceFields(prev,next)` 缺字段保前值、offline才reset；activityOf focus/dnd优先于旧statusText；MemberSidebar self/top/row 用合并后状态；新增回归（旧服务端缺字段1800ms不回退）+优先级属性；client 42/42。已实际部署 server bundle 229,361B sha256 5904bf7e…：migrate 057/058→重启API→health ok uptime2→13s→config 0.6.69/223字不变；DB presence_mode 全online，2v2 53人全部1000/0/0/0，1v1未动。详见 [[presence-revert-fix-2026-12]]。

@@ -2,7 +2,7 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-15T23:56:00+08:00
+updated: 2026-12-16T00:22:00+08:00
 ---
 
 # 线上现状（2026-12-05）
@@ -13,6 +13,6 @@ updated: 2026-12-15T23:56:00+08:00
 > **注意**：已更到 0.6.70 且打不开的用户必须手动下载 0.6.71 安装包覆盖安装（坏包无法启动到自动更新）。其他用户等更新源即可。
 
 ## 版本
-- 线上客户端 / 更新源：0.6.71（tag `v0.6.71` → `d937daa`，main=origin/main）
+- 线上客户端 / 更新源：0.6.71（tag `v0.6.71` → `d937daa`，main=origin/main=5ae3ace）
 - 历史：0.6.70=3d4fe8c（坏包，tag 保留，下架 latest）；0.6.69=9c03f0f
-- 已知既有失败：server `api.test.js:541` 200!==409（known-issues §16），与本轮无关；client 42/42，server 203 tests 202 pass。
+- 2026-12-16 00:22 P1/P2：server 全量 **203/203 pass**（修 api.test.js server_status 种子）；client **44/44 pass**（新增 release-whitelist 回归）；docs/REVIEW-WORKFLOW.md + design/rank-system-2026-12/ 已归档。
