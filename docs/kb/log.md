@@ -2,12 +2,14 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-15T23:17:00+08:00
+updated: 2026-12-15T23:56:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-15 · **0.6.70→0.6.71 紧急修复并上线**：0.6.70 安装包漏 `game-window-probe.cjs`（release commit 未含该文件），实测 app.asar top-level 缺而 main require→启动失败；`scripts/release.ps1` 白名单补文件名并在 git add 后验证 `$requiredTracked`（Exist + git ls-files），commit d937daa/tag v0.6.71；发布安装包 app.asar 有 /game-window-probe.cjs (1281 files)，公开 latest/config 0.6.71 + 103字公告，server bundle applied backup server-src-pre-0.6.71-20261215-235357.zip。见 [[decision/release-0-6-71-probe-hotfix-2026-12]]。
+
 - 2026-12-15 · **状态选择回退修复 + 服务端热修（已部署，client版本仍0.6.69；未commit/push）**：用户 m08144 反馈约800ms回退。根因=线上仍是旧服务端无 presence_mode，800ms `/members/presence` 缺字段被当 online 写回；且 activityOf 旧序让 statusText 盖手动focus/dnd。`presenceDisplay.mergePresenceFields(prev,next)` 缺字段保前值、offline才reset；activityOf focus/dnd优先于旧statusText；MemberSidebar self/top/row 用合并后状态；新增回归（旧服务端缺字段1800ms不回退）+优先级属性；client 42/42。已实际部署 server bundle 229,361B sha256 5904bf7e…：migrate 057/058→重启API→health ok uptime2→13s→config 0.6.69/223字不变；DB presence_mode 全online，2v2 53人全部1000/0/0/0，1v1未动。详见 [[presence-revert-fix-2026-12]]。
 - 2026-12-15 · **状态跨端同步与显示优先级（历史本地候选）**：按用户 m07612 恢复的 presence-sync 任务。新增 `server/sql/058_presence_mode.sql`；`/api/presence` 心跳接收/持久化并返回 presenceMode，旧客户端不带字段保留原值；`/api/members/presence` 返回 presenceMode。客户端 `Lobby` 4 处心跳发送本机状态，`MemberSidebar` 合并；`presenceDisplay.activityOf` 优先级改为进程游戏中 > 约战/排位房间 > 手动状态 > 在大厅；`presenceToneFor` 仅普通在线且手动 focus/dnd 时给行着色，在线身份色保留。新增 `presence-priority.test.cjs`（576组合属性测试）、`server/test/presence-mode-sync.test.js`、main.test presence:ping 断言。门禁 client 41/41、server 203项202过（1个既有 api.test:541 200!==409 known-issues§16）、lint/build/check:fonts/check:release-log/Impeccable detect[] 均过；dev DB 已 migrate 058，随后停止。**线上 0.6.69 仍是旧服务端；057/058 等确认审核版后随下一次发版部署。**
 - 2026-12-15 · **状态栏三态图标（本地验收候选，未提交/未发版）**：用户 m07472 按 `状态栏设计.png` 要求补状态栏图标。新增 `src/components/PresenceGlyph.jsx` 三个 32×32 内联 SVG：在线=武字气旋，专注=聚能准星，请勿打扰=封印铃（currentColor=状态色 #6df0b7/#ffd078/#ff8f97，虚线环慢转，static-motion/reduced-motion 停）；`LeiBoxStatusPicker` 三个 38px 圆盘改用该徽记，`MemberSidebar` 自己状态胶囊前加 14px icon+text、title 带当前头像状态。追加 `acceptance-invariants.test.cjs` 图标不变量（三模式唯一、两处接线、颜色、降动效），client 39/39、lint/build/check:fonts/check:release-log PASS、Impeccable detect []、1440/1366/1180 实拍。**发布准备：版本仍 0.6.69，HEAD=origin/main=4456701，改动全在工作树；未 commit/push/deploy。待用户确认候选后 bump 0.6.70、发版并部署 057（线上2v2旧复制值仍未重置）。**
