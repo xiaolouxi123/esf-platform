@@ -13,7 +13,9 @@ import { errorText } from '../lib/errorText';
 import { UploadTray } from './leibox/upload-tile/UploadTray';
 import useReducedMotion from '../lib/useReducedMotion';
 import TechniqueAtlas from './TechniqueAtlas';
+import ResourceGallery from './ResourceGallery';
 import '../styles/asset-techniques.css';
+import '../styles/asset-gallery.css';
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
   if (value < 1024) return `${value} B/s`;
@@ -559,6 +561,18 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
   const hasFilter = Boolean(keyword.trim() || kind);
 
+  const handleDetailChanged = (patch) => {
+    if (!patch) return;
+    if (patch.rating) setActiveDetail((prev) => (prev ? { ...prev, rating: patch.rating } : prev));
+    if (patch.commentDelta) setActiveDetail((prev) => (prev ? { ...prev, commentCount: Math.max(0, Number(prev.commentCount || 0) + patch.commentDelta) } : prev));
+    setAssets((prev) => prev.map((item) => {
+      if (Number(item.id) !== Number(activeId)) return item;
+      if (patch.rating) return { ...item, rating: patch.rating };
+      if (patch.commentDelta) return { ...item, commentCount: Math.max(0, Number(item.commentCount || 0) + patch.commentDelta) };
+      return item;
+    }));
+  };
+
   const openUpload = (event) => {
     const trigger = event?.currentTarget;
     lastFocusRef.current =
@@ -928,6 +942,23 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
   if (view === 'techniques') {
     return <TechniqueAtlas viewTabs={ASSET_VIEW_TABS} onSwitchView={switchView} />;
+  }
+
+  if (view === 'all' && !collection) {
+    return (
+      <ResourceGallery
+        viewTabs={ASSET_VIEW_TABS} view={view} onSwitchView={switchView}
+        assets={assets} pageRows={pageRows} pageTotal={pageTotal} stats={stats} counts={counts}
+        loading={loading} loadError={loadError}
+        keyword={keyword} setKeyword={setKeyword} kind={kind} setKind={setKind} sort={sort} setSort={setSort}
+        pageSafe={pageSafe} pageCount={pageCount} setPage={setPage}
+        onRefresh={refresh} openUpload={openUpload} settings={settings} onOpenSettings={onOpenSettings}
+        receipts={receipts} activeId={activeId} setActiveId={setActiveId} activeAsset={activeAsset} activeDetail={activeDetail}
+        installingId={installingId} restoringId={restoringId} uninstallingId={uninstallingId}
+        onInstall={handleInstall} onRestore={handleRestore} onUninstall={handleUninstall}
+        onDetailChanged={handleDetailChanged} assetUrl={assetUrl} toast={toast} user={user}
+      />
+    );
   }
 
   return (
