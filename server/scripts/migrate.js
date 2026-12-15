@@ -1326,6 +1326,31 @@ async function main() {
         log(`已加索引: ranked_profiles.${indexName}`);
       }
     }
+    // 056: 1v1 / 2v2 两套独立积分池。旧 ranked_profiles 保留原值，不参与新结算。
+    await conn.query(
+      `CREATE TABLE IF NOT EXISTS ranked_mode_profiles (
+         user_id BIGINT UNSIGNED NOT NULL,
+         mode VARCHAR(8) NOT NULL,
+         rating INT NOT NULL DEFAULT 1000,
+         wins INT NOT NULL DEFAULT 0,
+         losses INT NOT NULL DEFAULT 0,
+         matches INT NOT NULL DEFAULT 0,
+         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+         PRIMARY KEY (user_id, mode),
+         KEY idx_ranked_mode_rank (mode, rating, wins),
+         KEY idx_ranked_mode_matches (mode, matches),
+         CONSTRAINT fk_ranked_mode_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+    // 存量用户：两个池都以迁移时的旧分作为起点；INSERT IGNORE 保证重复 migrate 不覆盖新战绩。
+    for (const mode of ['1v1', '2v2']) {
+      await conn.query(
+        `INSERT IGNORE INTO ranked_mode_profiles (user_id, mode, rating, wins, losses, matches, updated_at)
+         SELECT user_id, ?, rating, wins, losses, matches, updated_at FROM ranked_profiles`,
+        [mode]
+      );
+    }
+
     await conn.query(
       `CREATE TABLE IF NOT EXISTS ranked_queue (
          id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

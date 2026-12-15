@@ -1,0 +1,410 @@
+
+/* ==========================================================================
+   LeiBox interaction polish (m05705)
+   - 立体按压机制参考 LeiBox tactile-push-button（社区投稿，无单独 license；
+     仅移植 CSS 的凸起/内缩表面与位移节奏）。
+   - 左轨流体提示、头像状态器分别参考 LeiBox fluid-tooltip / status-picker 的
+     交互语义，均按本项目的真实数据/头像/深色主题重写；未直接嵌入上游示例舞台。
+   - 分离粒子取 LeiBox image-dust-disintegration 的“粒子脱离本体”动作语义，
+     做成不拦截点击的微尘迸发；不修改页面数据。
+   ========================================================================== */
+
+/* 1) 全局立体按压按钮：低特异度只放变量，让玻璃 CTA 等可覆盖阴影色而不打架。 */
+:where(button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head)) {
+  --lbx-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 3px 0 rgba(0, 0, 0, 0.36),
+    0 6px 13px rgba(0, 0, 0, 0.22);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(0, 0, 0, 0.36),
+    0 4px 10px rgba(0, 0, 0, 0.2);
+  --lbx-shadow-active:
+    inset 0 2px 6px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 1px 0 rgba(0, 0, 0, 0.24);
+}
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head) {
+  box-shadow: var(--lbx-shadow) !important;
+  transition-property: transform, box-shadow, filter, background-color, border-color, color, opacity !important;
+  transition-duration: 0.12s !important;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1) !important;
+  transform-origin: center;
+}
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):hover {
+  box-shadow: var(--lbx-shadow-hover) !important;
+  transform: translateY(1px);
+}
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):active {
+  box-shadow: var(--lbx-shadow-active) !important;
+  transform: translateY(2px) scale(0.975);
+  filter: brightness(0.94) saturate(0.96);
+}
+button[class]:focus-visible:not(:disabled):not(.select-menu-option):not(.select-menu-trigger) {
+  outline-offset: 3px;
+}
+
+/* 2) 分离特效粒子：从指针处逸散的微粒，不承接事件。 */
+.lbx-press-fx {
+  position: fixed;
+  z-index: 420;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.lbx-press-fx i {
+  position: absolute;
+  display: block;
+  width: var(--lbx-size, 4px);
+  height: var(--lbx-size, 4px);
+  margin: calc(var(--lbx-size, 4px) / -2);
+  border-radius: 50%;
+  background: var(--lbx-fx-color, #ffd188);
+  box-shadow: 0 0 9px var(--lbx-fx-color, #ffd188);
+  opacity: 0;
+  animation: lbxPressDust 0.72s cubic-bezier(0.17, 0.67, 0.42, 1) var(--lbx-delay, 0s) both;
+}
+@keyframes lbxPressDust {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--lbx-dx, 22px), var(--lbx-dy, -18px)) scale(0.22) rotate(var(--lbx-rot, 40deg)); }
+}
+
+/* 3) 左轨流体提示气泡：只留图标，文字在一条跟随的胶囊里显示。 */
+.game-rail .game-tile > small { display: none !important; }
+.rail-fluid-tip {
+  position: fixed;
+  z-index: 150;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(26, 32, 47, 0.98), rgba(10, 14, 23, 0.98));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  color: #f3f6ff;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform, width;
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
+}
+.rail-fluid-tip > i {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--amber-hi-200, var(--amber));
+  box-shadow: 0 0 9px var(--amber);
+}
+.game-rail .game-tile { position: relative; }
+
+/* 4) 自己的头像 + LeiBox 风格三选一状态器（本地状态）。 */
+.member-self-avatar-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.member-self-avatar-btn::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.member-self-avatar-btn:hover::before,
+.member-self-avatar-btn[aria-expanded="true"]::before {
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 16px rgba(255, 180, 90, 0.18);
+}
+.member-self-avatar-btn .member-presence-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 2;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #0b111b;
+  border-radius: 50%;
+}
+[data-presence="online"] > .member-presence-dot,
+.lbx-status-picker__avatar[data-presence="online"] > i,
+.lbx-status-orb[data-presence="online"] .lbx-status-orb__disc i { background: #52e0a1; box-shadow: 0 0 9px rgba(82, 224, 161, 0.72); }
+[data-presence="focus"] > .member-presence-dot,
+.lbx-status-picker__avatar[data-presence="focus"] > i,
+.lbx-status-orb[data-presence="focus"] .lbx-status-orb__disc i { background: #ffbc57; box-shadow: 0 0 9px rgba(255, 188, 87, 0.72); }
+[data-presence="dnd"] > .member-presence-dot,
+.lbx-status-picker__avatar[data-presence="dnd"] > i,
+.lbx-status-orb[data-presence="dnd"] .lbx-status-orb__disc i { background: #ff6a73; box-shadow: 0 0 9px rgba(255, 106, 115, 0.72); }
+
+.lbx-status-picker {
+  position: fixed;
+  z-index: 260;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(21, 28, 42, 0.985), rgba(9, 14, 23, 0.99));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 0 42px rgba(255, 170, 85, 0.08);
+  color: #eef3fc;
+  font-size: var(--fs-sm);
+  animation: lbxStatusPickerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes lbxStatusPickerIn {
+  from { opacity: 0; transform: translateY(7px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.lbx-status-picker__head { display: flex; align-items: center; gap: 9px; padding: 1px 1px 9px; }
+.lbx-status-picker__avatar { position: relative; display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15), 0 0 18px rgba(255, 180, 90, 0.12); }
+.lbx-status-picker__avatar > i { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border: 2px solid #111827; border-radius: 50%; }
+.lbx-status-picker__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lbx-status-picker__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f5f7ff; font-size: var(--fs-base); line-height: 1.3; }
+.lbx-status-picker__who small { color: var(--ink-3, #8d95a7); font-size: var(--fs-micro); line-height: 1.3; }
+.lbx-status-picker__who em { color: #d6e6ff; font-style: normal; font-weight: 650; }
+.lbx-status-picker__close { margin-left: auto; width: 26px; height: 26px; flex: none; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: transparent; color: #aeb9cf; font-size: var(--fs-base); line-height: 1; cursor: pointer; }
+.lbx-status-picker__rule { height: 1px; margin: 0 1px 9px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13) 16%, rgba(255, 255, 255, 0.13) 84%, transparent); }
+.lbx-status-picker__choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lbx-status-orb { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 3px 7px; border: 1px solid transparent; border-radius: 13px; background: rgba(255, 255, 255, 0.025); color: #aab5c9; cursor: pointer; }
+.lbx-status-orb__disc { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 2px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 50%; background: radial-gradient(circle at 34% 27%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 36%, rgba(6, 11, 19, 0.86) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(0, 0, 0, 0.3), 0 3px 2px rgba(0, 0, 0, 0.26); transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease; }
+.lbx-status-orb__disc i { width: 9px; height: 9px; border-radius: 50%; }
+.lbx-status-orb b { font-size: var(--fs-sm); line-height: 1.3; color: #d1d9e8; }
+.lbx-status-orb small { font-size: var(--fs-micro); line-height: 1.33; color: #8792a7; text-align: center; }
+.lbx-status-orb:hover .lbx-status-orb__disc { transform: translateY(-2px) scale(1.06); }
+.lbx-status-orb[aria-checked="true"] { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.055); }
+.lbx-status-orb[aria-checked="true"] b { color: #f5f8ff; }
+.lbx-status-orb[data-presence="online"][aria-checked="true"] .lbx-status-orb__disc { box-shadow: 0 0 0 2px rgba(82, 224, 161, 0.56), 0 0 20px rgba(82, 224, 161, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.lbx-status-orb[data-presence="focus"][aria-checked="true"] .lbx-status-orb__disc { box-shadow: 0 0 0 2px rgba(255, 188, 87, 0.58), 0 0 20px rgba(255, 188, 87, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.lbx-status-orb[data-presence="dnd"][aria-checked="true"] .lbx-status-orb__disc { box-shadow: 0 0 0 2px rgba(255, 106, 115, 0.58), 0 0 20px rgba(255, 106, 115, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.lbx-status-picker__foot { margin: 10px 2px 0; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: #7f8ca2; font-size: var(--fs-micro); line-height: 1.45; }
+
+/* 5) 大厅：开始/快速匹配玻璃按钮、蓝色本地对局、组队模式蓝。 */
+.center--lobby .hero .hero-actions .hero-cta {
+  --lbx-fx-color: #ffd18a;
+  --lbx-shadow:
+    inset 0 1px 0 rgba(255, 243, 220, 0.36),
+    inset 0 -2px 0 rgba(74, 37, 8, 0.48),
+    0 3px 0 rgba(47, 24, 7, 0.72),
+    0 8px 18px rgba(0, 0, 0, 0.34),
+    0 0 24px rgba(255, 163, 72, 0.13);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(255, 248, 227, 0.5),
+    inset 0 -1px 0 rgba(74, 37, 8, 0.44),
+    0 1px 0 rgba(47, 24, 7, 0.7),
+    0 4px 12px rgba(0, 0, 0, 0.32),
+    0 0 28px rgba(255, 163, 72, 0.2);
+  --lbx-shadow-active:
+    inset 0 2px 6px rgba(18, 8, 2, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 0 rgba(0, 0, 0, 0.3);
+  clip-path: none;
+  border: 1px solid rgba(255, 218, 165, 0.48);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(100, 67, 40, 0.56) 0%, rgba(52, 37, 24, 0.58) 54%, rgba(24, 18, 14, 0.68) 100%);
+  color: #ffe8c6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  filter: brightness(1) saturate(1);
+}
+.center--lobby .hero .hero-actions .hero-cta:hover:not(:disabled) { filter: brightness(1.08) saturate(1.04); }
+.center--lobby .hero .hero-actions .hero-cta:disabled {
+  color: rgba(255, 238, 210, 0.62);
+  border-color: rgba(255, 224, 177, 0.24);
+  background: linear-gradient(180deg, rgba(62, 48, 35, 0.5), rgba(25, 24, 24, 0.52));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.2), 0 2px 0 rgba(0, 0, 0, 0.24) !important;
+  opacity: 1;
+  filter: saturate(0.78);
+  backdrop-filter: blur(12px) saturate(0.88);
+  -webkit-backdrop-filter: blur(12px) saturate(0.88);
+}
+.center--lobby .hero .hero-actions .hero-action--local {
+  --lbx-fx-color: #67c8ff;
+  --lbx-shadow:
+    inset 0 1px 0 rgba(214, 242, 255, 0.34),
+    inset 0 -2px 0 rgba(7, 35, 58, 0.48),
+    0 3px 0 rgba(6, 28, 47, 0.68),
+    0 6px 15px rgba(0, 0, 0, 0.26),
+    0 0 18px rgba(65, 172, 255, 0.12);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(230, 248, 255, 0.48),
+    inset 0 -1px 0 rgba(7, 35, 58, 0.44),
+    0 1px 0 rgba(6, 28, 47, 0.66),
+    0 4px 10px rgba(0, 0, 0, 0.24),
+    0 0 24px rgba(65, 172, 255, 0.22);
+  --lbx-shadow-active:
+    inset 0 2px 6px rgba(2, 18, 34, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 1px 0 rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(108, 200, 255, 0.46);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(32, 77, 112, 0.52), rgba(18, 42, 64, 0.58) 56%, rgba(10, 20, 32, 0.68));
+  color: #d5efff;
+  text-shadow: 0 1px 2px rgba(0, 18, 32, 0.46);
+  backdrop-filter: blur(16px) saturate(1.22);
+  -webkit-backdrop-filter: blur(16px) saturate(1.22);
+}
+.hero-tags .tag--team,
+.tag.tag--team {
+  color: #a8deff !important;
+  border-color: rgba(94, 192, 255, 0.46) !important;
+  background: rgba(23, 66, 98, 0.44) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.hero-tags .tag--team i,
+.tag.tag--team i {
+  background: #56c8ff !important;
+  box-shadow: 0 0 8px rgba(86, 200, 255, 0.78) !important;
+}
+
+/* 6) 排位：开始匹配也改成取当前段位能量色的玻璃，而不是固定橙。 */
+.ranked-page .rk-hero-side .hero-actions .rank-cta {
+  --lbx-fx-color: var(--rk-accent);
+  --lbx-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.24),
+    0 3px 0 color-mix(in srgb, var(--rk-accent) 22%, rgba(0, 0, 0, 0.64)),
+    0 8px 18px rgba(0, 0, 0, 0.28),
+    0 0 22px color-mix(in srgb, var(--rk-accent) 19%, transparent);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24),
+    0 1px 0 color-mix(in srgb, var(--rk-accent) 25%, rgba(0, 0, 0, 0.6)),
+    0 4px 12px rgba(0, 0, 0, 0.27),
+    0 0 28px color-mix(in srgb, var(--rk-accent) 28%, transparent);
+  --lbx-shadow-active:
+    inset 0 2px 6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 0 rgba(0, 0, 0, 0.3);
+  border: 1px solid color-mix(in srgb, var(--rk-accent) 54%, rgba(255, 255, 255, 0.14));
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rk-accent) 34%, rgba(20, 27, 40, 0.68)) 0%, color-mix(in srgb, var(--rk-accent) 18%, rgba(11, 17, 28, 0.74)) 54%, rgba(8, 13, 22, 0.74) 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: var(--lbx-shadow) !important;
+}
+.ranked-page .rk-hero-side .hero-actions .rank-cta:disabled,
+.ranked-page .rk-hero-side .hero-actions .rank-cta.is-disabled {
+  color: color-mix(in srgb, var(--rk-accent) 50%, #909cb2) !important;
+  border-color: color-mix(in srgb, var(--rk-accent) 30%, rgba(255, 255, 255, 0.1)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rk-accent) 16%, rgba(19, 26, 38, 0.66)), rgba(10, 15, 24, 0.68)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -2px 0 rgba(0, 0, 0, 0.2), 0 2px 0 rgba(0, 0, 0, 0.24) !important;
+  opacity: 0.86;
+  filter: saturate(0.68) brightness(0.9);
+}
+
+/* 7) 大厅在线房间：加入按钮与房间标签同色系，不改观战/排队的中性色。 */
+.lobby-rooms .lobby-join { border-radius: 9px; }
+.lobby-rooms .lobby-join--public {
+  --lbx-shadow:
+    inset 0 1px 0 rgba(214, 242, 255, 0.3),
+    inset 0 -2px 0 rgba(7, 31, 50, 0.42),
+    0 2px 0 rgba(7, 27, 43, 0.56),
+    0 4px 9px rgba(0, 0, 0, 0.2);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(230, 248, 255, 0.42),
+    inset 0 -1px 0 rgba(7, 31, 50, 0.4),
+    0 1px 0 rgba(7, 27, 43, 0.54),
+    0 3px 8px rgba(0, 0, 0, 0.2);
+  --lbx-fx-color: #6dccff;
+  color: #bfe8ff !important;
+  border-color: rgba(94, 190, 255, 0.44) !important;
+  background: linear-gradient(180deg, rgba(25, 73, 105, 0.62), rgba(14, 42, 63, 0.64)) !important;
+  backdrop-filter: blur(10px) saturate(1.1);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow: var(--lbx-shadow) !important;
+}
+.lobby-rooms .lobby-join--match {
+  --lbx-shadow:
+    inset 0 1px 0 rgba(255, 220, 225, 0.28),
+    inset 0 -2px 0 rgba(67, 10, 20, 0.42),
+    0 2px 0 rgba(53, 8, 16, 0.56),
+    0 4px 9px rgba(0, 0, 0, 0.2);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(255, 235, 238, 0.4),
+    inset 0 -1px 0 rgba(67, 10, 20, 0.4),
+    0 1px 0 rgba(53, 8, 16, 0.54),
+    0 3px 8px rgba(0, 0, 0, 0.2);
+  --lbx-fx-color: #ff8796;
+  color: #ffdce1 !important;
+  border-color: rgba(255, 109, 128, 0.45) !important;
+  background: linear-gradient(180deg, rgba(98, 31, 43, 0.63), rgba(57, 17, 27, 0.68)) !important;
+  backdrop-filter: blur(10px) saturate(1.1);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow: var(--lbx-shadow) !important;
+}
+.lobby-rooms .lobby-join--challenge {
+  --lbx-shadow:
+    inset 0 1px 0 rgba(255, 242, 215, 0.32),
+    inset 0 -2px 0 rgba(68, 37, 8, 0.42),
+    0 2px 0 rgba(50, 27, 7, 0.56),
+    0 4px 9px rgba(0, 0, 0, 0.2);
+  --lbx-shadow-hover:
+    inset 0 1px 0 rgba(255, 247, 228, 0.46),
+    inset 0 -1px 0 rgba(68, 37, 8, 0.4),
+    0 1px 0 rgba(50, 27, 7, 0.54),
+    0 3px 8px rgba(0, 0, 0, 0.2);
+  --lbx-fx-color: #ffd088;
+  color: #ffe6be !important;
+  border-color: rgba(255, 185, 96, 0.46) !important;
+  background: linear-gradient(180deg, rgba(97, 63, 28, 0.64), rgba(52, 34, 17, 0.68)) !important;
+  backdrop-filter: blur(10px) saturate(1.1);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow: var(--lbx-shadow) !important;
+}
+.lobby-rooms .lobby-join--public:hover:not(:disabled) { background: linear-gradient(180deg, rgba(38, 96, 134, 0.7), rgba(18, 52, 77, 0.72)) !important; border-color: rgba(124, 210, 255, 0.66) !important; }
+.lobby-rooms .lobby-join--match:hover:not(:disabled) { background: linear-gradient(180deg, rgba(123, 41, 55, 0.72), rgba(72, 22, 35, 0.75)) !important; border-color: rgba(255, 135, 150, 0.68) !important; }
+.lobby-rooms .lobby-join--challenge:hover:not(:disabled) { background: linear-gradient(180deg, rgba(125, 82, 37, 0.72), rgba(68, 44, 21, 0.76)) !important; border-color: rgba(255, 206, 131, 0.7) !important; }
+
+/* 8) 上传资源「类型」下拉：去掉 30px 行+18.92px 行高造成的假裁剪，改成清晰的 34px 选项。 */
+.asset-upload-modal .select-menu-list { padding: 6px; border-radius: 11px; }
+.asset-upload-modal .select-menu-option { height: 34px; min-height: 34px; padding: 0 10px; font-size: var(--fs-sm); line-height: 1.35; }
+.asset-upload-modal .select-menu-option > svg { flex: none; }
+
+/* 9) 减少动效：LeiBox 立体按压不位移，气泡/状态器/粒子全部停。 */
+html[data-motion="reduced"] .rail-fluid-tip,
+.app-root.is-static-motion .rail-fluid-tip { transition: none; }
+html[data-motion="reduced"] .lbx-status-picker,
+.app-root.is-static-motion .lbx-status-picker { animation: none; }
+html[data-motion="reduced"] .lbx-press-fx,
+.app-root.is-static-motion .lbx-press-fx { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  button[class]:hover, button[class]:active { transform: none !important; }
+  .rail-fluid-tip { transition: none; }
+  .lbx-status-picker { animation: none; }
+  .lbx-status-orb__disc { transition: none; }
+  .lbx-press-fx { display: none; }
+}
+html[data-motion="reduced"] button[class]:not(:disabled):not(.select-menu-option):not(.select-menu-trigger),
+.app-root.is-static-motion button[class]:not(:disabled):not(.select-menu-option):not(.select-menu-trigger) {
+  transform: none !important;
+  transition-property: box-shadow, background-color, border-color, color, opacity !important;
+}
+
+/* 成员分组标题/折叠行是高密度列表头，不做凸起卡片；仍保有点击热区与键盘焦点。 */
+.member-group-head,
+.member-group-head:hover,
+.member-group-head:active {
+  box-shadow: none !important;
+  transform: none;
+  filter: none;
+}

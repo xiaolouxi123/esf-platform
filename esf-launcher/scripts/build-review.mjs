@@ -9,25 +9,14 @@ import { fileURLToPath } from 'node:url';
 // 一个能启动、连正式后端、独立 profile、不参与自更新的窗口。
 // 目录结构：ESF平台-审核版\ESF 平台.exe + resources\app\（未打包成 asar，改完源码可再看）。
 //
-// 输出根目录（用户 2026-12-12 拍板）：一律落在 C:\Users\Administrator\ESF审核版\ 下，
-// 每个提交/每次构建一个子目录；桌面只留「各条线合并后由协调侧统一放」的那一个审核版。
-// 快捷方式也建在这个根目录里，不再往桌面写。
+// 输出根目录（用户 2026-12-15 硬约束）：全机只保留一份审核版，固定为
+// %USERPROFILE%\ESF审核版\ESF平台-审核版，每次原地覆盖复用；不再按提交/时间新建目录。
+// 桌面上只留一个指向它的快捷方式「ESF平台-审核版.lnk」。
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(here, '..');
 const electronDist = path.join(pkgRoot, 'node_modules', 'electron', 'dist');
 
-const CLI_ARGS = process.argv.slice(2);
-function cliValue(flag) {
-  const i = CLI_ARGS.indexOf(flag);
-  return i >= 0 && CLI_ARGS[i + 1] ? CLI_ARGS[i + 1] : '';
-}
-
-// 审核版目录名带上「提交短号 + 时间戳」。
-// 旧版固定输出到 桌面\ESF平台-审核版：并行跑第二个会话时，两边都 rmSync 再重建同一个目录，
-// 谁后出包谁覆盖谁，验收的人打开的可能是别人的版本，还查不出来。
-// 现在默认每个提交/每次构建各占一个目录，互不覆盖。
-// --legacy 保留旧固定目录（确实要用时再显式指定），--out <目录> 可自定义。
 function gitInfo() {
   const info = { sha: 'nogit', branch: 'unknown' };
   const read = (args) => {
@@ -42,23 +31,14 @@ function gitInfo() {
 }
 
 const git = gitInfo();
-function buildStamp() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-}
 
-// 审核版统一收在 %USERPROFILE%\ESF审核版\ 下（桌面只保留最终合并版，由协调侧统一放）。
+// 2026-12-15 用户硬约束：审核版全机只保留一份并原地覆盖复用，禁止再按提交号/时间戳
+// 新建副本（也禁止用参数指向另一处）。重建时先关闭正在运行的审核版。
 const outputRoot = path.join(os.homedir(), 'ESF审核版');
 fs.mkdirSync(outputRoot, { recursive: true });
-const legacy = CLI_ARGS.includes('--legacy');
-const outDir = cliValue('--out');
-const target = outDir
-  ? path.resolve(outDir)
-  : legacy
-    ? path.join(outputRoot, 'ESF平台-审核版')
-    : path.join(outputRoot, `ESF平台-审核版-${git.sha}-${buildStamp()}`);
-const lnkName = legacy ? 'ESF 平台 - 审核版.lnk' : `ESF 平台 - 审核版(${git.sha}).lnk`;
+const target = path.join(outputRoot, 'ESF平台-审核版');
+const lnkName = 'ESF平台-审核版.lnk';
+const desktopDir = path.join(os.homedir(), 'Desktop');
 
 const APP_FILES = [
   'main.cjs',
@@ -178,15 +158,15 @@ const buildInfo = [
   '目录: ' + target,
   '',
   '怎么确认自己跑的是这一版：',
-  '1. 用「' + outputRoot + '」里的快捷方式「' + lnkName + '」启动（每个提交一个，指向各自的目录）。',
-  '2. 本目录名带提交号，与其它审核版目录并存，互不覆盖；审核版不再往桌面写。',
-  '3. 前端产物在 resources\\app\\dist\\，主进程代码在 resources\\app\\ 下的 *.cjs。',
+  '1. 用桌面的唯一快捷方式「' + lnkName + '」启动（带 --review-build，始终指向这份固定目录）。',
+  '2. 本目录固定为 ESF审核版\\ESF平台-审核版，每次重建原地覆盖复用；不新建带时间戳的副本。',
+  '3. 请以本文件的「构建时间 / 提交 / 版本」和 resources\\app\\dist\\ 的时间核对；前端产物在 resources\\app\\dist\\，主进程代码在 resources\\app\\ 下的 *.cjs。',
   ''
 ].join('\r\n');
 fs.writeFileSync(path.join(target, '构建信息.txt'), buildInfo, 'utf8');
 
 console.log('[6/6] shortcut (--review-build)');
-const lnk = path.join(outputRoot, lnkName);
+const lnk = path.join(desktopDir, lnkName);
 const ps = [
   '$s=(New-Object -ComObject WScript.Shell).CreateShortcut(' + JSON.stringify(lnk) + ');',
   '$s.TargetPath=' + JSON.stringify(exe) + ';',

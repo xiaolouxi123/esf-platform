@@ -13,10 +13,18 @@ function fail(err, next) {
   next(err.status ? err : badRequest(err.message));
 }
 
+function queryMode(value, fallback) {
+  // 显式传 null 表示「这个接口允许不带 mode，不要回退成 1v1」（历史接口不带 mode = 全模式）。
+  if (value === undefined || value === null || value === '') return fallback === null ? null : (fallback || '1v1');
+  const mode = String(value);
+  if (!ranked.MODES.includes(mode)) throw badRequest('排位模式只能是 1v1 / 2v2');
+  return mode;
+}
+
 // 客户端 2.5s 轮询一次（24 次/分），限流阈值 120 次/分，留足余量
 router.get('/ranked/state', requireAuth, rankedStateLimiter, async (req, res, next) => {
   try {
-    res.json({ ok: true, data: await ranked.getState(req.user.id) });
+    res.json({ ok: true, data: await ranked.getState(req.user.id, queryMode(req.query.mode)) });
   } catch (err) {
     fail(err, next);
   }
@@ -37,7 +45,9 @@ router.post('/ranked/cancel', requireAuth, async (req, res, next) => {
     const cancelMatch = Boolean(req.body?.matchId);
     res.json({
       ok: true,
-      data: cancelMatch ? await ranked.cancelMatch(req.user.id) : await ranked.leaveQueue(req.user.id),
+      data: cancelMatch
+        ? await ranked.cancelMatch(req.user.id)
+        : await ranked.leaveQueue(req.user.id, queryMode(req.body?.mode, undefined)),
     });
   } catch (err) {
     fail(err, next);
@@ -100,7 +110,7 @@ router.post('/ranked/settle', requireAuth, async (req, res, next) => {
 
 router.get('/ranked/leaderboard', requireAuth, async (req, res, next) => {
   try {
-    const rows = await ranked.leaderboard(req.query.limit);
+    const rows = await ranked.leaderboard(req.query.limit, queryMode(req.query.mode));
     res.json({ ok: true, data: { players: rows } });
   } catch (err) {
     fail(err, next);
@@ -109,7 +119,8 @@ router.get('/ranked/leaderboard', requireAuth, async (req, res, next) => {
 
 router.get('/ranked/history', requireAuth, async (req, res, next) => {
   try {
-    res.json({ ok: true, data: { matches: await ranked.history(req.user.id, req.query.limit) } });
+    const historyMode = queryMode(req.query.mode, null);
+    res.json({ ok: true, data: { matches: await ranked.history(req.user.id, req.query.limit, historyMode) } });
   } catch (err) {
     fail(err, next);
   }

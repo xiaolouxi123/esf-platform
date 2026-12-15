@@ -17,6 +17,7 @@ BEGIN
   DECLARE v_after INT;
   DECLARE v_afk TINYINT DEFAULT 0;
   DECLARE v_status VARCHAR(16) DEFAULT '';
+  DECLARE v_mode VARCHAR(8) DEFAULT '1v1';
   DECLARE v_opponent INT;
   DECLARE v_opponent_rating INT;
   DECLARE v_opponent_afk TINYINT DEFAULT 0;
@@ -33,7 +34,8 @@ BEGIN
     SELECT user_id, team, rating_before, afk FROM ranked_match_players WHERE match_id = p_match_id;
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
 
-  SELECT status INTO v_status FROM ranked_matches WHERE id = p_match_id FOR UPDATE;
+  SELECT status, mode INTO v_status, v_mode FROM ranked_matches WHERE id = p_match_id FOR UPDATE;
+  SET v_mode = COALESCE(NULLIF(v_mode, ''), '1v1');
   IF v_status IN ('waiting','live') THEN
     UPDATE ranked_matches
        SET status = 'finished', winner = p_winner, finished_at = NOW()
@@ -53,13 +55,16 @@ BEGIN
        WHERE match_id = p_match_id AND user_id <> v_user
        LIMIT 1;
 
+      INSERT IGNORE INTO ranked_mode_profiles (user_id, mode, rating)
+      VALUES (v_user, v_mode, v_rating);
       SELECT COALESCE(matches, 0) INTO v_own_matches
-        FROM ranked_profiles WHERE user_id = v_user LIMIT 1;
+        FROM ranked_mode_profiles WHERE user_id = v_user AND mode = v_mode LIMIT 1;
 
       SELECT COUNT(*) INTO v_pair_count
         FROM ranked_matches m
         JOIN ranked_match_players p2 ON p2.match_id = m.id AND p2.user_id = v_opponent
        WHERE m.id <> p_match_id AND m.status = 'finished' AND m.winner IS NOT NULL
+         AND m.mode = v_mode
          AND m.finished_at > (NOW() - INTERVAL 24 HOUR)
          AND EXISTS (
            SELECT 1 FROM ranked_match_players p1
@@ -100,13 +105,12 @@ BEGIN
       SET v_after = GREATEST(0, v_rating + v_delta);
       UPDATE ranked_match_players SET rating_after = v_after
        WHERE match_id = p_match_id AND user_id = v_user;
-      INSERT IGNORE INTO ranked_profiles (user_id, rating) VALUES (v_user, v_rating);
-      UPDATE ranked_profiles
+      UPDATE ranked_mode_profiles
          SET rating = v_after,
              wins = wins + v_win,
              losses = losses + (1 - v_win),
              matches = matches + 1
-       WHERE user_id = v_user;
+       WHERE user_id = v_user AND mode = v_mode;
     END LOOP;
     CLOSE cur;
 

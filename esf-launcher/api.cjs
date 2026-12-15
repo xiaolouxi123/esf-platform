@@ -697,12 +697,12 @@ const setMemberStatus = (settings, token, text) =>
 const economySummary = (settings, token) =>
   request(settings, { path: '/api/economy/summary', token });
 
-const rankedState = (settings, token) =>
-  request(settings, { path: '/api/ranked/state', token });
+const rankedState = (settings, token, mode) =>
+  request(settings, { path: `/api/ranked/state${queryString({ mode })}`, token });
 const rankedQueue = (settings, token, mode) =>
   request(settings, { method: 'POST', path: '/api/ranked/queue', token, body: { mode } });
-const rankedCancel = (settings, token, matchId) =>
-  request(settings, { method: 'POST', path: '/api/ranked/cancel', token, body: { matchId } });
+const rankedCancel = (settings, token, matchId, mode) =>
+  request(settings, { method: 'POST', path: '/api/ranked/cancel', token, body: { matchId, mode } });
 const rankedReady = (settings, token) =>
   request(settings, { method: 'POST', path: '/api/ranked/ready', token });
 const rankedBet = (settings, token, matchId, team, amount) =>
@@ -716,10 +716,10 @@ const rankedSpectate = (settings, token, matchId) =>
   request(settings, { method: 'POST', path: '/api/ranked/spectate', token, body: { matchId } });
 const rankedFinish = (settings, token, matchId, winner) =>
   request(settings, { method: 'POST', path: '/api/ranked/finish', token, body: { matchId, winner } });
-const rankedLeaderboard = (settings, token, limit) =>
-  request(settings, { path: `/api/ranked/leaderboard?limit=${encodeURIComponent(limit || 20)}`, token });
-const rankedHistory = (settings, token, limit) =>
-  request(settings, { path: `/api/ranked/history?limit=${encodeURIComponent(limit || 10)}`, token });
+const rankedLeaderboard = (settings, token, limit, mode) =>
+  request(settings, { path: `/api/ranked/leaderboard${queryString({ limit: limit || 20, mode })}`, token });
+const rankedHistory = (settings, token, limit, mode) =>
+  request(settings, { path: `/api/ranked/history${queryString({ limit: limit || 10, mode })}`, token });
 
 const rankedSettle = (settings, token, payload) =>
   request(settings, { method: 'POST', path: '/api/ranked/settle', token, body: payload });

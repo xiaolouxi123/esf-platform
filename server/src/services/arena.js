@@ -89,7 +89,7 @@ async function maybeCreateArenaMatch(serverKey) {
     const matchId = matchResult.insertId;
     for (let i = 0; i < tickets.length; i++) {
       const [ratingRows] = await conn.query(
-        'SELECT rating FROM ranked_profiles WHERE user_id = ? LIMIT 1',
+        "SELECT rating FROM ranked_mode_profiles WHERE user_id = ? AND mode = '1v1' LIMIT 1",
         [tickets[i].user_id]
       );
       const rating = ratingRows.length ? Number(ratingRows[0].rating) : 1000;

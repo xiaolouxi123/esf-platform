@@ -505,40 +505,7 @@ const extensions = {
     rematch: async () => ({ ok: true }),
   },
 
-  ranked: {
-    state: async () => {
-      if (scenario === 'ranked-result') {
-        return {
-          state: 'idle',
-          profile: { rating: 1380, tier: '黄金', wins: 12, losses: 7, matches: 19, winRate: 63, rank: 18, coins: 128 },
-          lastResult: {
-            matchId: 101,
-            result: 'win',
-            winner: 'a',
-            mode: '2v2',
-            map: 'ape_foreshadow',
-            server: { name: '[ESF-FCX]单挑房[1]' },
-            ratingBefore: 1355,
-            ratingAfter: 1380,
-            ratingDelta: 25,
-            startedAt: iso(26),
-            finishedAt: iso(6),
-            afk: false,
-            players: [
-              { id: 2, gameName: '测试玩家', avatar: '🐉', team: 'a', rating: 1380 },
-              { id: 10, gameName: '悟空', avatar: '🐒', team: 'a', rating: 1210 },
-              { id: 6, gameName: 'yun', avatar: '🥋', team: 'b', rating: 1190 },
-              { id: 9, gameName: '克林', avatar: '', team: 'b', rating: 1150 },
-            ],
-          },
-        };
-      }
-      if (scenario === 'ranked-queue') {
-        return { state: 'queued', profile: { rating: 1380, tier: '黄金', wins: 12, losses: 7, matches: 19, winRate: 63, rank: 18, coins: 128 }, queue: { mode: '2v2', elapsed: 23, joinedAt: iso(1) } };
-      }
-      return { state: 'idle', profile: { rating: 1380, tier: '黄金', wins: 12, losses: 7, matches: 19, winRate: 63, rank: 18, coins: 128 } };
-    },
-  },
+  ranked: require('./audit-ranked-mock.cjs')({ me, iso, scenario }),
 
   ranks: {
     list: async () => ({

@@ -591,26 +591,33 @@ const api = {
     }),
   },
   servers: {
-    list: async () =>
-      scenario === 'lobby-many'
-        ? {
-            servers: [
-              ...servers,
-              {
-                serverKey: 'fcx-1v1-4',
-                mode: '新手',
-                name: '[ESF-FCX]新手房[2]',
-                ip: '114.132.84.154',
-                port: 27020,
-                online: true,
-                players: 1,
-                maxPlayers: 12,
-                ping: 22,
-                map: 'esf_westcity',
-              },
-            ],
-          }
-        : { servers },
+    list: async () => {
+      if (scenario === 'ranked-ready') {
+        return {
+          servers: servers.map((item, i) => (i === 0 ? { ...item, isMatch: true, locked: false, ranked: null } : item)),
+        };
+      }
+      if (scenario === 'lobby-many') {
+        return {
+          servers: [
+            ...servers,
+            {
+              serverKey: 'fcx-1v1-4',
+              mode: '新手',
+              name: '[ESF-FCX]新手房[2]',
+              ip: '114.132.84.154',
+              port: 27020,
+              online: true,
+              players: 1,
+              maxPlayers: 12,
+              ping: 22,
+              map: 'esf_westcity',
+            },
+          ],
+        };
+      }
+      return { servers };
+    },
     lookup: async (address) => ({
       address,
       ip: '114.132.84.150',

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import Icon from './Icon';
@@ -8,6 +8,8 @@ import { mapMeta } from '../lib/maps';
 import { DEFAULT_RANKS, normalizeRanks, rankFor } from '../lib/ranks';
 import { playSfx } from '../lib/sfx';
 import { errorText } from '../lib/errorText';
+import LeiBoxStatusPicker from './LeiBoxStatusPicker';
+import { presenceMeta, readPresenceMode, writePresenceMode } from '../lib/presenceMode';
 
 const ROLE_RANK = { owner: 5, admin: 4, ops: 3, creator: 2, user: 1 };
 /* 角色色走 tokens.css 的 --role-*（角色身份色，不参与「行动色唯一」）。 */
@@ -87,6 +89,9 @@ export default function MemberSidebar({
   const [editingStatus, setEditingStatus] = useState(false);
   const [statusDraft, setStatusDraft] = useState('');
   const [statusSaving, setStatusSaving] = useState(false);
+  const [presence, setPresence] = useState(() => readPresenceMode(user?.id));
+  const [presenceAnchor, setPresenceAnchor] = useState(null);
+  const closePresencePicker = useCallback(() => setPresenceAnchor(null), []);
   const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -873,7 +878,25 @@ export default function MemberSidebar({
       </header>
 
       <div className="member-self member-self--v2">
-        <Avatar user={user} size="sm" />
+        <button
+          type="button"
+          className="member-self-avatar-btn"
+          data-status-picker-trigger="true"
+          data-presence={presence}
+          aria-label={`我的头像状态：${presenceMeta(presence).label}。点击切换`}
+          aria-haspopup="dialog"
+          aria-expanded={Boolean(presenceAnchor)}
+          title="点击切换头像状态"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (presenceAnchor) { setPresenceAnchor(null); return; }
+            const rect = event.currentTarget.getBoundingClientRect();
+            setPresenceAnchor({ left: rect.left, bottom: rect.bottom });
+          }}
+        >
+          <Avatar user={user} size="sm" />
+          <span className="member-presence-dot" aria-hidden="true" />
+        </button>
         <div className="member-self-meta">
           <div className="member-self-top">
             <b>{user?.gameName || user?.username}</b>
@@ -917,6 +940,18 @@ export default function MemberSidebar({
         <button type="button" className="member-self-gear" title="账号与设置" onClick={onOpenSettings}>
           <Icon name="settings" size={14} />
         </button>
+        <LeiBoxStatusPicker
+          open={Boolean(presenceAnchor)}
+          anchor={presenceAnchor}
+          user={user}
+          status={presence}
+          onChange={(next) => {
+            setPresence(next);
+            writePresenceMode(user?.id, next);
+            playSfx('tab');
+          }}
+          onClose={closePresencePicker}
+        />
       </div>
 
       {onlineCount > 0 ? (

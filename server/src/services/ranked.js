@@ -9,17 +9,39 @@ const MODES = Object.keys(MODE_SIZE);
 const BET_MIN = 10;
 const BET_MAX = 5000;
 
-function tierOf(rating) {
-  if (rating >= 1900) return '王者';
-  if (rating >= 1700) return '钻石';
-  if (rating >= 1500) return '铂金';
-  if (rating >= 1300) return '黄金';
-  if (rating >= 1100) return '白银';
-  return '青铜';
+const RANK_TIERS = [
+  { floor: 0, name: '村民' },
+  { floor: 250, name: '拳王' },
+  { floor: 500, name: '武者' },
+  { floor: 750, name: '龟仙弟子' },
+  { floor: 1000, name: '龟仙传人' },
+  { floor: 1250, name: '超级赛亚人' },
+  { floor: 1500, name: '神之境' },
+  { floor: 1750, name: '界王神' },
+  { floor: 2000, name: '破坏神' },
+];
+
+function normalizeMode(mode) {
+  const value = mode === undefined || mode === null || mode === '' ? '1v1' : String(mode);
+  if (!MODES.includes(value)) throw new Error('排位模式不合法');
+  return value;
 }
 
+function tierOf(rating) {
+  const value = Math.max(0, Number(rating) || 0);
+  let name = RANK_TIERS[0].name;
+  for (const tier of RANK_TIERS) {
+    if (value >= tier.floor) name = tier.name;
+  }
+  return name;
+}
+
+// 拆池后的积分档案只写这张表；旧 ranked_profiles 保持原值，不参与新结算。
 async function ensureProfile(userId) {
-  await q('INSERT IGNORE INTO ranked_profiles (user_id) VALUES (?)', [userId]);
+  await q(
+    "INSERT IGNORE INTO ranked_mode_profiles (user_id, mode) VALUES (?, '1v1'), (?, '2v2')",
+    [userId, userId]
+  );
 }
 
 /**
@@ -46,19 +68,18 @@ function rankCacheTtlMs() {
   return value;
 }
 
-async function rankOf(userId, rating, wins) {
+async function rankOf(userId, rating, wins, mode = '1v1') {
+  const rankMode = normalizeMode(mode);
   const ttl = rankCacheTtlMs();
-  const key = `${userId}|${rating}|${wins}`;
+  const key = rankMode + '|' + userId + '|' + rating + '|' + wins;
   const now = Date.now();
   if (ttl > 0) {
     const hit = rankCache.get(key);
     if (hit && hit.expiresAt > now) return hit.rank;
   }
   const rankRow = await one(
-    `SELECT COUNT(*) AS higher
-       FROM ranked_profiles
-      WHERE matches > 0 AND rating >= ? AND (rating > ? OR wins > ?)`,
-    [rating, rating, wins]
+    "SELECT COUNT(*) AS higher\n       FROM ranked_mode_profiles\n      WHERE mode = ? AND matches > 0 AND rating >= ? AND (rating > ? OR wins > ?)",
+    [rankMode, rating, rating, wins]
   );
   const rank = Number(rankRow?.higher || 0) + 1;
   if (ttl > 0) {
@@ -68,25 +89,40 @@ async function rankOf(userId, rating, wins) {
   return rank;
 }
 
-async function getProfile(userId) {
+async function getProfiles(userId) {
   await ensureProfile(userId);
-  const row = await one(
-    'SELECT user_id, rating, wins, losses, matches FROM ranked_profiles WHERE user_id = ? LIMIT 1',
+  const rows = await q(
+    'SELECT mode, rating, wins, losses, matches FROM ranked_mode_profiles WHERE user_id = ?',
     [userId]
   );
-  const rank = await rankOf(userId, row.rating, row.wins);
+  const byMode = new Map(rows.map((row) => [row.mode, row]));
   const wallet = await getWallet(userId);
-  const total = Number(row.wins || 0) + Number(row.losses || 0);
-  return {
-    rating: Number(row.rating),
-    tier: tierOf(Number(row.rating)),
-    wins: Number(row.wins || 0),
-    losses: Number(row.losses || 0),
-    matches: Number(row.matches || 0),
-    winRate: total > 0 ? Math.round((Number(row.wins) / total) * 100) : 0,
-    rank: total > 0 ? rank : 0,
-    coins: wallet.coins,
-  };
+  const profiles = {};
+  for (const mode of MODES) {
+    const row = byMode.get(mode) || { rating: 1000, wins: 0, losses: 0, matches: 0 };
+    const rating = Number(row.rating);
+    const wins = Number(row.wins || 0);
+    const losses = Number(row.losses || 0);
+    const total = wins + losses;
+    const rank = await rankOf(userId, rating, wins, mode);
+    profiles[mode] = {
+      mode,
+      rating,
+      tier: tierOf(rating),
+      wins,
+      losses,
+      matches: Number(row.matches || 0),
+      winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
+      rank: total > 0 ? rank : 0,
+      coins: wallet.coins,
+    };
+  }
+  return profiles;
+}
+
+async function getProfile(userId, mode = '1v1') {
+  const profiles = await getProfiles(userId);
+  return profiles[normalizeMode(mode)];
 }
 
 function mapPlayerRow(row) {
@@ -192,8 +228,9 @@ async function getMatch(matchId, userId) {
 }
 
 /** 最近 N 场排位结果（历史战绩 / 结算面板用）：两条查询取完，不再每场递归 getMatch */
-async function history(userId, limit = 10) {
+async function history(userId, limit = 10, mode) {
   const size = Math.min(30, Math.max(1, Number(limit) || 10));
+  const filterMode = mode === undefined || mode === null || mode === '' ? null : normalizeMode(mode);
   const rows = await q(
     `SELECT m.id, m.mode, m.server_key, m.winner, m.started_at, m.finished_at,
             COALESCE(st.map, m.map) AS map,
@@ -202,10 +239,10 @@ async function history(userId, limit = 10) {
        JOIN ranked_matches m ON m.id = p.match_id
        JOIN servers s ON s.server_key = m.server_key
        LEFT JOIN server_status st ON st.server_id = s.id
-      WHERE p.user_id = ? AND m.status = 'finished' AND m.winner IS NOT NULL
+      WHERE p.user_id = ? AND m.status = 'finished' AND m.winner IS NOT NULL${filterMode ? ' AND m.mode = ?' : ''}
       ORDER BY m.finished_at DESC, m.id DESC
       LIMIT ?`,
-    [userId, size]
+    filterMode ? [userId, filterMode, size] : [userId, size]
   );
   if (!rows.length) return [];
 
@@ -291,16 +328,23 @@ async function matchPoolStatus() {
 }
 
 /** 最近一场结算：直接复用 history 的单条查询，避免每次轮询都重跑一遍 getMatch */
-async function getLastResult(userId) {
-  const [latest] = await history(userId, 1);
+async function getLastResult(userId, mode) {
+  const [latest] = await history(userId, 1, mode);
   return latest || null;
 }
 
-async function getState(userId) {
-  const profile = await getProfile(userId);
+async function getState(userId, mode = '1v1') {
+  const wantedMode = normalizeMode(mode);
+  const profiles = await getProfiles(userId);
+  const stateFor = (state, activeMode) => ({
+    state,
+    mode: activeMode,
+    profile: profiles[activeMode] || profiles[wantedMode],
+    profiles,
+  });
 
   const active = await one(
-    `SELECT m.id
+    `SELECT m.id, m.mode
        FROM ranked_match_players p
        JOIN ranked_matches m ON m.id = p.match_id
       WHERE p.user_id = ? AND m.status IN ('waiting','live')
@@ -308,7 +352,8 @@ async function getState(userId) {
     [userId]
   );
   if (active) {
-    return { state: 'matched', profile, match: await getMatch(active.id, userId) };
+    const activeMode = normalizeMode(active.mode);
+    return { ...stateFor('matched', activeMode), match: await getMatch(active.id, userId) };
   }
 
   const watching = await one(
@@ -320,7 +365,9 @@ async function getState(userId) {
     [userId]
   );
   if (watching) {
-    return { state: 'matched', profile, match: await getMatch(watching.match_id, userId) };
+    const match = await getMatch(watching.match_id, userId);
+    const watchMode = MODES.includes(match?.mode) ? match.mode : wantedMode;
+    return { ...stateFor('matched', watchMode), match };
   }
 
   const queued = await one(
@@ -332,15 +379,19 @@ async function getState(userId) {
     [userId]
   );
   if (queued) {
+    const queuedMode = normalizeMode(queued.mode);
     return {
-      state: 'queued',
-      profile,
+      ...stateFor('queued', queuedMode),
       queue: { mode: queued.mode, joinedAt: queued.joined_at, elapsed: Number(queued.elapsed || 0) },
       pool: await matchPoolStatus(),
     };
   }
 
-  return { state: 'idle', profile, lastResult: await getLastResult(userId), pool: await matchPoolStatus() };
+  return {
+    ...stateFor('idle', wantedMode),
+    lastResult: await getLastResult(userId, wantedMode),
+    pool: await matchPoolStatus(),
+  };
 }
 
 function pickGroup(entries, size, tolerance = 200) {
@@ -456,7 +507,10 @@ async function joinQueue(userId, mode) {
     [userId]
   );
   if (active) throw new Error('你已经在排位比赛中');
-  const profile = await one('SELECT rating FROM ranked_profiles WHERE user_id = ?', [userId]);
+  const profile = await one(
+    'SELECT rating FROM ranked_mode_profiles WHERE user_id = ? AND mode = ?',
+    [userId, mode]
+  );
   await q('DELETE FROM ranked_queue WHERE user_id = ?', [userId]);
   await q('INSERT INTO ranked_queue (user_id, mode, rating) VALUES (?, ?, ?)', [
     userId,
@@ -464,17 +518,21 @@ async function joinQueue(userId, mode) {
     Number(profile?.rating || 1000),
   ]);
   await tryMatch(mode);
-  return getState(userId);
+  return getState(userId, mode);
 }
 
-async function leaveQueue(userId) {
+async function leaveQueue(userId, mode) {
+  const queued = await one(
+    'SELECT mode FROM ranked_queue WHERE user_id = ? AND matched_match_id IS NULL LIMIT 1',
+    [userId]
+  );
   await q('DELETE FROM ranked_queue WHERE user_id = ? AND matched_match_id IS NULL', [userId]);
-  return getState(userId);
+  return getState(userId, queued?.mode || mode || '1v1');
 }
 
 async function setReady(userId) {
   const active = await one(
-    `SELECT p.match_id, m.status
+    `SELECT p.match_id, m.status, m.mode
        FROM ranked_match_players p
        JOIN ranked_matches m ON m.id = p.match_id
       WHERE p.user_id = ? AND m.status IN ('waiting','live')
@@ -499,7 +557,7 @@ async function setReady(userId) {
       [active.match_id]
     );
   }
-  return getState(userId);
+  return getState(userId, active.mode);
 }
 
 async function placeBet(userId, matchId, team, amount) {
@@ -509,7 +567,7 @@ async function placeBet(userId, matchId, team, amount) {
     throw new Error(`竞猜金额需在 ${BET_MIN}-${BET_MAX} 金币之间`);
   }
 
-  const match = await one('SELECT id, status FROM ranked_matches WHERE id = ?', [matchId]);
+  const match = await one('SELECT id, status, mode FROM ranked_matches WHERE id = ?', [matchId]);
   if (!match) throw new Error('比赛不存在');
   if (match.status !== 'waiting') throw new Error('比赛已开始，停止下注');
 
@@ -556,12 +614,12 @@ async function placeBet(userId, matchId, team, amount) {
     conn.release();
   }
 
-  return getState(userId);
+  return getState(userId, match.mode || '1v1');
 }
 
 async function cancelMatch(userId) {
   const active = await one(
-    `SELECT p.match_id, p.team, m.status
+    `SELECT p.match_id, p.team, m.status, m.mode
        FROM ranked_match_players p
        JOIN ranked_matches m ON m.id = p.match_id
       WHERE p.user_id = ? AND m.status IN ('waiting', 'live')
@@ -609,7 +667,7 @@ async function cancelMatch(userId) {
     } finally {
       conn.release();
     }
-    return getState(userId);
+    return getState(userId, active.mode);
   }
 
   const conn = await getConnection();
@@ -658,7 +716,7 @@ async function cancelMatch(userId) {
     conn.release();
   }
 
-  return getState(userId);
+  return getState(userId, active.mode);
 }
 
 async function spectate(userId, matchId) {  const match = await one("SELECT id FROM ranked_matches WHERE id = ? AND status IN ('waiting','live')", [
@@ -760,16 +818,17 @@ async function settleFromClient(matchId, winner, players, callerId) {
   }
 }
 
-async function leaderboard(limit = 20) {
+async function leaderboard(limit = 20, mode = '1v1') {
+  const rankMode = normalizeMode(mode);
   const rows = await q(
     `SELECT p.rating, p.wins, p.losses, p.matches,
             u.id, u.username, u.game_name, u.avatar, u.avatar_url, u.role
-       FROM ranked_profiles p
+       FROM ranked_mode_profiles p
        JOIN users u ON u.id = p.user_id
-      WHERE u.status = 'active' AND p.matches > 0
+      WHERE p.mode = ? AND u.status = 'active' AND p.matches > 0
       ORDER BY p.rating DESC, p.wins DESC
       LIMIT ?`,
-    [Math.max(1, Math.min(50, Number(limit) || 20))]
+    [rankMode, Math.max(1, Math.min(50, Number(limit) || 20))]
   );
   return rows.map((row, index) => ({
     position: index + 1,

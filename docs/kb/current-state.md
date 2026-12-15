@@ -2,12 +2,16 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-15T04:15:00+08:00
+updated: 2026-12-15T08:12:00+08:00
 ---
 
 # 线上现状（2026-12-05）
 
 > 2026-12-15 整合：五条分支已合入 main（`f4b8414`），尚未发版；线上客户端仍是 0.6.68、服务端 bundle 仍是 v0.6.67。
+> 2026-12-15 审核版硬约束：全机只保留 C:/Users/Administrator/ESF审核版/ESF平台-审核版 一份，桌面唯一快捷方式 ESF平台-审核版.lnk；npm.cmd run review:build 原地覆盖，不再新建带提交号/时间戳的目录（旧 build-review-local.cjs 已改成转发同一入口）。
+> 2026-12-15 06:50 本地审核候选（未提交、未发版）：正式排位接入九段新表与 2D 透明徽章、单挑/双人独立积分池（新表 ranked_mode_profiles + 056 迁移；旧表旧 rating 未改），ESF-Hero 九主题背景/粒子/晋级动画/音效。本地验证全绿（详见 [[log]]）；唯一审核版已原地重建，仍连线上旧后端，拆池待 0.6.69 部署后验收。
+> 2026-12-15 07:25 第三轮改动（未提交、未发版）：排位 hero 的 HUD/模式/CTA 移到当前段位卡下；排行榜改透明徽章列并折入规则公告；当前段位卡加旋转粒子边框；RankMedal 拆 core/aura/cloud/particles 独立分层（9段各自粒子形态与动画），详见 [[log]]。
+> 2026-12-15 08:12 LeiBox 打磨轮（未提交、未发版，0.6.68）：大厅/排位 CTA 玻璃化、本地对局与组队标签蓝、房间加入按钮按 kind 对齐色、左轨流体胶囊、自己头像三态状态器（仅本机）、全站立体按压微尘、上传类型下拉裁切修复；dissolve 上传复查仍在。验证与审核版见 [[log]]。
 
 只放"现在是什么"，决策理由见 [[migration]]、[[launcher-updater]]、[[ranked-challenge]]、[[amxx-plugins]]、[[lobby-presence-sound]]、[[account-security]]、[[maintenance-channel]]。
 任何数字变化后**直接改这里**，不要留下旧值。

@@ -5,12 +5,19 @@ import Icon from './Icon';
 import EmptyState from './EmptyState';
 import RankedResultModal from './RankedResultModal';
 import RankMedal from './RankMedal';
-import RankTip from './RankTip';
+import RankStars from './RankStars';
+import RankAtmosphere from './RankAtmosphere';
+import RankCodex from './RankCodex';
+import RankPromotion from './RankPromotion';
 import Pager from './Pager';
 import { Sheet } from './Overlay';
 import { RANK_TIERS, rankOf } from '../lib/rankLadder';
+import { RANK_MEDAL_ART } from '../lib/rankMedalArt';
+import { rankVisualOf } from '../lib/rankTheme';
 import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
 import { errorText } from '../lib/errorText';
+
+const cacheKey = (kind, which) => (which === '1v1' ? kind : `${kind}:${which}`);
 
 const MODE_META = {
   '1v1': { label: '1v1', sub: '单排', desc: '单人匹配，纯个人实力', slots: 1 },
@@ -26,45 +33,6 @@ function formatFinishedAt(value) {
   const sameDay = at.toDateString() === today.toDateString();
   const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return sameDay ? `今天 ${time}` : `${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${time}`;
-}
-
-function TierTrack({ rank, hasRank }) {
-  const index = hasRank ? rank.index : -1;
-  return (
-    <div className="rank-tier-line tierline-v2">
-      <div
-        className="tl-v2-rail"
-        role="list"
-        aria-label={hasRank
-          ? `天梯共 ${RANK_TIERS.length} 段，当前第 ${index + 1} 段`
-          : `天梯共 ${RANK_TIERS.length} 段，当前未定级`}
-      >
-        {RANK_TIERS.map((tier, i) => {
-          const state = i < index ? ' is-passed' : i === index ? ' is-current' : '';
-          return (
-            <span
-              key={tier.key}
-              role="listitem"
-              aria-current={i === index ? 'step' : undefined}
-              className={`tl-v2-stop${state}${i % 2 ? ' is-low' : ''}`}
-              style={{ '--tier-color': tier.color }}
-              title={`${tier.name} · ${tier.floor} 分起`}
-            >
-              <b>{tier.short}</b>
-              <i />
-            </span>
-          );
-        })}
-      </div>
-      <span className="tl-v2-gap">
-        {!hasRank
-          ? <><em>未定级</em><b>先打一场</b></>
-          : rank.next
-            ? <><em>距 {rank.next.short}</em><b>{rank.toNext} 分</b></>
-            : <><em>天梯顶点</em><b>最高段位</b></>}
-      </span>
-    </div>
-  );
 }
 
 function SeatCard({ player, side }) {
@@ -354,7 +322,7 @@ function HistoryPanel({ history, user, rank, onOpen, onQueue, onShowHistory }) {
         <>
           <div className="rank-history-empty">
             <div className="rank-history-empty-visual">
-              <RankMedal tier={rank?.index || 0} stars={rank?.stars || 1} size={96} />
+              <RankMedal tier={rank?.index || 0} stars={rank?.stars || 0} partial={rank?.partial || 0} size={96} />
               <span>SEASON 1</span>
             </div>
             <div className="rank-history-empty-copy">
@@ -523,31 +491,81 @@ function BetPanel({ match, betTeam, betAmount, setBetTeam, setBetAmount, onBet, 
   );
 }
 
-function RankSide({ leaderboard, user, rank, myPosition }) {
+function RankRulesNotice({ open, mode, onClose }) {
+  return (
+    <Sheet
+      open={open}
+      size="md"
+      className="rk-rules-sheet"
+      eyebrow="排位公告 · SEASON 1"
+      title="赛季规则公告"
+      subtitle={(mode === '2v2' ? '2v2 双人' : '1v1 单排') + ' · 独立榜单 · 适用于九段天梯'}
+      note="当前赛季生效版本 · 规则调整以游戏内公告为准"
+      actions={<button type="button" className="btn btn-primary btn-sm" onClick={onClose}>知道了</button>}
+      onClose={onClose}
+    >
+      <article className="rk-rules-notice">
+        <header className="rk-rules-notice__head">
+          <span className="rk-rules-notice__seal" aria-hidden="true">规</span>
+          <div>
+            <span className="rk-rules-notice__kicker">ESF RANKED · 赛季规则公告</span>
+            <b>九段天梯 · 赛季规则</b>
+          </div>
+          <span className="rk-rules-notice__edition">SEASON 1</span>
+        </header>
+        <p className="rk-rules-notice__intro">每一场排位都会根据实际对手强度结算。以下是本赛季生效的计分、晋级与对局规则。</p>
+        <ol className="rk-rules-notice__list">
+          <li>
+            <span>01</span>
+            <div><b>两种模式，各自独立计分</b><p>1v1 / 2v2 各自拥有独立的排位积分、战绩与榜单。每场按动态 Elo 结算，最低 0 分。</p></div>
+          </li>
+          <li>
+            <span>02</span>
+            <div><b>五颗星，九段天梯</b><p>每 50 分点亮一颗星，每 250 分晋升一段；每段最多五颗星。破坏神为最高段位，2,000 分起五颗星常亮。</p></div>
+          </li>
+          <li>
+            <span>03</span>
+            <div><b>对局开始即锁定</b><p>比赛开始后服务器锁定，普通玩家无法加入。请在全员准备后按时进入比赛。</p></div>
+          </li>
+          <li>
+            <span>04</span>
+            <div><b>竞猜仅限赛前</b><p>竞猜在比赛开始前开放，参赛玩家不能下注自己的比赛。</p></div>
+          </li>
+        </ol>
+        <footer className="rk-rules-notice__foot">
+          九段门槛：{RANK_TIERS.map((tier, n) => `${tier.name} ${n === RANK_TIERS.length - 1 ? '2,000+' : tier.floor}`).join(' · ')}
+        </footer>
+      </article>
+    </Sheet>
+  );
+}
+
+function RankSide({ leaderboard, user, rank, myPosition, mode }) {
   const top = leaderboard.slice(0, 8);
-  // 一屏只摆得下 5 名，完整 TOP 8 进 Sheet，不做半截滚动
-  const visible = top.slice(0, 5);
+  // 与已通过的 HTML 样机一致：榜单卡只列前 4 名，完整 TOP 8 进 Sheet，避免半截滚动。
+  const visible = top.slice(0, 4);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const renderRow = (row) => {
     const rowRank = rankOf(row.rating);
-    const podium = row.position <= 3 ? ' is-p' + row.position : '';
+    const isSelf = row.id === user?.id;
     return (
       <div
-        className={'rank-board-row' + podium + (row.id === user?.id ? ' is-self' : '')}
+        className={'rank-board-row rk-board-row' + (isSelf ? ' is-self' : '')}
         key={row.id}
+        style={{ '--rk-row-accent': rowRank.color }}
       >
-        <span className="rank-board-pos">
-          {row.position <= 3 ? <Icon name="trophy" size={12} /> : row.position}
+        <span className="rank-board-pos">{row.position}</span>
+        <span className="rank-board-player">
+          <img className="rank-board-badge" src={RANK_MEDAL_ART[rowRank.tier.key]} alt="" draggable="false" />
+          <span className="rank-board-name">
+            <b>{row.gameName}</b>
+            {isSelf && <span className="rank-board-you">你</span>}
+          </span>
         </span>
-        <Avatar user={row} size="xs" />
-        <span className="rank-board-name">
-          <b>{row.gameName}</b>
-          <small style={{ color: rowRank.color }}>{rowRank.name}</small>
-        </span>
-        <span className="rank-board-rate">
-          <b>{row.rating}</b>
-          <small>{row.matches ? row.winRate + '% 胜率' : '未定级'}</small>
-        </span>
+        <span className="rank-board-tier">{rowRank.name}</span>
+        <span className="rank-board-score">{row.rating}</span>
+        <span className="rank-board-winrate">{row.matches ? row.winRate + '%' : '—'}</span>
       </div>
     );
   };
@@ -559,7 +577,7 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
             <h3>
               <Icon name="trophy" size={15} /> 天梯排行榜
             </h3>
-            <p>按段位分排序 · 每 12 秒刷新</p>
+            <p>{mode === '2v2' ? '2v2 双人' : '1v1 单排'}独立榜单 · 每 12 秒刷新</p>
           </div>
           <button
             type="button"
@@ -580,7 +598,12 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
             <small>第一场排位后，你的名字会出现在这里。</small>
           </div>
         ) : (
-          <div className="rank-board-list">{visible.map(renderRow)}</div>
+          <>
+            <div className="rk-board-cols" aria-hidden="true">
+              <span>#</span><span>玩家</span><span>段位</span><span>积分</span><span>胜率</span>
+            </div>
+            <div className="rank-board-list">{visible.map(renderRow)}</div>
+          </>
         )}
 
         <footer className="rank-board-foot">
@@ -592,12 +615,21 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
           </b>
         </footer>
 
+        <button type="button" className="rank-board-rules" data-sfx="tab" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">
+          <span className="rank-board-rules__icon"><Icon name="book" size={14} /></span>
+          <span className="rank-board-rules__copy">
+            <b>赛季规则</b>
+            <small>计分 · 九段晋级 · 对局与竞猜</small>
+          </span>
+          <span className="rank-board-rules__go">查看公告 <Icon name="chevronRight" size={12} /></span>
+        </button>
+
         <Sheet
           open={boardOpen}
           size="md"
-          eyebrow="天梯排行榜"
+          eyebrow={mode === '2v2' ? '2v2 · 天梯排行榜' : '1v1 · 天梯排行榜'}
           title="全平台 TOP 8"
-          subtitle="按段位分排序 · 每 12 秒刷新"
+          subtitle="按当前模式独立榜单排序 · 每 12 秒刷新"
           note="只统计已完成的排位对局"
           actions={
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setBoardOpen(false)}>
@@ -606,36 +638,26 @@ function RankSide({ leaderboard, user, rank, myPosition }) {
           }
           onClose={() => setBoardOpen(false)}
         >
+          <div className="rk-board-cols rk-board-cols--sheet" aria-hidden="true">
+            <span>#</span><span>玩家</span><span>段位</span><span>积分</span><span>胜率</span>
+          </div>
           <div className="rank-board-list rank-board-list--sheet">{top.map(renderRow)}</div>
         </Sheet>
       </section>
 
-      <section className="rank-tips rank-tips--v2">
-        <header>
-          <h4>赛季规则</h4>
-          <span>SEASON 1</span>
-        </header>
-        <ol>
-          <li>
-            <b>01</b>
-            <span>胜利 +25 分，失败 -20 分，最低 0 分。</span>
-          </li>
-          <li>
-            <b>02</b>
-            <span>比赛开始后服务器锁定，普通玩家无法加入。</span>
-          </li>
-          <li>
-            <b>03</b>
-            <span>竞猜仅限赛前，参赛玩家不能下注自己的比赛。</span>
-          </li>
-        </ol>
-      </section>
+      <RankRulesNotice open={rulesOpen} mode={mode} onClose={() => setRulesOpen(false)} />
     </div>
   );
 }
 
+
 export default function RankedPage({ user, toast, servers = [] }) {
   const [mode, setMode] = useState('1v1');
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const stateReqRef = useRef(0);
+  const boardReqRef = useRef(0);
+  const historyReqRef = useRef(0);
   // 有缓存先用缓存渲染，避免每次点开都空等一次网络往返
   const [state, setState] = useState(() => readRankedCache('state') || { state: 'loading', profile: null });
   const matchServers = (servers || []).filter((s) => s.isMatch);
@@ -650,6 +672,9 @@ export default function RankedPage({ user, toast, servers = [] }) {
   const [countdown, setCountdown] = useState(null);
   const [result, setResult] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
+  const [promotion, setPromotion] = useState(null);
+  const [pendingPromotion, setPendingPromotion] = useState(null);
   const launchRef = useRef(null);
   const matchRef = useRef(null);
   const seenResultRef = useRef(
@@ -684,17 +709,33 @@ export default function RankedPage({ user, toast, servers = [] }) {
       }
     }
     // 只有新鲜结果才自动弹结算；更早的战绩从「我的战绩」里点开
-    if (age < 60 * 60 * 1000) setResult(lastResult);
+    if (age < 60 * 60 * 1000) {
+      setResult(lastResult);
+      // 先看结算，再演出晋级。只在真实分数从低段跨到高段时触发；历史记录不触发。
+      if (Number.isFinite(lastResult.ratingBefore) && Number.isFinite(lastResult.ratingAfter)) {
+        const before = rankOf(lastResult.ratingBefore);
+        const after = rankOf(lastResult.ratingAfter);
+        if (after.index > before.index) setPendingPromotion({ before, after, mode: lastResult.mode || '1v1' });
+      }
+    }
   }, []);
 
-  const loadState = useCallback(async () => {
+  const loadState = useCallback(async (which = modeRef.current) => {
+    const req = stateReqRef.current + 1;
+    stateReqRef.current = req;
     try {
-      const data = await window.electronAPI.ranked.state();
+      const data = await window.electronAPI.ranked.state(which);
+      if (req !== stateReqRef.current || which !== modeRef.current) return;
+      const actual = data?.mode || which;
       setState(data);
-      writeRankedCache('state', data);
-      if (data?.match?.mode) setMode(data.match.mode);
+      writeRankedCache(cacheKey('state', actual), data);
+      if (actual !== which) {
+        modeRef.current = actual;
+        setMode(actual);
+      }
       await consumeResult(data?.lastResult);
     } catch (err) {
+      if (req !== stateReqRef.current || which !== modeRef.current) return;
       setState((prev) => ({
         ...prev,
         state: prev.state === 'loading' ? 'error' : prev.state,
@@ -703,21 +744,29 @@ export default function RankedPage({ user, toast, servers = [] }) {
     }
   }, [consumeResult]);
 
-  const loadLeaderboard = useCallback(async () => {
+  const loadLeaderboard = useCallback(async (which = modeRef.current) => {
+    const req = boardReqRef.current + 1;
+    boardReqRef.current = req;
     try {
-      const data = await window.electronAPI.ranked.leaderboard(20);
-      setLeaderboard(data.players || []);
-      writeRankedCache('leaderboard', data.players || []);
+      const data = await window.electronAPI.ranked.leaderboard(20, which);
+      if (req !== boardReqRef.current || which !== modeRef.current) return;
+      const rows = data.players || [];
+      setLeaderboard(rows);
+      writeRankedCache(cacheKey('leaderboard', which), rows);
     } catch {
       /* 排行可稍后重试 */
     }
   }, []);
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (which = modeRef.current) => {
+    const req = historyReqRef.current + 1;
+    historyReqRef.current = req;
     try {
-      const data = await window.electronAPI.ranked.history(30);
-      setHistory(data.matches || []);
-      writeRankedCache('history', data.matches || []);
+      const data = await window.electronAPI.ranked.history(30, which);
+      if (req !== historyReqRef.current || which !== modeRef.current) return;
+      const rows = data.matches || [];
+      setHistory(rows);
+      writeRankedCache(cacheKey('history', which), rows);
     } catch {
       /* 战绩可稍后重试 */
     }
@@ -725,17 +774,18 @@ export default function RankedPage({ user, toast, servers = [] }) {
 
   useEffect(() => {
     let alive = true;
-    loadState();
-    loadLeaderboard();
-    loadHistory();
+    const which = mode;
+    loadState(which);
+    loadLeaderboard(which);
+    loadHistory(which);
     const stateTimer = setInterval(() => {
-      if (alive) loadState();
+      if (alive) loadState(modeRef.current);
     }, 2500);
     const boardTimer = setInterval(() => {
-      if (alive) loadLeaderboard();
+      if (alive) loadLeaderboard(modeRef.current);
     }, 12000);
     const historyTimer = setInterval(() => {
-      if (alive) loadHistory();
+      if (alive) loadHistory(modeRef.current);
     }, 20000);
     return () => {
       alive = false;
@@ -743,7 +793,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       clearInterval(boardTimer);
       clearInterval(historyTimer);
     };
-  }, [loadState, loadLeaderboard, loadHistory]);
+  }, [mode, loadState, loadLeaderboard, loadHistory]);
 
   // 结算面板出现/关闭后刷新一次战绩
   useEffect(() => {
@@ -793,7 +843,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       const data = await fn();
       if (data) setState(data);
       if (okMessage) toast?.(okMessage, 'ok');
-      await loadLeaderboard();
+      await loadLeaderboard(modeRef.current);
     } catch (err) {
       toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
@@ -802,17 +852,22 @@ export default function RankedPage({ user, toast, servers = [] }) {
   };
 
   const pickMode = (key) => {
-    if (key === mode) return;
+    if (key === mode || busy) return;
+    // 先用该模式自己的缓存瞬切；旧请求回来时会被 modeRef/序号拦掉。
+    modeRef.current = key;
     setMode(key);
+    setState(readRankedCache(cacheKey('state', key)) || { state: 'loading', profile: null });
+    setLeaderboard(readRankedCache(cacheKey('leaderboard', key)) || []);
+    setHistory(readRankedCache(cacheKey('history', key)) || []);
   };
 
   const queue = () =>
     run('queue', () => window.electronAPI.ranked.queue(mode), '已加入排位匹配');
-  const cancel = () => run('cancel', () => window.electronAPI.ranked.cancel(), '已取消匹配');
+  const cancel = () => run('cancel', () => window.electronAPI.ranked.cancel(undefined, mode), '已取消匹配');
   const leaveMatch = () =>
     run(
       'cancel',
-      () => window.electronAPI.ranked.cancel(state.match.id),
+      () => window.electronAPI.ranked.cancel(state.match.id, state.match?.mode || mode),
       state.match?.status === 'live' ? '已退出对局，按判负结算' : '已取消对局，竞猜金币已退回'
     );
   const ready = () => run('ready', () => window.electronAPI.ranked.ready(), '已准备，等待其他玩家');
@@ -839,7 +894,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       'finish',
       async () => {
         await window.electronAPI.ranked.finish(state.match.id, winner);
-        return window.electronAPI.ranked.state();
+        return window.electronAPI.ranked.state(state.match?.mode || mode);
       },
       `已结算 ${winner.toUpperCase()} 队获胜`
     );
@@ -862,6 +917,16 @@ export default function RankedPage({ user, toast, servers = [] }) {
   const rank = rankOf(profile?.rating);
   const hasRank = Boolean(profile);
   const currentMode = MODE_META[mode] || MODE_META['1v1'];
+  const visual = rankVisualOf(rank.index);
+  const closePromotion = useCallback(() => setPromotion(null), []);
+  const closeResultAndContinue = () => {
+    if (result) dismissedResultRef.current = `${result.matchId}:${result.finishedAt || ''}`;
+    setResult(null);
+    if (pendingPromotion) {
+      setPromotion(pendingPromotion);
+      setPendingPromotion(null);
+    }
+  };
 
   return (
     <div className={"ranked-page" + (focusMode ? " is-focus" : "")}>
@@ -921,55 +986,75 @@ export default function RankedPage({ user, toast, servers = [] }) {
                 <HistoryPanel history={history} user={user} rank={rank} onOpen={(row) => setResult({ ...row, fromHistory: true })} />
               </div>
               <aside className="ranked-side">
-                <RankSide leaderboard={leaderboard} user={user} rank={rank} myPosition={profile?.rank} />
+                <RankSide leaderboard={leaderboard} user={user} rank={rank} myPosition={profile?.rank} mode={mode} />
               </aside>
             </div>
           )}
         </section>
       ) : (
         <>
-      <header className="ranked-hero hero--dragon">
-        <div className="ranked-hero-content">
+      <header
+        className="ranked-hero rk-arena-hero"
+        data-rank={rank.index}
+        style={{ '--rk-accent': rank.color, '--rk-accent-2': rank.metal?.[0] || rank.color, '--rk-drift': visual.motion + 's' }}
+      >
+        <div className="rk-arena-hero__bg" style={{ backgroundImage: 'url(' + visual.bg + ')' }} aria-hidden="true" />
+        <div className="rk-arena-hero__shade" aria-hidden="true" />
+        <RankAtmosphere shape={visual.shape} className="rk-arena-hero__particles" />
+        <div className="rk-arena-hero__row">
           <div className="ranked-hero-main">
-          <div className="eyebrow">
-            <b>天梯排位</b>
-            <span className={`eyebrow-status${queued ? ' is-live' : ''}`}>
-              {queued ? '匹配中' : matched ? '对局中' : '赛季进行中'}
-            </span>
-            <span className="eyebrow-note">全员准备后 3 秒进入比赛</span>
-          </div>
-          <h1 className="ranked-title">排位竞技场</h1>
-          <div className="hero-tags">
-            <span className="tag tag--rank" style={{ color: rank.color }}>
-              {hasRank ? rank.name : '未定级'}
-            </span>
-            <span className="tag tag--code">{rank.value} 分</span>
-            <span className="tag">1v1 / 2v2</span>
-            <span className="tag">{profile?.rank ? `平台第 ${profile.rank}` : '本季未上榜'}</span>
-          </div>
-          <TierTrack rank={rank} hasRank={hasRank} />
-          <div className="rank-progress-bar">
-            <i style={{ width: `${rank.percent}%`, background: rank.color }} />
-          </div>
-          <p className="ranked-hint">
-            {currentMode.desc} · 匹配范围随时间扩大，1v1 需 2 人、2v2 需 4 人
-          </p>
+            <div className="eyebrow">
+              <b>天梯排位</b>
+              <span className={'eyebrow-status' + (queued ? ' is-live' : '')}>
+                {queued ? '匹配中' : matched ? '对局中' : '赛季进行中'}
+              </span>
+              <span className="eyebrow-note">全员准备后 3 秒进入比赛</span>
+            </div>
+            <h1 className="ranked-title">排位竞技场</h1>
+            <p className="rk-arena-hero__lead">磨炼技艺，向更高段位进发。</p>
+            <div className="hero-tags">
+              <span className="tag tag--rank" style={{ color: rank.color }}>{hasRank ? rank.name : '未定级'}</span>
+              <span className="tag tag--code">{rank.value} 分</span>
+              <span className="tag">{currentMode.label} · {currentMode.sub}</span>
+              <span className="tag">{profile?.rank ? '平台第 ' + profile.rank : '本季未上榜'}</span>
+            </div>
+            <div className="rk-growth-line" aria-hidden="true"><span>段位进阶</span><i /></div>
+            <p className="ranked-hint">{currentMode.desc} · 匹配范围随时间扩大，1v1 需 2 人、2v2 需 4 人</p>
           </div>
 
-          <div className="ranked-hero-medal">
-            <RankTip index={rank.index} stars={rank.stars} rating={rank.value}>
-              <RankMedal tier={rank.index} stars={rank.stars} size={148} />
-            </RankTip>
-            <b style={{ color: rank.color }}>{hasRank ? rank.name : '未定级'}</b>
-            <span className="ranked-hero-stars" aria-label={`${rank.stars} / 5 星`}>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Icon key={i} name="starFill" size={12} className={i < rank.stars ? 'is-on' : 'is-off'} />
-              ))}
+          <div className="rk-hero-side">
+          <button
+            type="button"
+            className="rk-current-card"
+            data-rank={rank.index}
+            onClick={() => setCodexOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={'当前段位 ' + (hasRank ? rank.name : '未定级') + '，' + rank.value + ' 分，点击打开九段天梯奖章图鉴'}
+          >
+            <span className="rk-current-card__rim" aria-hidden="true"><i /><i /></span>
+            <span className="rk-current-card__medal">
+              <RankAtmosphere shape={visual.shape} className="rk-current-card__aura" />
+              <RankMedal tier={rank.index} stars={rank.stars} partial={rank.partial} size={148} />
             </span>
-            <small>{rank.tier.intro}</small>
-            <em className="ranked-hero-tip">悬停徽章 · 查看全部段位</em>
-          </div>
-        </div>
+            <span className="rk-current-card__body">
+              <span className="rk-cc-label">当前段位 · CURRENT TIER</span>
+              <strong className="rk-cc-name" style={{ color: rank.color }}>{hasRank ? rank.name : '未定级'}</strong>
+              <span className="rk-cc-score"><b>{rank.value}</b><em>排位积分</em></span>
+              <RankStars fills={rank.starFills} size={18} />
+              <span className="rk-cc-meter"><i style={{ width: rank.percent + '%', background: rank.color }} /></span>
+              <span className="rk-cc-progress">
+                {hasRank
+                  ? (rank.isMax
+                    ? '已达最高段位 · ' + rank.tier.floor + ' 分后积分继续记录'
+                    : '段内进度 ' + (rank.value - rank.tier.floor) + ' / 250 · 距' + rank.next.name + '还差 ' + rank.toNext + ' 分')
+                  : '完成排位对局后显示段位进度'}
+              </span>
+            </span>
+            <span className="rk-current-card__foot">
+              <span>9 段 × 5 星 · 每 50 分一颗</span>
+              <b>点击奖章 · 九段图鉴 ›</b>
+            </span>
+          </button>
 
         <div className="ranked-hero-foot">
           <div className="hud">
@@ -1049,6 +1134,8 @@ export default function RankedPage({ user, toast, servers = [] }) {
 
           </div>
         </div>
+          </div>
+        </div>
       </header>
 
       <div className="ranked-grid">
@@ -1096,7 +1183,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
         </div>
 
         <aside className="ranked-side">
-          <RankSide leaderboard={leaderboard} user={user} rank={rank} myPosition={profile?.rank} />
+          <RankSide leaderboard={leaderboard} user={user} rank={rank} myPosition={profile?.rank} mode={mode} />
         </aside>
       </div>
 
@@ -1128,15 +1215,24 @@ export default function RankedPage({ user, toast, servers = [] }) {
         result={result}
         recent={history}
         onRematch={() => {
-          if (result) dismissedResultRef.current = `${result.matchId}:${result.finishedAt || ''}`;
-          setResult(null);
+          closeResultAndContinue();
           queue();
         }}
-        onClose={() => {
-          if (result) dismissedResultRef.current = `${result.matchId}:${result.finishedAt || ''}`;
-          setResult(null);
-        }}
+        onClose={closeResultAndContinue}
       />
+
+      {codexOpen ? (
+        <RankCodex
+          open
+          initialIndex={rank.index}
+          currentIndex={rank.index}
+          currentRank={hasRank ? rank : null}
+          hasRank={hasRank}
+          onClose={() => setCodexOpen(false)}
+        />
+      ) : null}
+
+      {promotion ? <RankPromotion promotion={promotion} onClose={closePromotion} /> : null}
     </div>
   );
 }

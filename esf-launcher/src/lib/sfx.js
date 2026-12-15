@@ -153,4 +153,59 @@ export function playResultSfx(won) {
   playSfx(won ? 'win' : 'lose');
 }
 
-export default { playSfx, playResultSfx, setSoundEnabled, isSoundEnabled, bindUiSfx };
+
+// 九段段位各有自己的晋级音序：波形、节奏、音高都随段位变化，不依赖外部音频文件。
+export const RANK_UP_SOUNDS = [
+  { name: '初醒', wave: 'sine', notes: [392, 523.25], step: 0.13, hold: 0.45, vol: 0.1, bass: 98 },
+  { name: '拳劲', wave: 'triangle', notes: [261.63, 329.63, 392], step: 0.1, hold: 0.32, vol: 0.13, bass: 130.81 },
+  { name: '赤焰', wave: 'sawtooth', notes: [196, 246.94, 293.66, 392], step: 0.075, hold: 0.3, vol: 0.055, bass: 98 },
+  { name: '气水', wave: 'sine', notes: [523.25, 587.33, 783.99, 1046.5], step: 0.095, hold: 0.45, vol: 0.12, bass: 130.81 },
+  { name: '螺旋', wave: 'triangle', notes: [440, 554.37, 659.25, 880, 1108.73], step: 0.085, hold: 0.38, vol: 0.1, bass: 110 },
+  { name: '雷光', wave: 'sawtooth', notes: [523.25, 659.25, 783.99, 1046.5, 1318.51], step: 0.062, hold: 0.26, vol: 0.05, bass: 164.81 },
+  { name: '神境', wave: 'sine', notes: [659.25, 783.99, 987.77, 1174.66, 1567.98], step: 0.1, hold: 0.55, vol: 0.12, bass: 146.83 },
+  { name: '星临', wave: 'sine', notes: [783.99, 987.77, 1174.66, 1567.98, 1975.53], step: 0.09, hold: 0.55, vol: 0.11, bass: 196 },
+  { name: '破坏', wave: 'square', notes: [55, 110, 146.83, 220, 293.66, 440], step: 0.085, hold: 0.5, vol: 0.055, bass: 41.2 },
+];
+
+let rankAudioContext = null;
+
+function rankTone(ctx, freq, at, dur, wave, vol) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(Math.max(20, freq), at);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), at + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(at);
+  osc.stop(at + dur + 0.03);
+}
+
+/** 晋级演出触发：0..8 对应九个段位；总开关关闭时静默。 */
+export function playRankUpSfx(tierIndex = 0) {
+  if (!enabled) return;
+  const Ctor = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
+  if (!Ctor) return;
+  try {
+    if (!rankAudioContext || rankAudioContext.state === 'closed') rankAudioContext = new Ctor();
+    const ctx = rankAudioContext;
+    if (ctx.state === 'suspended') {
+      const resumed = ctx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+    }
+    const def = RANK_UP_SOUNDS[Math.max(0, Math.min(RANK_UP_SOUNDS.length - 1, Number(tierIndex) || 0))];
+    const start = ctx.currentTime + 0.03;
+    rankTone(ctx, def.bass, start, def.hold * 1.25, 'sine', def.vol * 0.85);
+    def.notes.forEach((note, i) => {
+      const at = start + i * def.step;
+      rankTone(ctx, note, at, def.hold, def.wave, def.vol);
+      rankTone(ctx, note * 2, at, def.hold * 0.65, 'sine', def.vol * 0.24);
+    });
+  } catch {
+    /* WebAudio 不可用或仍被浏览器拦截时静默，不影响晋级流程 */
+  }
+}
+
+export default { playSfx, playResultSfx, playRankUpSfx, setSoundEnabled, isSoundEnabled, bindUiSfx };

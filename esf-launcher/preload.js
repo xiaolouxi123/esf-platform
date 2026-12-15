@@ -74,15 +74,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   ranked: {
-    state: () => call('ranked:state'),
+    state: (mode) => call('ranked:state', { mode }),
     queue: (mode) => call('ranked:queue', { mode }),
-    cancel: (matchId) => call('ranked:cancel', { matchId }),
+    cancel: (matchId, mode) => call('ranked:cancel', { matchId, mode }),
     ready: () => call('ranked:ready'),
     bet: (matchId, team, amount) => call('ranked:bet', { matchId, team, amount }),
     spectate: (matchId) => call('ranked:spectate', { matchId }),
     finish: (matchId, winner) => call('ranked:finish', { matchId, winner }),
-    leaderboard: (limit) => call('ranked:leaderboard', { limit }),
-    history: (limit) => call('ranked:history', { limit }),
+    leaderboard: (limit, mode) => call('ranked:leaderboard', { limit, mode }),
+    history: (limit, mode) => call('ranked:history', { limit, mode }),
   },
 
   chat: {

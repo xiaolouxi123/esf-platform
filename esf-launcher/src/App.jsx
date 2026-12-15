@@ -10,7 +10,10 @@ import DialogHost from './components/DialogHost';
 import { askConfirm } from './lib/dialog';
 import { bindUiSfx, playSfx, setSoundEnabled } from './lib/sfx';
 import { applyUiPrefs, readUiPrefs } from './lib/uiPrefs';
+import { bindLbxPressFx } from './lib/lbxFx';
 import './App.css';
+import './styles/rank-theme.css';
+import './styles/lbx-polish.css';
 import { errorText } from './lib/errorText';
 
 function Splash({ message }) {
@@ -57,6 +60,7 @@ export default function App() {
 
   // 悬停与点击的界面音效统一由这一处挂载，组件里不再各点各响
   useEffect(() => bindUiSfx(), []);
+  useEffect(() => bindLbxPressFx(), []);
   // 界面字号 / 减少动效：启动时套一次，改设置时由设置抽屉直接写到 <html>
   useEffect(() => applyUiPrefs(readUiPrefs()), []);
 

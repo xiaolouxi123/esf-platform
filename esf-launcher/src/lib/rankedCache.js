@@ -7,8 +7,10 @@
  */
 const TTL_MS = 90 * 1000;
 
-const store = { state: null, leaderboard: null, history: null };
-const savedAt = { state: 0, leaderboard: 0, history: 0 };
+// 按模式区分缓存：1v1 沿用 state/leaderboard/history，2v2 使用 ...:2v2。
+// 用无原型对象接受动态 key，切模式不会互相覆盖。
+const store = Object.create(null);
+const savedAt = Object.create(null);
 
 export function readRankedCache(key, ttlMs = TTL_MS) {
   if (!(key in store)) return null;
@@ -18,7 +20,6 @@ export function readRankedCache(key, ttlMs = TTL_MS) {
 }
 
 export function writeRankedCache(key, value) {
-  if (!(key in store)) return;
   store[key] = value;
   savedAt[key] = Date.now();
 }

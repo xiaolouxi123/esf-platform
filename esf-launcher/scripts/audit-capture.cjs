@@ -41,15 +41,28 @@ const SCENES = [
   { name: 'login-nogamedir', scenario: 'login-nogamedir', state: 'login', steps: [] },
   { name: 'lobby', scenario: 'dashboard', steps: [] },
   { name: 'lobby-scrolled', scenario: 'dashboard', steps: [{ scroll: 420 }] },
+  { name: 'lobby-queue', scenario: 'lobby-queue', steps: [] },
   { name: 'lobby-newbie', scenario: 'lobby-newbie', steps: [] },
   { name: 'lobby-many', scenario: 'lobby-many', steps: [] },
   { name: 'lobby-map-drawer', scenario: 'dashboard', steps: [{ nth: [1, '.game-tile'] }] },
+  { name: 'lobby-rail-tip', scenario: 'dashboard', steps: [{ eval: "(() => { const t = document.querySelectorAll('.game-rail .game-tile')[1]; t.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); return t.getAttribute('aria-label'); })()", wait: 600 }] },
+  { name: 'lobby-press-fx', scenario: 'dashboard', steps: [{ eval: "(() => { const b = document.querySelector('.center--lobby .hero-cta'); const r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + r.width * 0.52, clientY: r.top + r.height * 0.5, button: 0, pointerId: 11, pointerType: 'mouse' })); const n = document.querySelectorAll('.lbx-press-fx i').length; setTimeout(() => document.querySelectorAll('.lbx-press-fx i').forEach(i => i.getAnimations().forEach(a => a.pause())), 260); return n; })()", wait: 100 }] },
+  { name: 'member-status-picker', scenario: 'dashboard', steps: [{ click: '.member-self-avatar-btn', wait: 500 }] },
+  { name: 'member-status-focus', scenario: 'dashboard', steps: [{ click: '.member-self-avatar-btn', wait: 500 }, { click: '.lbx-status-orb[data-presence="focus"]', wait: 500 }] },
   { name: 'lobby-notice-sheet', scenario: 'dashboard', steps: [{ text: '全文' }] },
   { name: 'lobby-release-modal', scenario: 'update', steps: [] },
   { name: 'update-failed', scenario: 'update-failed', steps: [] },
   { name: 'ranked', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }] },
+  { name: 'ranked-ready', scenario: 'ranked-ready', steps: [{ nth: [1, '.nav-item'] }] },
   { name: 'ranked-queue', scenario: 'ranked-queue', steps: [{ nth: [1, '.nav-item'] }] },
   { name: 'ranked-history', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { text: '战绩' }] },
+  { name: 'ranked-codex', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { click: '.rk-current-card', wait: 600 }] },
+  { name: 'ranked-codex-select', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { click: '.rk-current-card', wait: 600 }, { click: '.rk-codex-node[data-codex-tier="6"]', wait: 500 }] },
+  { name: 'ranked-2v2', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { click: '.rank-mode-switch .rank-mode-btn:nth-child(2)', wait: 900 }] },
+  { name: 'ranked-rules', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { click: '.rank-board-rules', wait: 500 }] },
+  { name: 'ranked-top8', scenario: 'dashboard', steps: [{ nth: [1, '.nav-item'] }, { click: '.rank-board-more', wait: 500 }] },
+  { name: 'ranked-promotion-mid', scenario: 'ranked-result', steps: [{ nth: [1, '.nav-item'] }, { text: '返回排位大厅', wait: 500 }] },
+  { name: 'ranked-promotion-settled', scenario: 'ranked-result', steps: [{ nth: [1, '.nav-item'] }, { text: '返回排位大厅', wait: 2300 }] },
   { name: 'challenges', scenario: 'dashboard', steps: [{ nth: [2, '.nav-item'] }] },
   { name: 'challenge-room', scenario: 'challenge-room', steps: [{ nth: [2, '.nav-item'] }] },
   { name: 'challenge-invite', scenario: 'challenge-invite', steps: [{ nth: [2, '.nav-item'] }] },
@@ -57,6 +70,7 @@ const SCENES = [
   { name: 'assets', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }] },
   { name: 'asset-detail', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }, { click: '.asset-row-main' }] },
   { name: 'asset-upload', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }, { text: '上传' }] },
+  { name: 'asset-upload-kind', scenario: 'dashboard', steps: [{ nth: [4, '.nav-item'] }, { text: '上传' }, { click: '.asset-upload-kind .select-menu-trigger', wait: 400 }] },
   { name: 'admin', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }] },
   { name: 'admin-reports', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }, { text: '举报' }] },
   { name: 'admin-occupancy', scenario: 'dashboard', steps: [{ nth: [5, '.nav-item'] }, { text: '占用' }] },
@@ -71,6 +85,9 @@ const SCENES = [
   { name: 'dialog-confirm', scenario: 'dashboard', steps: [{ nth: [2, '.game-tile'] }, { text: '举报' }] },
   { name: 'releases-modal', scenario: 'dashboard', steps: [{ text: '版本记录' }] },
 ];
+for (let tierIndex = 1; tierIndex <= 9; tierIndex += 1) {
+  SCENES.push({ name: 'ranked-tier-' + tierIndex, scenario: 'ranked-tier-' + tierIndex, steps: [{ nth: [1, '.nav-item'] }] });
+}
 
 const METRICS = `
 (() => {

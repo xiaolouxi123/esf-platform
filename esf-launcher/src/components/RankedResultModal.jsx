@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import Icon from './Icon';
 import RankMedal from './RankMedal';
+import RankStars from './RankStars';
 import { Sheet } from './Overlay';
 import { rankOf } from '../lib/rankLadder';
 import { playResultSfx } from '../lib/sfx';
@@ -120,9 +121,12 @@ export default function RankedResultModal({ result, recent = [], onClose, onRema
           <div className={`rr-hero-medal${after ? '' : ' is-empty'}`}>
             {after ? (
               <>
-                <RankMedal tier={after.index} stars={after.stars} size={124} />
+                <RankMedal tier={after.index} stars={after.stars} partial={after.partial} size={124} />
                 <span className="rr-hero-tier" style={{ color: after.color }}>
                   {after.name}
+                </span>
+                <span className="rr-hero-stars" style={{ '--rk-accent': after.color }}>
+                  <RankStars fills={after.starFills} size={15} />
                 </span>
               </>
             ) : (
@@ -165,7 +169,9 @@ export default function RankedResultModal({ result, recent = [], onClose, onRema
                 <div className="rr-progress-meta">
                   <span>{after.isMax ? '已经是最高段位' : `距 ${after.next.name} 还差 ${after.toNext} 分`}</span>
                   <span>
-                    {after.stars}/{after.starsMax} 星 · {after.value} 分
+                    {after.isMax
+                      ? `5 颗星常亮 · ${after.value} 分`
+                      : `${after.stars}/${after.starsMax} 星${after.partial > 0 ? ` · 下一颗 ${Math.round(after.partial * 100)}%` : ''} · ${after.value} 分`}
                   </span>
                 </div>
                 <div className="rr-progress-track">

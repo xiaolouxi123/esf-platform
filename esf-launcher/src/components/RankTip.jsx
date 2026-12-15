@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import RankMedal from './RankMedal';
+import RankStars from './RankStars';
 import { RANK_TIERS, rankOf, STARS_PER_TIER } from '../lib/rankLadder';
 
 // 悬停/聚焦奖杯时展开的天梯说明卡：左边是当前悬停段位的动态徽章与介绍，
 // 右边是全部段位列表，鼠标扫过任意一行即切换预览。
 const CARD_WIDTH = 384;
 
-export default function RankTip({ index = 0, stars = 1, rating = 0, children }) {
+export default function RankTip({ index = 0, rating = 0, children }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(index);
   const [pos, setPos] = useState(null);
@@ -54,7 +55,9 @@ export default function RankTip({ index = 0, stars = 1, rating = 0, children }) 
 
   const hovered = RANK_TIERS[hover];
   const hoveredNext = RANK_TIERS[hover + 1] || null;
-  const starCount = hover === index ? Math.max(1, Math.min(STARS_PER_TIER, stars)) : STARS_PER_TIER;
+  const starFills = Array.from({ length: STARS_PER_TIER }, (_, i) => (
+    hover === index ? current.starFills[i] : 100
+  ));
 
   return (
     <span
@@ -67,7 +70,7 @@ export default function RankTip({ index = 0, stars = 1, rating = 0, children }) 
         className="rank-tip-trigger"
         role="button"
         tabIndex={0}
-        aria-label={`${current.name} ${stars} 星，悬停查看全部 ${RANK_TIERS.length} 个段位`}
+        aria-label={`${current.name}，${current.fullStars} 颗满星，悬停查看全部 ${RANK_TIERS.length} 个段位`}
         onFocus={openFromTrigger}
         onClick={() => { setHover(index); setOpen((value) => !value); }}
         onKeyDown={(event) => {
@@ -98,14 +101,10 @@ export default function RankTip({ index = 0, stars = 1, rating = 0, children }) 
           </div>
 
           <div className="rank-tip-focus">
-            <RankMedal tier={hover} stars={starCount} size={96} />
+            <RankMedal tier={hover} stars={hover === index ? current.stars : STARS_PER_TIER} partial={hover === index ? current.partial : 0} size={96} />
             <div className="rank-tip-focus-meta">
               <b style={{ color: hovered.color }}>{hovered.name}</b>
-              <span className="rank-tip-stars">
-                {Array.from({ length: STARS_PER_TIER }).map((_, i) => (
-                  <i key={i} className={i < starCount ? 'is-on' : ''} />
-                ))}
-              </span>
+              <RankStars fills={starFills} size={13} className="rank-tip-stars" />
               <p>{hovered.intro}</p>
               <small>
                 {hoveredNext

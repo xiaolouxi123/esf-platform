@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TitleBar from './TitleBar';
 import Icon from './Icon';
 import EsfWaitMatrix from './EsfWaitMatrix';
+import EsfSearchOrb from './EsfSearchOrb';
 import ServerHall from './ServerHall';
 import SettingsDrawer from './SettingsDrawer';
 import AdminPanel from './AdminPanel';
@@ -18,6 +19,7 @@ import PluginsPage from './PluginsPage';
 import ChallengeResultModal from './ChallengeResultModal';
 import ReleasesModal from './ReleasesModal';
 import LobbyRooms from './LobbyRooms';
+import FluidRailTip from './FluidRailTip';
 import InfoPopover from './InfoPopover';
 import { MAP_CATEGORIES, mapCatalog, mapMeta } from '../lib/maps';
 import { DEFAULT_RANKS, normalizeRanks } from '../lib/ranks';
@@ -25,6 +27,7 @@ import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
 import { rankOf } from '../lib/rankLadder';
 import RankMedal from './RankMedal';
 import RankTip from './RankTip';
+import RankStars from './RankStars';
 import PageStage from './PageStage';
 import DragonHeroBackdrop from './DragonHeroBackdrop';
 import { Sheet } from './Overlay';
@@ -1675,7 +1678,7 @@ export default function Lobby({
                 </button>
                 <button
                 type="button"
-                className="btn btn-ghost btn-lg"
+                className="btn btn-ghost btn-lg hero-action--local"
                 data-sfx="tab"
                 onClick={() => setLocalOpen(true)}
                 >
@@ -1720,49 +1723,82 @@ export default function Lobby({
               </section>
 
 
-              {(rankedQueued || rankedMatched) && (
-                <section className={`lobby-match${rankedMatched ? ' is-found' : ''}`}>
-                  <span className={"lobby-match-icon" + (rankedQueued ? ' is-waiting' : '')}>{rankedQueued ? <EsfWaitMatrix variant="card" label="正在匹配对手" /> : <Icon name="swords" size={16} />}</span>
+              {rankedQueued && (
+                <section className="lobby-match lobby-queue-stage" aria-label="正在匹配对手">
+                  <div className="lobby-queue-radar" aria-hidden="true">
+                    <span className="lobby-queue-echo" />
+                    <span className="lobby-queue-echo lobby-queue-echo--late" />
+                    <span className="lobby-queue-db lobby-queue-db--a" aria-hidden="true"><i /></span>
+                    <span className="lobby-queue-db lobby-queue-db--b" aria-hidden="true"><i /><i /></span>
+                    <span className="lobby-queue-db lobby-queue-db--c" aria-hidden="true"><i /><i /><i /></span>
+                    <span className="lobby-queue-db lobby-queue-db--d" aria-hidden="true"><i /><i /><i /><i /></span>
+                    <EsfSearchOrb size={92} />
+                  </div>
+                  <div className="lobby-queue-copy" aria-live="polite">
+                    <span className="lobby-queue-kicker">
+                      <i /> 匹配中
+                      <em>{ranked?.queue?.mode === '2v2' ? '2v2 双人' : '1v1 单挑'}</em>
+                    </span>
+                    <b>正在寻找对手</b>
+                    <p>段位相近优先，匹配范围随时间扩大。找到后全员准备，3 秒进入比赛。</p>
+                  </div>
+                  <div className="lobby-queue-wait" aria-label={`已等待 ${Math.max(0, Math.round(Number(ranked?.queue?.elapsed) || 0))} 秒`}>
+                    <span>已等待</span>
+                    <b>{Math.max(0, Math.round(Number(ranked?.queue?.elapsed) || 0))}<em>秒</em></b>
+                    <small>可随时取消</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="link lobby-match-more lobby-queue-more"
+                    data-sfx="tab"
+                    onClick={() => setPage('ranked')}
+                  >
+                    排位详情 <Icon name="chevronRight" size={12} />
+                  </button>
+                  <ol className="lobby-queue-steps" aria-label="匹配进度">
+                    <li className="is-done"><i />已加入匹配池</li>
+                    <li className="is-now" aria-current="step"><i />正在寻找对手<small>范围随时间扩大</small></li>
+                    <li><i />全员准备后进入比赛</li>
+                  </ol>
+                </section>
+              )}
+              {rankedMatched && (
+                <section className="lobby-match is-found">
+                  <span className="lobby-match-icon"><Icon name="swords" size={16} /></span>
                   <div className="lobby-match-text">
-                    <b>{rankedMatched ? (rankedMatch.status === 'live' ? '比赛进行中' : '对局已找到') : '正在匹配对手'}</b>
+                    <b>{rankedMatch.status === 'live' ? '比赛进行中' : '对局已找到'}</b>
                     <small>
-                      {rankedMatched
-                        ? rankedMatch.status === 'live'
-                          ? `${rankedMatch.mode || '1v1'} · ${rankedMatch.server?.name || '排位服'} · 已开赛`
-                          : [
-                              rankedMatch.mode || '1v1',
-                              rankedMatch.server?.name || '排位服',
-                              mySeat?.ready && (rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0)
-                                ? '全员已准备，即将进入'
-                                : mySeat?.ready
-                                  ? '已准备，等待对手'
-                                  : `${rankedMatch.readyCount ?? 0}/${rankedMatch.playerCount ?? 0} 已准备`,
-                            ].join(' · ')
-                        : '1v1 · 段位相近优先 · 可随时取消'}
+                      {rankedMatch.status === 'live'
+                        ? `${rankedMatch.mode || '1v1'} · ${rankedMatch.server?.name || '排位服'} · 已开赛`
+                        : [
+                            rankedMatch.mode || '1v1',
+                            rankedMatch.server?.name || '排位服',
+                            mySeat?.ready && (rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0)
+                              ? '全员已准备，即将进入'
+                              : mySeat?.ready
+                                ? '已准备，等待对手'
+                                : `${rankedMatch.readyCount ?? 0}/${rankedMatch.playerCount ?? 0} 已准备`,
+                          ].join(' · ')}
                     </small>
                   </div>
-                  {rankedMatched ? (
-                    <>
-                      {mySeat?.ready ? (
-                        <span className="lobby-ready-flag">
-                          <Icon name="check" size={12} />
-                          已准备
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={readyMatch}
-                          disabled={queueBusy === 'ready'}
-                        >
-                          我已准备
-                        </button>
-                      )}
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={cancelMatch} disabled={queueBusy === 'cancel'}>
-                        {rankedMatch.status === 'live' ? '退出对局（判负）' : '取消对局'}
-                      </button>
-                    </>
-                  ) : null}
+                  {mySeat?.ready ? (
+                    <span className="lobby-ready-flag">
+                      <Icon name="check" size={12} />
+                      已准备
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={readyMatch}
+                      disabled={queueBusy === 'ready'}
+                    >
+                      我已准备
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={cancelMatch} disabled={queueBusy === 'cancel'}>
+                    {rankedMatch.status === 'live' ? '退出对局（判负）' : '取消对局'}
+                  </button>
                   <button
                     type="button"
                     className="link lobby-match-more"
@@ -1785,8 +1821,8 @@ export default function Lobby({
                       <InfoPopover title="段位怎么算" label="段位规则">
                         <p>按胜负动态加减分：赢加输减，对手越强，赢得越多。</p>
                         <ul className="info-list">
-                          <li>前 10 场是定级赛，首场后显示真实段位</li>
-                          <li>1v1 与 2v2 共用同一条天梯分</li>
+                          <li>9 个段位：每 50 分点亮一颗星，每 250 分晋升一段</li>
+                          <li>1v1 与 2v2 各自独立积分、战绩和榜单</li>
                           <li>结算只认服务器上报，客户端不能改分</li>
                         </ul>
                       </InfoPopover>
@@ -1797,18 +1833,14 @@ export default function Lobby({
                   </div>
                   <div className="deck-rank">
                     <RankTip index={myRank.index} stars={myRank.stars} rating={myRank.value}>
-                      <RankMedal tier={myRank.index} stars={myRank.stars} size={88} />
+                      <RankMedal tier={myRank.index} stars={myRank.stars} partial={myRank.partial} size={88} />
                     </RankTip>
                     <div className="deck-rank-body">
                       <div className="deck-rank-head">
                         <b className="deck-rank-name" style={{ color: myRank.color }}>
                           {hasRank ? myRank.name : '未定级'}
                         </b>
-                        <span className="deck-stars" aria-label={`${myRank.stars} / 5 星`}>
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Icon key={i} name="starFill" size={11} className={i < myRank.stars ? 'is-on' : 'is-off'} />
-                          ))}
-                        </span>
+                        <RankStars fills={myRank.starFills} size={11} className="deck-stars" />
                         <span className="deck-rank-place">
                           {ranked?.profile?.rank ? `平台第 ${ranked.profile.rank}` : '本季未上榜'}
                         </span>
@@ -2250,6 +2282,7 @@ export default function Lobby({
           onGameNameChange={onGameNameChange}
         />
       )}
+      <FluidRailTip />
     </div>
   );
 }

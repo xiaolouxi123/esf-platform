@@ -72,10 +72,19 @@ const BETS = [
 async function makeMatch(tag) {
   const pa = await makeUser('user', `${tag}_pa`);
   const pb = await makeUser('user', `${tag}_pb`);
+  // 旧表只留一份存量快照：新结算不得改它。新积分池按 mode 隔离，两个池都先置 1000。
   await q('INSERT INTO ranked_profiles (user_id, rating) VALUES (?, 1000), (?, 1000)', [
     pa.id,
     pb.id,
   ]);
+  for (const id of [pa.id, pb.id]) {
+    for (const mode of ['1v1', '2v2']) {
+      await q('INSERT INTO ranked_mode_profiles (user_id, mode, rating) VALUES (?, ?, 1000)', [
+        id,
+        mode,
+      ]);
+    }
+  }
   const created = await q(
     "INSERT INTO ranked_matches (mode, server_key, status) VALUES ('1v1', ?, 'live')",
     [serverKey]
@@ -116,6 +125,11 @@ async function snapshot(sc) {
     [sc.matchId]
   );
   const profiles = await q(
+    `SELECT user_id, rating, wins, losses, matches FROM ranked_mode_profiles
+      WHERE mode = '1v1' AND user_id IN (${ph(2)}) ORDER BY user_id`,
+    [sc.pa.id, sc.pb.id]
+  );
+  const legacyProfiles = await q(
     `SELECT user_id, rating, wins, losses, matches FROM ranked_profiles
       WHERE user_id IN (${ph(2)}) ORDER BY user_id`,
     [sc.pa.id, sc.pb.id]
@@ -143,6 +157,13 @@ async function snapshot(sc) {
       ratingAfter: row.rating_after === null ? null : Number(row.rating_after),
     })),
     profiles: profiles.map((row) => ({
+      role: labels.get(Number(row.user_id)),
+      rating: Number(row.rating),
+      wins: Number(row.wins),
+      losses: Number(row.losses),
+      matches: Number(row.matches),
+    })),
+    legacyProfiles: legacyProfiles.map((row) => ({
       role: labels.get(Number(row.user_id)),
       rating: Number(row.rating),
       wins: Number(row.wins),
@@ -197,6 +218,7 @@ after(async () => {
     await q('DELETE FROM ranked_match_players WHERE match_id = ?', [id]).catch(() => {});
   }
   await q(`DELETE FROM ranked_matches WHERE id IN (${ph(matchIds.length)})`, matchIds).catch(() => {});
+  await q(`DELETE FROM ranked_mode_profiles WHERE user_id IN (${ph(ids.length)})`, ids).catch(() => {});
   await q(`DELETE FROM ranked_profiles WHERE user_id IN (${ph(ids.length)})`, ids).catch(() => {});
   await q(`DELETE FROM wallets WHERE user_id IN (${ph(ids.length)})`, ids).catch(() => {});
   await q(`DELETE FROM users WHERE id IN (${ph(ids.length)})`, ids).catch(() => {});
@@ -326,4 +348,27 @@ test('非法 winner 被拒（400），比赛状态不变', async () => {
   const snap = await snapshot(sc);
   assert.equal(snap.match.status, 'live');
   assert.equal(snap.match.winner, null);
+});
+
+test('拆池：1v1 结算只改 1v1 池，2v2 池和旧 ranked_profiles 原样不动', async () => {
+  const sc = await makeMatch('rsI');
+  const res = await api('POST', '/api/ranked/finish', {
+    token: adminToken,
+    body: { matchId: sc.matchId, winner: 'a' },
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const pool = async (id, mode) =>
+    one('SELECT rating, wins, losses, matches FROM ranked_mode_profiles WHERE user_id = ? AND mode = ?', [id, mode]);
+  const a1 = await pool(sc.pa.id, '1v1');
+  const a2 = await pool(sc.pa.id, '2v2');
+  const legacy = await one('SELECT rating, wins, losses, matches FROM ranked_profiles WHERE user_id = ?', [sc.pa.id]);
+  assert.equal(Number(a1.rating), 1020);
+  assert.equal(Number(a1.wins), 1);
+  assert.equal(Number(a1.matches), 1);
+  assert.equal(Number(a2.rating), 1000);
+  assert.equal(Number(a2.wins), 0);
+  assert.equal(Number(a2.matches), 0);
+  assert.equal(Number(legacy.rating), 1000);
+  assert.equal(Number(legacy.wins), 0);
+  assert.equal(Number(legacy.matches), 0);
 });

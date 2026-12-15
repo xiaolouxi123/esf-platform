@@ -1557,12 +1557,14 @@ handle('economy:summary', async () =>
   apiCall(api.economySummary, getSettings(), requireToken())
 );
 
-handle('ranked:state', async () => apiCall(api.rankedState, getSettings(), requireToken()));
+handle('ranked:state', async ({ mode } = {}) =>
+  apiCall(api.rankedState, getSettings(), requireToken(), mode)
+);
 handle('ranked:queue', async ({ mode } = {}) =>
   apiCall(api.rankedQueue, getSettings(), requireToken(), mode)
 );
-handle('ranked:cancel', async ({ matchId } = {}) =>
-  apiCall(api.rankedCancel, getSettings(), requireToken(), matchId)
+handle('ranked:cancel', async ({ matchId, mode } = {}) =>
+  apiCall(api.rankedCancel, getSettings(), requireToken(), matchId, mode)
 );
 handle('ranked:ready', async () => apiCall(api.rankedReady, getSettings(), requireToken()));
 handle('ranked:bet', async ({ matchId, team, amount } = {}) =>
@@ -1574,11 +1576,11 @@ handle('ranked:spectate', async ({ matchId } = {}) =>
 handle('ranked:finish', async ({ matchId, winner } = {}) =>
   apiCall(api.rankedFinish, getSettings(), requireToken(), matchId, winner)
 );
-handle('ranked:leaderboard', async ({ limit } = {}) =>
-  apiCall(api.rankedLeaderboard, getSettings(), requireToken(), limit)
+handle('ranked:leaderboard', async ({ limit, mode } = {}) =>
+  apiCall(api.rankedLeaderboard, getSettings(), requireToken(), limit, mode)
 );
-handle('ranked:history', async ({ limit } = {}) =>
-  apiCall(api.rankedHistory, getSettings(), requireToken(), limit)
+handle('ranked:history', async ({ limit, mode } = {}) =>
+  apiCall(api.rankedHistory, getSettings(), requireToken(), limit, mode)
 );
 
 handle('challenges:state', async () =>
