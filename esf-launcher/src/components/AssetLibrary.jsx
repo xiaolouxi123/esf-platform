@@ -12,12 +12,22 @@ import { askConfirm, askText } from '../lib/dialog';
 import { errorText } from '../lib/errorText';
 import { UploadTray } from './leibox/upload-tile/UploadTray';
 import useReducedMotion from '../lib/useReducedMotion';
+import TechniqueAtlas from './TechniqueAtlas';
+import '../styles/asset-techniques.css';
 const formatSpeed = (bytesPerSecond) => {
   const value = Number(bytesPerSecond) || 0;
   if (value < 1024) return `${value} B/s`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(0)} KB/s`;
   return `${(value / 1024 / 1024).toFixed(1)} MB/s`;
 };
+
+const ASSET_VIEW_TABS = [
+  { value: 'all', label: '全部资源' },
+  { value: 'installed', label: '已安装' },
+  { value: 'featured', label: '精选' },
+  { value: 'mine', label: '我的投稿' },
+  { value: 'techniques', label: '格斗技巧' },
+];
 
 const KIND_FILTERS = [
   { value: '', label: '全部' },
@@ -916,6 +926,10 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
           ? '整包保留相对路径'
           : 'ZIP 会先解压再上传';
 
+  if (view === 'techniques') {
+    return <TechniqueAtlas viewTabs={ASSET_VIEW_TABS} onSwitchView={switchView} />;
+  }
+
   return (
     <div className="assets-page assets-v2">
       <header className="hero assets-hero assets-hero--v2 hero--dragon">
@@ -1039,12 +1053,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
 
       <div className="asset-viewbar">
         <div className="asset-viewtabs" role="tablist" aria-label="资源视图">
-          {[
-            { value: 'all', label: '全部资源' },
-            { value: 'installed', label: '已安装' },
-            { value: 'featured', label: '精选' },
-            { value: 'mine', label: '我的投稿' },
-          ].map((item) => (
+          {ASSET_VIEW_TABS.map((item) => (
             <button
               key={item.value}
               type="button"

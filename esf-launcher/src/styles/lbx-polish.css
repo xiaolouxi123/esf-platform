@@ -10,7 +10,7 @@
    ========================================================================== */
 
 /* 1) 全局立体按压按钮：低特异度只放变量，让玻璃 CTA 等可覆盖阴影色而不打架。 */
-:where(button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head)) {
+:where(button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):not(.tech-index__item):not(.tech-thumb):not(.tech-gallery__arrow)) {
   --lbx-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     inset 0 -2px 0 rgba(0, 0, 0, 0.25),
@@ -26,18 +26,18 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.13),
     0 1px 0 rgba(0, 0, 0, 0.24);
 }
-button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head) {
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):not(.tech-index__item):not(.tech-thumb):not(.tech-gallery__arrow) {
   box-shadow: var(--lbx-shadow) !important;
   transition-property: transform, box-shadow, filter, background-color, border-color, color, opacity !important;
   transition-duration: 0.12s !important;
   transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1) !important;
   transform-origin: center;
 }
-button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):hover {
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):not(.tech-index__item):not(.tech-thumb):not(.tech-gallery__arrow):hover {
   box-shadow: var(--lbx-shadow-hover) !important;
   transform: translateY(1px);
 }
-button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):active {
+button[class]:not(:disabled):not(.link):not(.select-menu-option):not(.select-menu-trigger):not([class*="backdrop"]):not([class*="overlay"]):not(.member-group-head):not(.tech-index__item):not(.tech-thumb):not(.tech-gallery__arrow):active {
   box-shadow: var(--lbx-shadow-active) !important;
   transform: translateY(2px) scale(0.975);
   filter: brightness(0.94) saturate(0.96);

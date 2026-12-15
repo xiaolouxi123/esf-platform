@@ -2,12 +2,13 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-16T00:27:30+08:00
+updated: 2026-12-16T02:43:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-16 · **资源库视觉样稿 · 格斗技巧图鉴**：用户 m09057 选 A（先视觉）。新增 `TechniqueAtlas.jsx` + `asset-techniques.css` + 3 张真 ESF 截图 WebP；AssetLibrary 新 `view=techniques` tab，四条可切换招式（图集三图、步骤解说、要诀、B站外链视频入口）。1440/1366/1180 实测一屏无滚动、无未命名按钮、字号>=11；下一张/切招式交互通过；lint/build/client44/44/check:fonts0/0 通过。设计说明 docs/design/asset-technique-atlas-2026-12-16.md。未改版本未发版。
 - 2026-12-16 · **Timeline 报告上下文超限根因修复**：dsh-timeline 0.3.0-rc.2 的 llm/stream 快照复用主请求前缀（5660 条）导致 119 次 failure / 0 report；本地 patch `boundTimelineReportMessages`（360k chars 预算，从 user 边界起），trim 时 prefixLength=0；重开 reports 后 00:26:42–52 连续生成 level0/1/2 三份报告，00:27:24 failure 仍 119 无新增。detail 见 [[decision/timeline-report-context-2026-12-16]]。
 - 2026-12-16 · **P1/P2 开工：服务端测试 203/203 + release 缺文件回归测试**：`server/test/api.test.js` 新增 `setServerPlayers(serverKey, players)`，用 `INSERT INTO server_status (...) SELECT id ... FROM servers ... ON DUPLICATE KEY UPDATE` 给比赛服创建/更新前置行（原 UPDATE 在全新建库无行时更新 0 行，导致「连服 Token 已开打 409」测试 200!==409）；全量 server `203 tests / 203 pass`。client `44 tests / 44 pass`，新 `tests/release-whitelist.test.cjs` 锁住 release.ps1 `$files` 白名单、`$requiredTracked`、git ls-files 守卫与 package build.files。`docs/REVIEW-WORKFLOW.md` 与 `design/rank-system-2026-12/` 归档提交。未改版本、未发版。
 - 2026-12-15 · **0.6.70→0.6.71 紧急修复并上线**：0.6.70 安装包漏 `game-window-probe.cjs`（release commit 未含该文件），实测 app.asar top-level 缺而 main require→启动失败；`scripts/release.ps1` 白名单补文件名并在 git add 后验证 `$requiredTracked`（Exist + git ls-files），commit d937daa/tag v0.6.71；发布安装包 app.asar 有 /game-window-probe.cjs (1281 files)，公开 latest/config 0.6.71 + 103字公告，server bundle applied backup server-src-pre-0.6.71-20261215-235357.zip。见 [[decision/release-0-6-71-probe-hotfix-2026-12]]。

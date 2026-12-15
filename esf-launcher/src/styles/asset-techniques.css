@@ -1,0 +1,362 @@
+/* ==========================================================================
+   资源库 · 格斗技巧图鉴视觉样稿（2026-12-16）
+   沿用 ESF 资源库的夜战舞台、发丝线、琥珀行动色；这一屏卖的是「看懂一招」。
+   ========================================================================== */
+.assets-v2.assets-v2--techniques {
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+}
+.assets-v2--techniques .tech-viewbar { flex: 0 0 auto; }
+.tech-viewbar__note {
+  flex: none;
+  color: #6e7c92;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+/* 标题区：大标题 + 印章式图标，右侧只留收录数量。 */
+.tech-hero {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 4px 2px;
+}
+.tech-hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  color: #d7a76c;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+.tech-hero__seal {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid rgba(255, 166, 84, 0.5);
+  border-radius: 50%;
+  color: #ffc077;
+  background: rgba(255, 138, 31, 0.11);
+}
+.tech-hero__title {
+  margin: 0;
+  color: #f3f6fc;
+  font-size: var(--fs-display);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+.tech-hero__lead {
+  margin: 7px 0 0;
+  max-width: 48ch;
+  color: #aeb9cb;
+  font-size: var(--fs-caption);
+  line-height: 1.55;
+}
+.tech-hero__count {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto auto;
+  column-gap: 6px;
+  align-items: baseline;
+  justify-content: end;
+  color: #8e9bb0;
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+.tech-hero__count b {
+  color: #ffbe73;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tech-hero__count small {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: #76869d;
+  font-size: var(--fs-2xs);
+  text-align: right;
+}
+
+/* 招式目录：四等分的横向索引，不用卡片。 */
+.tech-index {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.tech-index__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 9px;
+  align-items: center;
+  padding: 8px 12px 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #8d9bb1;
+  text-align: left;
+  cursor: pointer;
+}
+.tech-index__item + .tech-index__item { border-left: 1px solid rgba(255, 255, 255, 0.07); }
+.tech-index__item:hover { background: rgba(255, 255, 255, 0.035); color: #eef2fa; }
+.tech-index__item.is-active {
+  color: #f5f8fd;
+  background: linear-gradient(180deg, rgba(255, 138, 31, 0.1), rgba(255, 138, 31, 0.015));
+}
+.tech-index__item.is-active::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: -1px;
+  left: 12px;
+  height: 2px;
+  background: linear-gradient(90deg, #ff8a1f, rgba(255, 138, 31, 0.08));
+}
+.tech-index__no {
+  grid-row: 1 / 3;
+  color: #5f6f86;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.tech-index__item.is-active .tech-index__no { color: #ffad5c; }
+.tech-index__name { font-size: var(--fs-label); font-weight: 700; line-height: 1.25; }
+.tech-index__meta { color: #8492a8; font-size: var(--fs-2xs); line-height: 1.3; }
+.tech-index__item:focus-visible { outline: 2px solid #ffad5c; outline-offset: -3px; }
+
+/* 主角：左侧真实游戏图集，右侧解说与视频入口。 */
+.tech-showcase {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  gap: 20px;
+  align-items: stretch;
+}
+.tech-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  border-radius: 14px;
+}
+.tech-gallery:focus-visible { outline: 2px solid #ffad5c; outline-offset: 4px; }
+.tech-gallery__frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #070b12;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.tech-gallery__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.94;
+  filter: saturate(0.95) contrast(1.03);
+  animation: techPlateIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tech-gallery__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 8, 14, 0.64) 0%, transparent 26%, transparent 55%, rgba(4, 8, 14, 0.86) 100%),
+    linear-gradient(90deg, rgba(4, 8, 14, 0.24), transparent 32%, transparent 78%, rgba(4, 8, 14, 0.2));
+  pointer-events: none;
+}
+.tech-gallery__topline {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #f5e9d8;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+.tech-gallery__kind {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 187, 111, 0.4);
+  border-radius: 999px;
+  background: rgba(11, 11, 13, 0.48);
+  color: #ffd5a5;
+  font-weight: 600;
+}
+.tech-gallery__count { color: #d5dfef; font-variant-numeric: tabular-nums; }
+.tech-gallery__caption {
+  position: absolute;
+  right: 68px;
+  bottom: 14px;
+  left: 16px;
+  margin: 0;
+  color: #f2f5fb;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.5;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+}
+.tech-gallery__arrows {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 4px;
+}
+.tech-gallery__arrow {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(8, 12, 20, 0.65);
+  color: #f6f8fd;
+  cursor: pointer;
+}
+.tech-gallery__arrow--prev svg { transform: rotate(180deg); }
+.tech-gallery__arrow:hover { border-color: rgba(255, 176, 92, 0.6); background: rgba(26, 19, 12, 0.82); }
+.tech-gallery__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.tech-thumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px 5px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.022);
+  color: #93a0b4;
+  text-align: left;
+  cursor: pointer;
+}
+.tech-thumb img { flex: none; width: 58px; height: 36px; border-radius: 6px; object-fit: cover; filter: saturate(0.85); }
+.tech-thumb span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2xs); font-weight: 600; }
+.tech-thumb:hover { border-color: rgba(255, 255, 255, 0.2); color: #eaf1fb; }
+.tech-thumb.is-active { border-color: rgba(255, 174, 91, 0.56); background: rgba(255, 138, 31, 0.095); color: #ffd5a8; }
+
+/* 解说：标题下接步骤，要诀压住，视频入口靠底部对齐。 */
+.tech-story {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1px 2px 0 0;
+}
+.tech-story__meta { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+.tech-story__tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 164, 82, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 138, 31, 0.11);
+  color: #ffcb92;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+.tech-story__difficulty { color: #8290a6; font-size: var(--fs-2xs); }
+.tech-story__title {
+  margin: 0 0 5px;
+  color: #f4f7fc;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+.tech-story__lead { margin: 0 0 10px; color: #c3ccdb; font-size: var(--fs-label); line-height: 1.55; }
+.tech-steps { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.tech-step { display: grid; grid-template-columns: 23px minmax(0, 1fr); gap: 5px; align-items: start; }
+.tech-step__no { padding-top: 1px; color: #ff9e4e; font-size: var(--fs-2xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tech-step__body { display: block; min-width: 0; }
+.tech-step__body b { display: block; margin-bottom: 1px; color: #edf2fa; font-size: var(--fs-micro); font-weight: 700; }
+.tech-step__body > span { display: block; color: #9fadc0; font-size: var(--fs-micro); line-height: 1.55; }
+.tech-cue {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.085);
+  color: #ffe0b6;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.tech-cue__label { flex: none; color: #d29a59; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.1em; }
+.tech-story__actions { margin-top: auto; padding-top: 11px; }
+.tech-video-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 176, 91, 0.33);
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 138, 31, 0.15), rgba(255, 255, 255, 0.035));
+  color: #fff1de;
+  text-decoration: none;
+  transition: border-color 160ms ease-out, background 160ms ease-out;
+}
+.tech-video-link:hover { border-color: rgba(255, 183, 101, 0.65); background: linear-gradient(90deg, rgba(255, 138, 31, 0.21), rgba(255, 255, 255, 0.06)); }
+.tech-video-link:focus-visible { outline: 2px solid #ffad5c; outline-offset: 3px; }
+.tech-video-link__play {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff983f;
+  color: #1c1006;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+}
+.tech-video-link__copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
+.tech-video-link__copy b { font-size: var(--fs-label); font-weight: 700; }
+.tech-video-link__copy small { color: #baab97; font-size: var(--fs-2xs); line-height: 1.4; }
+.tech-footnote { margin: 0; padding: 0 2px 4px; color: #6c7b90; font-size: var(--fs-2xs); line-height: 1.5; }
+
+@keyframes techPlateIn { from { opacity: 0.25; transform: scale(1.012); } to { opacity: 0.94; transform: scale(1); } }
+
+@media (max-width: 1200px) {
+  .tech-showcase { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 14px; }
+  .tech-story__actions { padding-top: 9px; }
+  .tech-viewbar__note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tech-gallery__img { animation: none; }
+  .tech-video-link { transition: none; }
+}
+.app-root.is-static-motion .tech-gallery__img { animation: none; }
