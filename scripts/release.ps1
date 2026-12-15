@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
   One-command release for ESF Platform.
 
@@ -126,6 +126,7 @@ $files = @(
   'esf-launcher/package-lock.json',
   'esf-launcher/api.cjs',
   'esf-launcher/main.cjs',
+  'esf-launcher/game-window-probe.cjs',
   'esf-launcher/preload.js',
   'esf-launcher/store.cjs',
   'esf-launcher/launcher-core.cjs',
@@ -150,6 +151,14 @@ $files = @(
   '.github'
 )
 git add -A -- $files
+# 0.6.70 shipped without game-window-probe.cjs because it was outside the whitelist and untracked.
+# Required runtime modules must exist AND be tracked in the index before a release commit.
+$requiredTracked = @('esf-launcher/main.cjs', 'esf-launcher/game-window-probe.cjs')
+foreach ($need in $requiredTracked) {
+  if (-not (Test-Path -LiteralPath $need)) { throw "release blocked: required file is missing: $need" }
+  git ls-files --error-unmatch -- $need 2>$null | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "release blocked: required file is not staged: $need" }
+}
 $msg = "release: v$Version`n`n$Notes"
 git commit -m $msg
 if ($LASTEXITCODE -ne 0) {
