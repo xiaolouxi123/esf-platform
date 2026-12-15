@@ -15,6 +15,6 @@ updated: 2026-12-16T00:27:30+08:00
 > **注意**：已更到 0.6.70 且打不开的用户必须手动下载 0.6.71 安装包覆盖安装（坏包无法启动到自动更新）。其他用户等更新源即可。
 
 ## 版本
-- 线上客户端 / 更新源：0.6.71（tag `v0.6.71` → `d937daa`，main=origin/main=5ae3ace）
+- 线上客户端 / 更新源：0.6.71（tag `v0.6.71` → `d937daa`，main=origin/main=7dbf9b9）
 - 历史：0.6.70=3d4fe8c（坏包，tag 保留，下架 latest）；0.6.69=9c03f0f
 - 2026-12-16 00:22 P1/P2：server 全量 **203/203 pass**（修 api.test.js server_status 种子）；client **44/44 pass**（新增 release-whitelist 回归）；docs/REVIEW-WORKFLOW.md + design/rank-system-2026-12/ 已归档。
