@@ -258,7 +258,7 @@ export default function RegisterPage({ onRegister, onGoLogin, inviteRequired }) 
           ) : null}
 
           {error ? (
-            <p className="form-error">
+            <p className="form-error" role="alert" aria-atomic="true">
               <Icon name="alert" size={14} /> {error}
             </p>
           ) : null}

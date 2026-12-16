@@ -58,6 +58,7 @@ const now = Date.now();
 const iso = (min) => new Date(now - min * 60000).toISOString();
 const noop = async () => ({});
 const off = () => () => {};
+const auditLaunchJoinCalls = [];
 
 const me = {
   id: 2,
@@ -657,6 +658,14 @@ const extensions = {
   launch: {
     stop: async () => ({ stopped: true }),
     spectate: async ({ ip, port }) => ({ address: ip + ':' + port, maskedToken: 'a1b2c3…', switched: false }),
+    join: async (payload = {}) => {
+      auditLaunchJoinCalls.push({ serverKey: payload.serverKey, ip: payload.ip, port: payload.port, at: Date.now() });
+      if (scenario === 'ranked-auto-live-fail') throw new Error('模拟启动失败：请检查游戏目录');
+      // 必须抛 plain object：contextBridge 跨桥复制 Error 会丢掉 code/status（实测 keys=[]）。
+      if (scenario === 'lobby-join-denied') throw { name: 'Error', message: '该服务器正在进行约战，只有参赛玩家或观战者可以进入', code: 'BAD_REQUEST', status: 409 };
+      if (scenario === 'lobby-join-denied-object') throw { message: '该服务器正在进行约战，只有参赛玩家或观战者可以进入', code: 'BAD_REQUEST', status: 409 };
+      return { address: `${payload.ip}:${payload.port}`, maskedToken: 'a1b2c3…', switched: false };
+    },
   },
 };
 
@@ -699,4 +708,5 @@ for (const name of methodTable.topLevel || []) {
   console.warn('[audit-mock] stub ' + name);
 }
 
+api.auditProbe = () => ({ launchJoinCalls: auditLaunchJoinCalls.map((call) => ({ ...call })) });
 contextBridge.exposeInMainWorld('electronAPI', api);

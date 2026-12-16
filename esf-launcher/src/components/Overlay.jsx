@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Icon from './Icon';
 
 /**
@@ -16,6 +16,95 @@ import Icon from './Icon';
  *
  * 三个原语共享同一套 Esc 关闭、点遮罩关闭、z-index 层级规则。
  */
+
+
+/* 对话框焦点：打开时进入；Tab 循环；关闭后把焦点还给触发控件。
+   背景用 inert 移出可访问树/键盘顺序；弹层栈保证嵌套确认框只让最上层可操作。 */
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+const dialogLayers = [];
+const inertedBackground = new Set();
+
+function syncDialogBackground() {
+  for (const element of inertedBackground) element.inert = false;
+  inertedBackground.clear();
+  const top = dialogLayers[dialogLayers.length - 1];
+  if (!top) return;
+  let node = top.dialog;
+  while (node && node !== document.body) {
+    const parent = node.parentElement;
+    if (!parent) break;
+    for (const sibling of parent.children) {
+      if (sibling === node) continue;
+      if (sibling.matches?.('.toast-stack, .drawer-backdrop')) continue;
+      if (['SCRIPT', 'STYLE', 'LINK'].includes(sibling.tagName)) continue;
+      if (!sibling.inert) {
+        sibling.inert = true;
+        inertedBackground.add(sibling);
+      }
+    }
+    node = parent;
+  }
+}
+
+function focusableWithin(dialog) {
+  return Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR)).filter((element) => (
+    element.getClientRects().length > 0 && element.getAttribute('aria-hidden') !== 'true'
+  ));
+}
+
+function useDialogFocusTrap(open, dialogRef) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const layer = { dialog };
+    dialogLayers.push(layer);
+    syncDialogBackground();
+
+    const visible = focusableWithin(dialog);
+    const content = dialog.querySelector('.sheet-body, .modal-body, .drawer-body') || dialog;
+    const bodyFocusable = focusableWithin(content);
+    const fields = visible.filter((element) => element.matches('input, select, textarea'));
+    const preferred = visible.find((element) => element.hasAttribute('data-autofocus') || element.hasAttribute('autofocus'))
+      || fields[0] || bodyFocusable[0] || visible[0] || dialog;
+    if (document.activeElement !== preferred) preferred.focus({ preventScroll: true });
+
+    const onKeyDown = (event) => {
+      if (event.key !== 'Tab' || dialogLayers[dialogLayers.length - 1] !== layer) return;
+      const items = focusableWithin(dialog);
+      if (!items.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
+        return;
+      }
+      const index = items.indexOf(document.activeElement);
+      if (event.shiftKey && index <= 0) {
+        event.preventDefault();
+        items[items.length - 1].focus({ preventScroll: true });
+      } else if (!event.shiftKey && (index < 0 || index === items.length - 1)) {
+        event.preventDefault();
+        items[0].focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      const index = dialogLayers.indexOf(layer);
+      if (index >= 0) dialogLayers.splice(index, 1);
+      syncDialogBackground();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [open, dialogRef]);
+}
 
 /** Esc 关闭：三个原语共用 */
 function useEscape(open, onClose) {
@@ -60,7 +149,10 @@ export function Sheet({
   children,
   ...rest
 }) {
+  const localDialogRef = useRef(null);
+  const focusDialogRef = dialogRef || localDialogRef;
   useEscape(open && manageEscape, onClose);
+  useDialogFocusTrap(open, focusDialogRef);
   if (!open) return null;
 
   // 无障碍命名：调用方给了 aria-labelledby，就用它关联标题元素；
@@ -78,7 +170,7 @@ export function Sheet({
     >
       <div
         {...dialogProps}
-        ref={dialogRef}
+        ref={focusDialogRef}
         className={`sheet sheet--${size}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
@@ -125,13 +217,17 @@ export function Drawer({
   footer = null,
   ariaLabel = '',
 }) {
+  const dialogRef = useRef(null);
   useEscape(open, onClose);
+  useDialogFocusTrap(open, dialogRef);
   if (!open) return null;
 
   return (
     <div className="drawer-root">
       <button type="button" className="drawer-backdrop" aria-label="关闭" onClick={onClose} />
       <aside
+        ref={dialogRef}
+        tabIndex={-1}
         className="drawer"
         style={width ? { width: `min(${width}px, calc(100% - 40px))` } : undefined}
         role="dialog"
@@ -172,7 +268,9 @@ export function Modal({
   footer = null,
   children,
 }) {
+  const dialogRef = useRef(null);
   useEscape(open, onRequestClose);
+  useDialogFocusTrap(open, dialogRef);
   if (!open) return null;
 
   const classes = [
@@ -189,7 +287,7 @@ export function Modal({
         if (event.target === event.currentTarget) onRequestClose?.();
       }}
     >
-      <div className={classes} role="dialog" aria-modal="true" aria-label={ariaLabel || title}>
+      <div ref={dialogRef} tabIndex={-1} className={classes} role="dialog" aria-modal="true" aria-label={ariaLabel || title}>
         <header className="modal-head">
           <h2>
             {icon ? <Icon name={icon} size={17} /> : null} {title}

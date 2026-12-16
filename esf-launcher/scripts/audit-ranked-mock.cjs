@@ -57,8 +57,19 @@ module.exports = function createRankedMock({ me, iso, scenario }) {
     row('2v2', 3, 'win', 1045, 1066, [14, '饺子', ''], 'ape_foreshadow'),
     row('2v2', 4, 'win', 1026, 1045, [6, 'yun', '🥋'], 'esf_city'),
   ];
+  // 2026-12-17：全员就绪的 1v1 匹配（含真实 player/team 形状），用于验证共享一次性自动进入。
+  const autoMatch = () => {
+    const a = { id: me.id, username: me.username, gameName: me.gameName, avatar: me.avatar, avatarUrl: '', team: 'a', slot: 1, ready: true, afk: false, rating: 870, ratingBefore: 870, ratingAfter: null };
+    const b = { id: 134, username: 'whyss002', gameName: 'XiaoMi', avatar: '', avatarUrl: '', team: 'b', slot: 1, ready: true, afk: false, rating: 1000, ratingBefore: 1000, ratingAfter: null };
+    return { id: 990002, mode: '1v1', status: 'live', winner: null, map: 'esf_city', server: { serverKey: 'fcx-1v1-1', name: '[ESF-FCX]单挑房[1]', ip: '114.132.84.150', port: 27016, map: 'esf_city' }, createdAt: iso(2), startedAt: iso(1), finishedAt: null, players: [a, b], teams: { a: [a], b: [b] }, readyCount: 2, playerCount: 2, allReady: true, pool: { a: 0, b: 0, total: 0 }, betCount: 0, myBet: null, spectatorCount: 0, isParticipant: true };
+  };
+
   return {
     state: async (modeArg) => {
+      if ((scenario === 'ranked-auto-live' || scenario === 'ranked-auto-live-fail') && modeOf(modeArg) === '1v1') {
+        return { state: 'matched', mode: '1v1', profile: PROFILES['1v1'], match: autoMatch() };
+      }
+
       const mode = tierProbe ? '1v1' : modeOf(modeArg);
       let profile = PROFILES[mode];
       if (tierProbe) {

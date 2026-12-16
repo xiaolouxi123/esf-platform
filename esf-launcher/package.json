@@ -10,7 +10,7 @@
     "dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test tests/archive.test.cjs tests/challenge-flow.test.cjs tests/core.test.cjs tests/game-window-probe.test.cjs tests/main.test.cjs tests/spectate.test.cjs tests/store-migration.test.cjs tests/rank-ladder.test.cjs tests/acceptance-invariants.test.cjs tests/presence-priority.test.cjs tests/release-whitelist.test.cjs",
+    "test": "node --test tests/archive.test.cjs tests/challenge-flow.test.cjs tests/core.test.cjs tests/game-window-probe.test.cjs tests/main.test.cjs tests/spectate.test.cjs tests/store-migration.test.cjs tests/rank-ladder.test.cjs tests/acceptance-invariants.test.cjs tests/presence-priority.test.cjs tests/release-whitelist.test.cjs tests/dialog-focus-accessibility.test.cjs tests/ranked-auto-entry.test.cjs tests/error-feedback.test.cjs",
     "preview": "vite preview",
     "dist": "npm run build && electron-builder --win nsis",
     "dist:dir": "npm run build && electron-builder --win --dir",
@@ -118,5 +118,5 @@
       "shortcutName": "ESF 平台"
     }
   },
-  "version": "0.6.71"
+  "version": "0.6.72"
 }

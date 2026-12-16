@@ -1216,7 +1216,8 @@ function handle(channel, fn) {
     } catch (err) {
       const code = err.code || 'INTERNAL';
       log(`[ipc] ${channel} 失败:`, err.message);
-      return { ok: false, code, message: err.message };
+      // 保留后端 HTTP 状态：errorText 用它区分业务拒绝与真正的服务故障，不能只剩一句泛化提示。
+      return { ok: false, code, message: err.message, ...(Number.isInteger(err.status) ? { status: err.status } : {}) };
     }
   });
 }

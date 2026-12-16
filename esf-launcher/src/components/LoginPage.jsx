@@ -381,7 +381,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
           </label>
 
           {error ? (
-            <p className="form-error">
+            <p className="form-error" role="alert" aria-atomic="true">
               <Icon name="alert" size={14} /> {error}
             </p>
           ) : null}
@@ -463,7 +463,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
                 </div>
               </label>
               {two.error ? (
-                <p className="form-error">
+                <p className="form-error" role="alert" aria-atomic="true">
                   <Icon name="alert" size={14} /> {two.error}
                 </p>
               ) : null}
@@ -568,7 +568,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
               ) : null}
 
               {forgotError ? (
-                <p className="form-error">
+                <p className="form-error" role="alert" aria-atomic="true">
                   <Icon name="alert" size={14} /> {forgotError}
                 </p>
               ) : null}
@@ -699,7 +699,7 @@ export default function LoginPage({ onLogin, onGoRegister, onGuest, backend, app
               ) : null}
 
               {bindError ? (
-                <p className="form-error">
+                <p className="form-error" role="alert" aria-atomic="true">
                   <Icon name="alert" size={14} /> {bindError}
                 </p>
               ) : null}

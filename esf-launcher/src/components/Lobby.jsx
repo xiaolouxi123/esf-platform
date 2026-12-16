@@ -41,6 +41,8 @@ import {
 } from '../lib/format';
 import { errorText } from '../lib/errorText';
 import { readPresenceMode } from '../lib/presenceMode';
+import useRankedAutoEntry from '../lib/useRankedAutoEntry';
+import { claimRankedAutoEntry } from '../lib/rankedAutoEntry';
 
 const FAV_SERVERS = 'esf:favServers';
 const FAV_MAPS = 'esf:favMaps';
@@ -991,6 +993,7 @@ export default function Lobby({
 
   const enterRankedMatch = async () => {
     if (!rankedMatch?.server) return;
+    claimRankedAutoEntry(rankedMatch.id);
     if (!(await ensureGameDir())) return;
     setQueueBusy('join');
     try {
@@ -1001,11 +1004,36 @@ export default function Lobby({
       });
       toast('已进入排位比赛，平台已收进托盘', 'ok');
     } catch (err) {
-      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      toast?.(err?.message || errorText(err, '进入比赛失败，请稍后再试'), 'error');
     } finally {
       setQueueBusy('');
     }
   };
+
+  // 大厅也由模块级 coordinator 驱动：全员就绪后 3 秒自动进入；切到排位页不会重置倒数。
+  const autoEntry = useRankedAutoEntry(
+    activePage === 'lobby' && rankedMatched ? rankedMatch : null,
+    async () => {
+      const target = rankedMatch;
+      if (!target?.server) throw new Error('对局服务器信息不完整，请稍后重试');
+      if (!(await ensureGameDir())) throw new Error('没找到游戏目录，请先在设置里选好游戏目录，再点「进入比赛」重试');
+      await window.electronAPI.launch.join({
+        serverKey: target.server.serverKey,
+        ip: target.server.ip,
+        port: target.server.port,
+      });
+      toast?.('已自动进入排位比赛，平台已收进托盘', 'ok');
+    },
+    activePage === 'lobby'
+  );
+  const autoErrorShownRef = useRef('');
+  useEffect(() => {
+    if (activePage !== 'lobby' || autoEntry?.phase !== 'failed' || !autoEntry.error) return;
+    const key = autoEntry.matchId + ':' + autoEntry.error;
+    if (autoErrorShownRef.current === key) return;
+    autoErrorShownRef.current = key;
+    toast?.(autoEntry.error, 'error');
+  }, [activePage, autoEntry?.phase, autoEntry?.error, autoEntry?.matchId, toast]);
 
   const openSettings = () => setSettingsOpen(true);
 
@@ -1691,11 +1719,11 @@ export default function Lobby({
                 className="btn btn-primary btn-lg hero-cta"
                 data-sfx="match"
                 onClick={enterRankedMatch}
-                disabled={queueBusy === 'join'}
+                disabled={queueBusy === 'join' || autoEntry?.phase === 'entering'}
                 title={(rankedMatch.readyCount ?? 0) >= (rankedMatch.playerCount ?? 0) ? '进入排位服务器' : '全员准备后才能进入，可先在场内热身'}
                 >
-                {queueBusy === 'join' ? <EsfWaitMatrix variant="micro" label="正在进入排位服务器" /> : <Icon name="play" size={16} />}
-                {queueBusy === 'join' ? '正在进入…' : '进入比赛'}
+                {queueBusy === 'join' || autoEntry?.phase === 'entering' ? <EsfWaitMatrix variant="micro" label="正在进入排位服务器" /> : <Icon name="play" size={16} />}
+                {queueBusy === 'join' || autoEntry?.phase === 'entering' ? '正在进入…' : '进入比赛'}
                 </button>
                 ) : rankedQueued ? (
                 <button
@@ -1781,6 +1809,13 @@ export default function Lobby({
                                 : `${rankedMatch.readyCount ?? 0}/${rankedMatch.playerCount ?? 0} 已准备`,
                           ].join(' · ')}
                     </small>
+                    {autoEntry?.phase === 'counting' && (
+                      <small className="lobby-auto-entry-count"> · {autoEntry.remaining} 秒后自动进入</small>
+                    )}
+                    {autoEntry?.phase === 'entering' && <small className="lobby-auto-entry-count"> · 正在进入比赛…</small>}
+                    {autoEntry?.phase === 'failed' && (
+                      <small className="lobby-auto-entry-error" role="alert"> · 自动进入失败：{autoEntry.error}（点「进入比赛」重试）</small>
+                    )}
                   </div>
                   {mySeat?.ready ? (
                     <span className="lobby-ready-flag">

@@ -562,3 +562,26 @@ html[data-motion="reduced"] button[class]:not(:disabled):not(.select-menu-option
     color-mix(in srgb, #ff6a73 25%, transparent) 0%,
     color-mix(in srgb, #ff6a73 12%, transparent) 100%);
 }
+
+
+/* 2026-12-17 · 排位自动进入状态：把一次性倒数/失败重试放在成员环境色里。
+   只做提示条与行内文案，不改大厅/排位的既有布局结构。 */
+.lobby-auto-entry-count { color: color-mix(in srgb, var(--success, #3ddc97) 70%, #eef8ff); font-weight: 600; }
+.lobby-auto-entry-error { color: color-mix(in srgb, var(--danger, #ff5f6d) 58%, #ffe4e8); font-weight: 600; }
+.rank-auto-entry-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger, #ff5f6d) 38%, rgba(255, 255, 255, 0.10));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger, #ff5f6d) 12%, rgba(15, 19, 28, 0.72));
+  color: color-mix(in srgb, var(--danger, #ff5f6d) 38%, #fff);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.rank-auto-entry-alert > svg { flex: none; margin-top: 2px; }
+
+/* m10156 p4：.member-card-head 是后绘制定位元素，曾覆盖后边 19px 的关闭按钮；把关闭按钮抬到最上并保持 24px 热区。 */
+.member-card .member-card-close { z-index: 3; }

@@ -10,7 +10,13 @@ const ranked = require('../services/ranked');
 const router = express.Router();
 
 function fail(err, next) {
-  next(err.status ? err : badRequest(err.message));
+  // 服务层直接 throw 的中文业务句仍按 400；技术异常交给 errorHandler 走 500，
+  // 不能把 SQL/数据库错误伪装成「你填写的内容不合法」。
+  if (err.status) return next(err);
+  if (/[\u4e00-\u9fa5]/.test(String(err.message || '')) && String(err.message || '').length <= 120) {
+    return next(badRequest(err.message));
+  }
+  return next(err);
 }
 
 function queryMode(value, fallback) {

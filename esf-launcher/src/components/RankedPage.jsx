@@ -16,6 +16,8 @@ import { RANK_MEDAL_ART } from '../lib/rankMedalArt';
 import { rankVisualOf } from '../lib/rankTheme';
 import { readRankedCache, writeRankedCache } from '../lib/rankedCache';
 import { errorText } from '../lib/errorText';
+import useRankedAutoEntry from '../lib/useRankedAutoEntry';
+import { claimRankedAutoEntry } from '../lib/rankedAutoEntry';
 
 const cacheKey = (kind, which) => (which === '1v1' ? kind : `${kind}:${which}`);
 
@@ -669,13 +671,11 @@ export default function RankedPage({ user, toast, servers = [] }) {
   const [betAmount, setBetAmount] = useState(50);
   const [busy, setBusy] = useState('');
   const [showDetail, setShowDetail] = useState(false);
-  const [countdown, setCountdown] = useState(null);
   const [result, setResult] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [promotion, setPromotion] = useState(null);
   const [pendingPromotion, setPendingPromotion] = useState(null);
-  const launchRef = useRef(null);
   const matchRef = useRef(null);
   const seenResultRef = useRef(
     typeof localStorage === 'undefined' ? '' : localStorage.getItem('esf:seenRankedResult') || ''
@@ -810,33 +810,13 @@ export default function RankedPage({ user, toast, servers = [] }) {
         });
         toast?.('已进入排位比赛，平台已收进托盘', 'ok');
       } catch (err) {
-        toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
+        throw new Error(errorText(err, '未能启动游戏，请检查游戏目录后点「进入比赛」重试'), { cause: err });
       }
     },
     [toast]
   );
 
-  useEffect(() => {
-    const match = matchRef.current;
-    if (state.state !== 'matched' || !match || match.status !== 'live' || !match.allReady) return undefined;
-    if (launchRef.current === match.id) return undefined;
-    launchRef.current = match.id;
-    let left = 3;
-    setCountdown(3);
-    const timer = setInterval(() => {
-      left -= 1;
-      if (left <= 0) {
-        clearInterval(timer);
-        setCountdown(null);
-        launchMatch(match);
-      } else {
-        setCountdown(left);
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [state.state, state.match?.id, state.match?.status, state.match?.allReady, launchMatch]);
-
-  const run = async (key, fn, okMessage) => {
+  const run = async (key, fn, okMessage, failMessage = '操作没成功，请稍后再试') => {
     if (busy) return;
     setBusy(key);
     try {
@@ -845,7 +825,7 @@ export default function RankedPage({ user, toast, servers = [] }) {
       if (okMessage) toast?.(okMessage, 'ok');
       await loadLeaderboard(modeRef.current);
     } catch (err) {
-      toast?.(errorText(err, '操作没成功，请稍后再试'), 'error');
+      toast?.(errorText(err, failMessage), 'error');
     } finally {
       setBusy('');
     }
@@ -862,15 +842,16 @@ export default function RankedPage({ user, toast, servers = [] }) {
   };
 
   const queue = () =>
-    run('queue', () => window.electronAPI.ranked.queue(mode), '已加入排位匹配');
-  const cancel = () => run('cancel', () => window.electronAPI.ranked.cancel(undefined, mode), '已取消匹配');
+    run('queue', () => window.electronAPI.ranked.queue(mode), '已加入排位匹配', '加入排位匹配失败，请稍后再试');
+  const cancel = () => run('cancel', () => window.electronAPI.ranked.cancel(undefined, mode), '已取消匹配', '取消匹配失败，请稍后再试');
   const leaveMatch = () =>
     run(
       'cancel',
       () => window.electronAPI.ranked.cancel(state.match.id, state.match?.mode || mode),
-      state.match?.status === 'live' ? '已退出对局，按判负结算' : '已取消对局，竞猜金币已退回'
+      state.match?.status === 'live' ? '已退出对局，按判负结算' : '已取消对局，竞猜金币已退回',
+      '退出对局失败，请稍后再试'
     );
-  const ready = () => run('ready', () => window.electronAPI.ranked.ready(), '已准备，等待其他玩家');
+  const ready = () => run('ready', () => window.electronAPI.ranked.ready(), '已准备，等待其他玩家', '准备失败，请稍后再试');
   const spectate = () =>
     run(
       'spectate',
@@ -887,7 +868,8 @@ export default function RankedPage({ user, toast, servers = [] }) {
         }
         return { ...state, match };
       },
-      '已加入观战；游戏内输入 /next 可提前回大厅准备下一场'
+      '已加入观战；游戏内输入 /next 可提前回大厅准备下一场',
+      '观战失败，请稍后再试'
     );
   const finish = (winner) =>
     run(
@@ -896,7 +878,8 @@ export default function RankedPage({ user, toast, servers = [] }) {
         await window.electronAPI.ranked.finish(state.match.id, winner);
         return window.electronAPI.ranked.state(state.match?.mode || mode);
       },
-      `已结算 ${winner.toUpperCase()} 队获胜`
+      `已结算 ${winner.toUpperCase()} 队获胜`,
+      '对局结算失败，请稍后再试'
     );
   const bet = () =>
     run(
@@ -905,13 +888,33 @@ export default function RankedPage({ user, toast, servers = [] }) {
         const data = await window.electronAPI.ranked.bet(state.match.id, betTeam, Number(betAmount));
         return data;
       },
-      '下注成功'
+      '下注成功',
+      '下注失败，请稍后再试'
     );
 
   const profile = state.profile;
   const match = state.match;
   const queued = state.state === 'queued';
   const matched = state.state === 'matched';
+  // 自动倒数/进入只在模块级 controller；切页不会丢次数，也不会重复进同一场。
+  const autoEntry = useRankedAutoEntry(matched ? match : null, () => launchMatch(match), true);
+  const autoErrorShownRef = useRef('');
+  useEffect(() => {
+    if (autoEntry?.phase !== 'failed' || !autoEntry.error) return;
+    const key = autoEntry.matchId + ':' + autoEntry.error;
+    if (autoErrorShownRef.current === key) return;
+    autoErrorShownRef.current = key;
+    toast?.(autoEntry.error, 'error');
+  }, [autoEntry?.phase, autoEntry?.error, autoEntry?.matchId, toast]);
+  const manualLaunch = useCallback(async (target) => {
+    if (!target?.server) return;
+    claimRankedAutoEntry(target.id);
+    try {
+      await launchMatch(target);
+    } catch (err) {
+      toast?.(err?.message || '进入比赛失败，请稍后再试', 'error');
+    }
+  }, [launchMatch, toast]);
   // 匹配成功即进入聚焦态：页面上只留对局卡，段位/战绩/排行榜收进「段位详情」
   const focusMode = matched && Boolean(match);
   const rank = rankOf(profile?.rating);
@@ -954,15 +957,19 @@ export default function RankedPage({ user, toast, servers = [] }) {
             </button>
           </div>
 
+          {autoEntry?.phase === 'failed' && (
+            <div className="rank-auto-entry-alert" role="alert">
+              <Icon name="alert" size={14} />
+              <span>自动进入失败：{autoEntry.error}。点「进入比赛」重试。</span>
+            </div>
+          )}
+
           <MatchBoard
             match={match}
             user={user}
-            busy={Boolean(busy)}
+            busy={Boolean(busy) || autoEntry?.phase === 'entering'}
             onReady={ready}
-            onLaunch={() => {
-              launchRef.current = match.id;
-              launchMatch(match);
-            }}
+            onLaunch={() => manualLaunch(match)}
             onFinish={finish}
             onSpectate={spectate}
             onCancel={leaveMatch}
@@ -1190,10 +1197,10 @@ export default function RankedPage({ user, toast, servers = [] }) {
         </>
       )}
 
-      {countdown !== null && (
-        <div className="rank-countdown">
-          <div className="rank-countdown-ring">{countdown}</div>
-          <h2>即将进入比赛</h2>
+      {(autoEntry?.phase === 'counting' || autoEntry?.phase === 'entering') && (
+        <div className="rank-countdown" role="status" aria-live="polite">
+          <div className="rank-countdown-ring">{Math.max(0, autoEntry.remaining)}</div>
+          <h2>{autoEntry.phase === 'entering' ? '正在进入比赛' : '即将进入比赛'}</h2>
           <p>正在连接 {match?.server?.name} · 平台会自动收进托盘</p>
         </div>
       )}

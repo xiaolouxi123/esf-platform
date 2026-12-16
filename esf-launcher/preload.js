@@ -2,14 +2,20 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /**
  * 渲染层唯一能碰到的主进程能力。
- * 所有调用统一返回 { ok, data | code, message }，这里把它转成 Promise，
- * 失败时抛出带 code 的 Error，前端只管 try/catch。
+ * 所有调用统一返回 { ok, data | code, message, status? }，这里把它转成 Promise，
+ * 失败时抛出带 code/status 的普通对象，前端只管 try/catch。
+ * 注意：contextBridge 跨桥复制 Error 时只保留 message（2026-12-17 实测 code/status 全丢），
+ * 所以这里必须抛可结构化克隆的 plain object，否则错误分类和状态码在渲染层永远看不到。
  */
 async function call(channel, payload) {
   const res = await ipcRenderer.invoke(channel, payload);
   if (!res || res.ok !== true) {
-    const error = new Error((res && res.message) || '操作失败');
-    error.code = (res && res.code) || 'UNKNOWN';
+    const error = {
+      name: 'Error',
+      message: (res && res.message) || '操作失败',
+      code: (res && res.code) || 'UNKNOWN',
+    };
+    if (Number.isInteger(res && res.status)) error.status = res.status;
     throw error;
   }
   return res.data;

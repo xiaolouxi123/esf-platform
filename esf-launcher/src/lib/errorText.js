@@ -123,6 +123,15 @@ export function errorText(err, fallback = ERROR_TEXT.unknown) {
   const code = codeOf(err);
   const raw = String(err?.message || err || '').trim();
 
+  // 后端已经给出可执行的中文业务原因（如「该服务器正在进行排位赛，只有本场参赛玩家可以进入」）
+  // 必须原样保留；否则 /ranked 的 BAD_REQUEST / 409 会被通用表覆盖成一句「提交的内容不合法」。
+  // 只放行短句；网络/服务端壳层的技术文案仍走统一分类表。
+  if (
+    HAS_CN.test(raw) &&
+    raw.length <= 60 &&
+    !/^(平台服务返回异常|网络错误|连接平台服务超时|连不上平台服务|服务器内部错误)/.test(raw)
+  ) return raw;
+
   if (status && STATUS_TEXT[status]) return STATUS_TEXT[status];
   if (code && CODE_TEXT[code]) return CODE_TEXT[code];
   if (code.startsWith('HTTP_')) {
@@ -156,9 +165,6 @@ export function errorText(err, fallback = ERROR_TEXT.unknown) {
   if (/fetch failed|socket hang up|network|getaddrinfo|self signed|证书|ECONN|EPIPE/i.test(raw)) {
     return ERROR_TEXT.network;
   }
-
-  // 后端业务文案（带中文的完整短句）原样保留：那是业务事实，不是错误分类
-  if (HAS_CN.test(raw) && raw.length <= 60) return raw;
 
   return fallback;
 }
