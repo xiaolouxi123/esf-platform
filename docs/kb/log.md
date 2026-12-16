@@ -2,12 +2,13 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-17T00:33:00+08:00
+updated: 2026-12-17T01:07:43+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-17 · **0.6.72 发布上线（`de2a5b5` / `v0.6.72`）**：快速匹配 allReady 自动入场由共享 `rankedAutoEntry` 单一控制器保证一次性（Lobby ↔ 排位切页不重启不重复）；059 collation 热修让认负结算恢复；错误反馈保留中文业务原因并带 status/code；p4 成员资料关闭热区修复；资源库封面画报流/格斗图鉴、键盘焦点与读屏错误提示一并上线。client 55/55、server 204/204；公网 latest.yml 0.6.72、安装包 132,930,684 B、config latest=0.6.72 公告162字、Range 206/100、server bundle sha `419d5b39…` 已部署；已清理临时凭据和本地 DB。发布脚本在备份 `_joblast.js` 时被文件占用导致退出码1（部署已成功，事后手工补验；pre-0.6.72 的 zip 备份未生成）。随后补 `release.ps1` 备份容错并过 parser 与 release-whitelist 测试。
 - 2026-12-17 · **实测匹配卡局修复（m10156，本地候选；线上仍0.6.71，未commit/push/deploy）**：新增 `src/lib/rankedAutoEntry.js` + `useRankedAutoEntry.js` 共享一次入场状态机（3秒计数→entering→entered/failed，按match id防重复，claimManual接管，cancel只停计数，失败不自动重试）；Lobby/RankedPage 共用；Lobby allReady 自动进、跨页2→1不重启，实探 calls1/返回后仍1，失败内联+toast具体文案；`tests/ranked-auto-entry.test.cjs` 6 tests；1366/1180实拍。服务端059 collation已热修+已解除900010，`server/sql/059_ranked_mode_collation.sql`+`server/test/ranked-collation.test.js` 复现1267后转0900 CALL settle成功。错误链路：main handle回传status、preload `call()`改抛plain object（contextBridge复制Error会丢code/status，实测keys=[]）、errorText中文业务原因优先、server ranked.fail仅中文业务句400；`tests/error-feedback.test.cjs` 3 tests + `lobby-join-denied` 实拍具体锁场理由。p4 `.member-card-close{z-index:3}` 实测elementFromPoint命中按钮、click关闭。门禁：client 55/55、server 204/204、lint/build/check:fonts0/0/check:release-log PASS、Impeccable detect[]、git diff --check0。
 - 2026-12-16 · **Impeccable critique 续做：对话框键盘焦点 + 错误播报（本地候选，未提交/未发版；线上仍 0.6.71）**：`Overlay.jsx` Sheet/Drawer/Modal 共用 `useDialogFocusTrap`（记录 opener → 可见 dialog 内首个字段/正文首项 → Tab 顶层循环 → cleanup 还焦点；背景 inert 顶层栈，关闭恢复；`.drawer-backdrop` 仍可点击）；Login 4 + Register 1 处 `.form-error` 加 `role="alert" aria-atomic="true"`。新 `tests/dialog-focus-accessibility.test.cjs`；client 46/46、lint/build/check:fonts0/0/check:release-log/git diff--check PASS、Impeccable detect []。1440 Electron 探针：settings active=settings-grid-card + workspaceInert，Esc focusOnSettingsNav；asset detail wraps both ends，Esc focusRestored res-card。docs kb 同步。未改大厅排版/hero。
 - 2026-12-16 · **资源库封面轨道按 m09360 缩卡 + 滚轮横滑**：.res-grid 3列grid→单行flex rail，卡310→244px（≤1200 232px）；wheel deltaY→scrollLeft（可滚区间preventDefault、边缘放行页面纵滚），左右按钮/键盘←→/滚动提示；特辑164px不变。三尺寸重新一屏（scrollH==clientH 780/648/668），轨道 scrollWidth 1016/1016/968 vs client 956/882/780；wheel 0→60/134/188，pageTop不变。lint/build/client44/44/check:fonts通过。未改版本未发版。

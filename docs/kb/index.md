@@ -2,13 +2,14 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-12-17T00:33:00+08:00
+updated: 2026-12-17T01:07:43+08:00
 ---
 
 # ESF 平台知识库
 
 本目录是 ESF 平台（启动器 / 服务端 / AMXX 插件 / 线上环境）的**唯一权威背景库**。
 ## 最近
+- [[decision/release-0-6-72-match-flow-2026-12-17|0.6.72 发布：匹配自动入场、059 结算、错误反馈]] — 发布证据、安装包/接口核验、备份锁文件告警。
 - [[decision/match-flow-recovery-2026-12-17|匹配卡局修复与自动进入收敛]] — 共享自动入场、059 collation、错误分类/状态码、p4关闭热区。
 - [[decision/dialog-focus-accessibility-2026-12-16|对话框键盘焦点与错误播报]] — Sheet/Drawer/Modal 焦点陷阱、inert、Esc 还焦点、form-error live region。
 - [资源库 · 格斗技巧图鉴视觉方向](../design/asset-technique-atlas-2026-12-16.md) — 图集+解说+视频外链，四级索引/两栏主舞台。

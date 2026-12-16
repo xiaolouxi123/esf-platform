@@ -381,6 +381,7 @@ function Deploy-NewBox {
 
     $text = Invoke-Command -Session $s -ArgumentList $notesB64, $Version, $remoteBundle, $bundleSha, $bundleSize, $SkipServerDeploy.IsPresent -ScriptBlock {
       param($b64, $ver, $bundlePath, $bundleSha, $bundleSize, $skipServer)
+      $ErrorActionPreference = 'Stop'
       $nodeDir = 'C:\esf\node'
       $nodeExe = Join-Path $nodeDir 'node.exe'
       $npmCmd = Join-Path $nodeDir 'npm.cmd'
@@ -407,7 +408,21 @@ function Deploy-NewBox {
           $src = Join-Path $serverDir $name
           if (Test-Path $src) { Copy-Item $src -Destination $stageBackup -Recurse -Force }
         }
-        Compress-Archive -Path (Join-Path $stageBackup '*') -DestinationPath $backupPath -Force
+        # _joblast.js is an old ops helper that can be held by another process. It must never block or silently degrade a release backup.
+        $joblastStage = Join-Path $stageBackup 'scripts\_joblast.js'
+        if (Test-Path $joblastStage) { Remove-Item $joblastStage -Force -ErrorAction SilentlyContinue }
+        $archiveDone = $false
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+          try {
+            Compress-Archive -Path (Join-Path $stageBackup '*') -DestinationPath $backupPath -Force -ErrorAction Stop
+            $archiveDone = $true
+            break
+          } catch {
+            Write-Output "backup archive retry $attempt failed: $($_.Exception.Message)"
+            Start-Sleep -Seconds 2
+          }
+        }
+        if (-not $archiveDone) { throw 'backup archive failed; abort before stopping API' }
         Remove-Item $stageBackup -Recurse -Force -ErrorAction SilentlyContinue
 
         Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
