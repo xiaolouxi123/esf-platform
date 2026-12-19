@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
-import EmptyState from './EmptyState';
 import Avatar from './Avatar';
 import SelectMenu from './SelectMenu';
-import AssetDetailExtras from './AssetDetailExtras';
 import { Sheet } from './Overlay';
-import Pager from './Pager';
-import { formatBytes, formatNumber, formatRelative } from '../lib/format';
-import { askConfirm, askText } from '../lib/dialog';
+import { formatBytes, formatNumber } from '../lib/format';
+import { askConfirm } from '../lib/dialog';
 import { errorText } from '../lib/errorText';
 import { UploadTray } from './leibox/upload-tile/UploadTray';
 import useReducedMotion from '../lib/useReducedMotion';
@@ -29,15 +26,6 @@ const ASSET_VIEW_TABS = [
   { value: 'featured', label: '精选' },
   { value: 'mine', label: '我的投稿' },
   { value: 'techniques', label: '格斗技巧' },
-];
-
-const KIND_FILTERS = [
-  { value: '', label: '全部' },
-  { value: 'map', label: '地图' },
-  { value: 'model', label: '模型' },
-  { value: 'sound', label: '声音' },
-  { value: 'sprite', label: '特效' },
-  { value: 'other', label: '其它' },
 ];
 
 const KIND_META = {
@@ -72,12 +60,6 @@ const KIND_META = {
     hint: '落地路径例：gfx/env/sky.tga',
   },
 };
-
-const SORT_OPTIONS = [
-  { value: 'recent', label: '最近更新' },
-  { value: 'downloads', label: '下载最多' },
-  { value: 'name', label: '名称' },
-];
 
 const KIND_OPTIONS = Object.entries(KIND_META).map(([value, meta]) => ({
   value,
@@ -124,8 +106,13 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [activeId, setActiveId] = useState(null);
+  const [detailId, setDetailId] = useState(null);
   const [activeDetail, setActiveDetail] = useState(null);
+  const [detailNonce, setDetailNonce] = useState(0);
+  const [editAsset, setEditAsset] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', description: '', tags: '', compat: 'all' });
+  const [editError, setEditError] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
   const [installingId, setInstallingId] = useState(null);
   const [restoringId, setRestoringId] = useState(null);
   const [uninstallingId, setUninstallingId] = useState(null);
@@ -278,7 +265,6 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const list = details.filter(Boolean);
       setAssets(list);
       setPageTotal(list.length);
-      setActiveId(list[0]?.id ?? null);
     } catch (err) {
       setLoadError(errorText(err, '读取已安装资源失败，请稍后再试'));
       setAssets([]);
@@ -287,6 +273,31 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setLoading(false);
     }
   }, [loadReceipts]);
+
+  const reloadList = useCallback(async () => {
+    try {
+      if (view === 'mine') {
+        setLoading(true);
+        const data = await window.electronAPI.assets.mine();
+        setAssets(data.assets || []);
+        setPageTotal((data.assets || []).length);
+      } else if (view === 'installed') {
+        await loadInstalled();
+      } else if (view === 'collection' && collection) {
+        setLoading(true);
+        const data = await window.electronAPI.assets.collection(collection.slug);
+        setCollection(data.collection || collection);
+        setAssets(data.assets || []);
+        setPageTotal((data.assets || []).length);
+      } else {
+        await refresh();
+      }
+    } catch (err) {
+      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+    } finally {
+      if (view === 'mine' || (view === 'collection' && collection)) setLoading(false);
+    }
+  }, [view, collection, loadInstalled, refresh, toast]);
 
   const loadMore = async () => {
     if (loadingMore || assets.length >= pageTotal) return;
@@ -332,16 +343,18 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     setCollection(null);
     setTag('');
     setLoadError('');
+    setDetailId(null);
+    setActiveDetail(null);
     if (next === 'mine') {
       setLoading(true);
       try {
         const data = await window.electronAPI.assets.mine();
         setAssets(data.assets || []);
         setPageTotal((data.assets || []).length);
-        setActiveId(data.assets?.[0]?.id ?? null);
       } catch (err) {
         setLoadError(errorText(err, '加载我的投稿失败，请稍后再试'));
         setAssets([]);
+        setPageTotal(0);
       } finally {
         setLoading(false);
       }
@@ -361,19 +374,15 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       const data = await window.electronAPI.assets.collection(item.slug);
       setCollection(data.collection || item);
       setView('collection');
+      setDetailId(null);
+      setActiveDetail(null);
       setAssets(data.assets || []);
       setPageTotal((data.assets || []).length);
-      setActiveId(data.assets?.[0]?.id ?? null);
     } catch (err) {
       toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     } finally {
       setLoading(false);
     }
-  };
-
-  const applyTag = (next) => {
-    setTag(next);
-    if (view !== 'all' && view !== 'featured') setView('all');
   };
 
   useEffect(() => {
@@ -441,6 +450,12 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     const query = keyword.trim().toLowerCase();
     return assets.filter((asset) => {
       if (kind && asset.kind !== kind) return false;
+      if (tag) {
+        const list = Array.isArray(asset.tags)
+          ? asset.tags
+          : String(asset.tags || '').split(',').map((item) => item.trim());
+        if (!list.includes(tag)) return false;
+      }
       if (view === 'installed') {
         const installed = receipts.some(
           (receipt) => Number(receipt.id) === Number(asset.id) || (receipt.slug && receipt.slug === asset.slug)
@@ -448,16 +463,23 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         if (!installed) return false;
       }
       if (!query) return true;
-      return [asset.name, asset.targetPath, asset.description, asset.authorName]
+      const tagText = Array.isArray(asset.tags) ? asset.tags.join(' ') : String(asset.tags || '');
+      return [asset.name, asset.slug, asset.targetPath, asset.description, asset.authorName, tagText]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
-  }, [assets, keyword, kind, view, receipts]);
+  }, [assets, keyword, kind, tag, view, receipts]);
 
   const sorted = useMemo(() => {
     const list = [...visible];
     if (sort === 'downloads') {
       list.sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0));
+    } else if (sort === 'rating') {
+      list.sort((a, b) => {
+        const avgA = Number(a.rating?.average) || Number(a.stars) || 0;
+        const avgB = Number(b.rating?.average) || Number(b.stars) || 0;
+        return avgB - avgA || (Number(b.ratingCount) || 0) - (Number(a.ratingCount) || 0);
+      });
     } else if (sort === 'name') {
       list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN'));
     } else {
@@ -476,27 +498,23 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const pageSafe = Math.min(page, pageCount);
   const pageRows = sorted.slice((pageSafe - 1) * perPage, pageSafe * perPage);
 
+  const localCounts = view !== 'all';
   const counts = useMemo(() => {
-    if (stats?.counts) return stats.counts;
+    if (!localCounts && stats?.counts) return stats.counts;
     const acc = { map: 0, model: 0, sound: 0, sprite: 0, other: 0 };
     assets.forEach((asset) => {
       if (acc[asset.kind] === undefined) acc.other += 1;
       else acc[asset.kind] += 1;
     });
     return acc;
-  }, [assets, stats]);
+  }, [assets, stats, localCounts]);
 
-  const totalDownloads = useMemo(() => {
-    if (stats?.totalDownloads !== undefined) return Number(stats.totalDownloads) || 0;
-    return assets.reduce((sum, asset) => sum + (Number(asset.downloads) || 0), 0);
-  }, [assets, stats]);
-
-  const authorCount = useMemo(() => {
-    if (stats?.authorCount !== undefined) return Number(stats.authorCount) || 0;
-    return new Set(assets.map((asset) => asset.authorName).filter(Boolean)).size;
-  }, [assets, stats]);
-
-  const totalCount = stats ? Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0) : pageTotal;
+  const overallCount = useMemo(() => {
+    if (!localCounts && stats?.counts) {
+      return Object.values(stats.counts).reduce((sum, value) => sum + Number(value || 0), 0);
+    }
+    return localCounts ? assets.length : pageTotal;
+  }, [assets, localCounts, pageTotal, stats]);
 
   const receiptByAsset = useMemo(() => {
     const map = new Map();
@@ -510,67 +528,35 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   const getReceipt = (asset) =>
     receiptByAsset.get(Number(asset.id)) || (asset.slug ? receiptByAsset.get(`slug:${asset.slug}`) : null);
 
-  const activeAsset = useMemo(() => {
-    const base = sorted.find((asset) => Number(asset.id) === Number(activeId)) || sorted[0] || null;
-    if (!base) return null;
-    if (activeDetail && Number(activeDetail.id) === Number(base.id)) return { ...base, ...activeDetail };
-    return base;
-  }, [activeId, sorted, activeDetail]);
-
-  const detailAssetId = activeAsset ? activeAsset.id : null;
   useEffect(() => {
-    if (!detailAssetId) return undefined;
+    if (detailId == null) return undefined;
     let alive = true;
-    const load = async () => {
-      try {
-        const data = await window.electronAPI.assets.detail(detailAssetId);
+    window.electronAPI.assets
+      .detail(detailId)
+      .then((data) => {
         if (alive) setActiveDetail(data?.asset || null);
-      } catch {
+      })
+      .catch(() => {
         if (alive) setActiveDetail(null);
-      }
-    };
-    load();
+      });
     return () => {
       alive = false;
     };
-  }, [detailAssetId]);
+  }, [detailId, detailNonce]);
 
-  const handleRowKeyDown = (event, asset) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const index = sorted.findIndex((item) => Number(item.id) === Number(asset.id));
-    if (index < 0) return;
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? sorted.length - 1
-          : Math.min(sorted.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)));
-    if (next === index) return;
-    const container = event.currentTarget.closest('.asset-list-scroll');
-    const nextId = sorted[next].id;
-    const nextRow = container?.querySelector(`[data-asset-id="${nextId}"].asset-row-main`);
-    nextRow?.focus();
-    setActiveId(nextId);
+  const applyDetailPatch = (asset, patch) => {
+    if (!asset) return asset;
+    if (patch.rating) return { ...asset, rating: patch.rating };
+    if (patch.commentDelta) {
+      return { ...asset, commentCount: Math.max(0, Number(asset.commentCount || 0) + patch.commentDelta) };
+    }
+    return asset;
   };
-
-  const activeReceipt = activeAsset ? getReceipt(activeAsset) : null;
-  const activeInstalled = Boolean(activeReceipt?.exists);
-  const activeHasUpdate =
-    activeInstalled && activeAsset && activeReceipt.version !== activeAsset.version;
-
-  const hasFilter = Boolean(keyword.trim() || kind);
 
   const handleDetailChanged = (patch) => {
     if (!patch) return;
-    if (patch.rating) setActiveDetail((prev) => (prev ? { ...prev, rating: patch.rating } : prev));
-    if (patch.commentDelta) setActiveDetail((prev) => (prev ? { ...prev, commentCount: Math.max(0, Number(prev.commentCount || 0) + patch.commentDelta) } : prev));
-    setAssets((prev) => prev.map((item) => {
-      if (Number(item.id) !== Number(activeId)) return item;
-      if (patch.rating) return { ...item, rating: patch.rating };
-      if (patch.commentDelta) return { ...item, commentCount: Math.max(0, Number(item.commentCount || 0) + patch.commentDelta) };
-      return item;
-    }));
+    setActiveDetail((prev) => (prev && Number(prev.id) === Number(detailId) ? applyDetailPatch(prev, patch) : prev));
+    setAssets((prev) => prev.map((item) => (Number(item.id) === Number(detailId) ? applyDetailPatch(item, patch) : item)));
   };
 
   const openUpload = (event) => {
@@ -581,6 +567,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     setFormError(null);
     setUploadMode('files');
     setPickedFiles([]);
+    setCover(null);
     setUploadProgress(null);
     setUploadOpen(true);
     window.setTimeout(() => {
@@ -622,7 +609,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
   };
 
   const openNewVersion = (asset) => {
-    lastFocusRef.current = document.querySelector('.asset-side-install') || document.activeElement;
+    lastFocusRef.current = document.activeElement;
     setForm({
       kind: asset.kind,
       name: asset.name,
@@ -636,9 +623,13 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     });
     setUploadMode('folder');
     setPickedFiles([]);
+    setCover(null);
     setUploadProgress(null);
     setFormError(null);
     setUploadOpen(true);
+    window.setTimeout(() => {
+      uploadRef.current?.querySelector('button, input')?.focus();
+    }, 40);
   };
 
   const openAuthor = async (asset) => {
@@ -651,24 +642,61 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     }
   };
 
-  const handleEditAsset = async (asset) => {
-    const description = await askText({
-      title: '修改资源说明',
-      message: '留空表示清空说明。',
-      label: '说明',
-      defaultValue: asset.description || '',
-      placeholder: '一句话介绍这个资源',
-      maxLength: 500,
-      allowEmpty: true,
-      confirmText: '保存',
+  const openEditAsset = (asset) => {
+    setEditAsset(asset);
+    setEditForm({
+      name: asset.name || '',
+      description: asset.description || '',
+      tags: Array.isArray(asset.tags) ? asset.tags.join(', ') : String(asset.tags || ''),
+      compat: asset.compat || 'all',
     });
-    if (description === null) return;
+    setEditError('');
+  };
+
+  const closeEditAsset = () => {
+    if (editSaving) return;
+    setEditAsset(null);
+    setEditError('');
+  };
+
+  const saveEditAsset = async () => {
+    if (!editAsset || editSaving) return;
+    const name = editForm.name.trim();
+    const tags = editForm.tags.split(/[,，]/).map((item) => item.trim()).filter(Boolean);
+    if (!name) {
+      setEditError('资源名称不能为空');
+      return;
+    }
+    if (tags.length > 6) {
+      setEditError('标签最多 6 个');
+      return;
+    }
+    if (tags.some((item) => item.length > 16)) {
+      setEditError('每个标签最多 16 个字');
+      return;
+    }
+    setEditSaving(true);
+    setEditError('');
     try {
-      await window.electronAPI.assets.update(asset.id, { description });
-      toast('说明已更新', 'ok');
-      await refresh();
+      const data = await window.electronAPI.assets.update(editAsset.id, {
+        name,
+        description: editForm.description.trim(),
+        tags: tags.join(','),
+        compat: editForm.compat,
+      });
+      const updated = data?.asset || null;
+      toast('资源信息已更新', 'ok');
+      setEditAsset(null);
+      if (updated) {
+        setActiveDetail((prev) => (prev && Number(prev.id) === Number(updated.id) ? { ...prev, ...updated } : prev));
+        setAssets((prev) => prev.map((item) => (Number(item.id) === Number(updated.id) ? { ...item, ...updated } : item)));
+      }
+      setDetailNonce((value) => value + 1);
+      await reloadList();
     } catch (err) {
-      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      setEditError(errorText(err, '保存失败，请稍后再试'));
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -698,8 +726,9 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     try {
       await window.electronAPI.assets.remove(asset.id);
       toast('资源已删除', 'ok');
-      if (view === 'mine') await switchView('mine');
-      else await refresh();
+      setDetailId(null);
+      setActiveDetail(null);
+      await reloadList();
     } catch (err) {
       toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
@@ -718,9 +747,8 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     try {
       await window.electronAPI.assets.setHidden(asset.id, nextHidden);
       toast(nextHidden ? '已下架，只有你和管理员能看到' : '已重新上架', 'ok');
-      setActiveDetail(null);
-      if (view === 'mine') await switchView('mine');
-      else await refresh();
+      setDetailNonce((value) => value + 1);
+      await reloadList();
     } catch (err) {
       toast(errorText(err, '操作没成功，请稍后再试'), 'error');
     }
@@ -865,7 +893,7 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
         if (lastFocusRef.current instanceof HTMLElement) lastFocusRef.current.focus();
         lastFocusRef.current = null;
       }, 0);
-      if (asset.status === 'approved') setActiveId(asset.id);
+      if (asset.status === 'approved') setDetailId(asset.id);
       setForm({
         kind: 'model',
         name: '',
@@ -880,7 +908,8 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
       setUploadMode('files');
       setPickedFiles([]);
       setCover(null);
-      await refresh();
+      if (asset.status === 'approved') await reloadList();
+      else await switchView('mine');
     } catch (err) {
       if (err.code === 'CANCELED') {
         toast('已取消上传，请重新选择文件');
@@ -944,611 +973,62 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
     return <TechniqueAtlas viewTabs={ASSET_VIEW_TABS} onSwitchView={switchView} />;
   }
 
-  if (view === 'all' && !collection) {
-    return (
-      <ResourceGallery
-        viewTabs={ASSET_VIEW_TABS} view={view} onSwitchView={switchView}
-        assets={assets} pageRows={pageRows} pageTotal={pageTotal} stats={stats} counts={counts}
-        loading={loading} loadError={loadError}
-        keyword={keyword} setKeyword={setKeyword} kind={kind} setKind={setKind} sort={sort} setSort={setSort}
-        pageSafe={pageSafe} pageCount={pageCount} setPage={setPage}
-        onRefresh={refresh} openUpload={openUpload} settings={settings} onOpenSettings={onOpenSettings}
-        receipts={receipts} activeId={activeId} setActiveId={setActiveId} activeAsset={activeAsset} activeDetail={activeDetail}
-        installingId={installingId} restoringId={restoringId} uninstallingId={uninstallingId}
-        onInstall={handleInstall} onRestore={handleRestore} onUninstall={handleUninstall}
-        onDetailChanged={handleDetailChanged} assetUrl={assetUrl} toast={toast} user={user}
-      />
-    );
-  }
-
   return (
-    <div className="assets-page assets-v2">
-      <header className="hero assets-hero assets-hero--v2 hero--dragon">
-
-        <div className="hero-content">
-          <div className="eyebrow">
-            <Icon name="spark" size={12} />
-            GOLDSRC · 模组资源
-            <button
-              type="button"
-              className={`eyebrow-status${settings?.esfModDir ? ' is-on' : ' is-off'}`}
-              onClick={onOpenSettings}
-              title={settings?.esfModDir ? '游戏目录已配置，点击可更换' : '还没配置游戏目录，点击去设置'}
-            >
-              {settings?.esfModDir ? '可安装' : '未配置目录 · 点此设置'}
-            </button>
-            <span className="eyebrow-note">作者上传 · 管理员审核 · 安装前自动备份</span>
-          </div>
-
-          <h1 className="hero-title">资源库</h1>
-
-          <div className="hero-tags">
-            <span className="tag tag--code">GoldSrc</span>
-            <span className="tag">安装前备份</span>
-            <span className="tag tag--mode tag--asset">管理员审核</span>
-          </div>
-        </div>
-
-        <div className="hero-foot">
-          <div className="hud">
-            <div className="hud-cell hud-cell--assets">
-              <span>已上架</span>
-              <b>{stats ? formatNumber(totalCount) : '—'}</b>
-            </div>
-            <div className="hud-cell hud-cell--download">
-              <span>总下载</span>
-              <b>{stats ? formatNumber(totalDownloads) : '—'}</b>
-            </div>
-            <div className="hud-cell hud-cell--author">
-              <span>作者</span>
-              <b>{stats ? formatNumber(authorCount) : '—'}</b>
-            </div>
-            <div className="hud-cell hud-cell--time">
-              <span>最近更新</span>
-              <b>
-                {loadError || !assets.length
-                  ? '—'
-                  : formatRelative(assets[0]?.updatedAt || assets[0]?.createdAt)}
-              </b>
-            </div>
-          </div>
-
-          <div className="hero-actions">
-            <button
-              type="button"
-              className="btn btn-ghost btn-lg assets-refresh"
-              onClick={refresh}
-              disabled={loading}
-            >
-              {loading ? <span className="spinner" /> : <Icon name="refresh" size={15} />}
-              {loading ? '刷新中…' : '刷新'}
-            </button>
-            <button type="button" className="btn btn-primary btn-lg hero-cta" onClick={openUpload}>
-              <Icon name="plus" size={15} /> 上传资源
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="assets-toolbar">
-        <div className="search assets-search">
-          <Icon name="search" size={15} />
-          <input
-            type="text"
-            value={keyword}
-            aria-label="搜索资源"
-            placeholder="搜索资源名称 / 标识 / 说明"
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-          {keyword ? (
-            <button
-              type="button"
-              className="asset-search-clear"
-              aria-label="清除搜索"
-              onClick={() => setKeyword('')}
-            >
-              <Icon name="close" size={12} />
-            </button>
-          ) : null}
-        </div>
-
-        <div className="asset-seg" role="group" aria-label="资源类型">
-          {KIND_FILTERS.map((item) => {
-            const count = item.value ? counts[item.value] || 0 : totalCount;
-            return (
-              <button
-                key={item.value || 'all'}
-                type="button"
-                className={`asset-seg-btn${kind === item.value ? ' is-active' : ''}`}
-                aria-pressed={kind === item.value}
-                onClick={() => setKind(item.value)}
-              >
-                {item.label}
-                <em>{stats || pageTotal ? count : '—'}</em>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="asset-sort">
-          <span>排序</span>
-          <SelectMenu
-            value={sort}
-            options={SORT_OPTIONS}
-            onChange={setSort}
-            ariaLabel="排序方式"
-            buttonClassName="select-menu-trigger--sort"
-          />
-        </div>
-      </div>
-
-      <div className="asset-viewbar">
-        <div className="asset-viewtabs" role="tablist" aria-label="资源视图">
-          {ASSET_VIEW_TABS.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={view === item.value && !collection}
-              className={'asset-viewtab' + (view === item.value && !collection ? ' is-active' : '')}
-              onClick={() => switchView(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-          {collection ? (
-            <button type="button" role="tab" aria-selected className="asset-viewtab is-active">
-              合集 · {collection.title}
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="退出合集"
-                className="asset-viewtab-close"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  switchView('all');
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') switchView('all');
-                }}
-              >
-                <Icon name="close" size={10} />
-              </span>
-            </button>
-          ) : null}
-        </div>
-        <div className="asset-viewmeta">
-          {tag ? (
-            <button type="button" className="asset-tag-filter" onClick={() => applyTag('')}>
-              #{tag} <Icon name="close" size={10} />
-            </button>
-          ) : null}
-          {collections.length ? (
-            <div className="asset-collection-chips">
-              {collections.slice(0, 4).map((item) => (
-                <button key={item.id} type="button" onClick={() => openCollection(item)}>
-                  {item.title}
-                  <em>{item.count}</em>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {tagList.length ? (
-        <div className="asset-tagbar" aria-label="标签筛选">
-          <span>标签</span>
-          {tagList.slice(0, 12).map((item) => (
-            <button
-              key={item.tag || item.name || item}
-              type="button"
-              className={'asset-tag-chip' + (tag === (item.tag || item.name || item) ? ' is-active' : '')}
-              onClick={() => applyTag(item.tag || item.name || item)}
-            >
-              #{item.tag || item.name || item}
-              {item.count ? <em>{item.count}</em> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {conflicts.length ? (
-        <div className="asset-conflictbar" role="status">
-          <Icon name="alert" size={13} />
-          <span>
-            <b>{conflicts.length} 个文件被多个已安装资源共用</b>
-            <code title={conflicts.join(String.fromCharCode(10))}>
-              {conflicts.slice(0, 2).join(' · ')}
-              {conflicts.length > 2 ? ' 等 ' + conflicts.length + ' 个' : ''}
-            </code>
-          </span>
-        </div>
-      ) : null}
-
-      <div className={`assets-body assets-body--v2${activeAsset ? '' : ' assets-body--empty'}`}>
-        <section className="asset-list" aria-label="资源列表">
-          <div className="asset-list-head">
-            <span>资源</span>
-            <span>作者 / 数据</span>
-            <span>操作</span>
-          </div>
-
-          <div className="asset-list-scroll" aria-busy={loading}>
-            {loading && assets.length === 0 ? (
-              [0, 1, 2, 3, 4].map((item) => (
-                <div className="asset-skeleton" key={item}>
-                  <span className="asset-skeleton-thumb" />
-                  <span className="asset-skeleton-lines">
-                    <i />
-                    <i />
-                  </span>
-                </div>
-              ))
-            ) : loadError ? (
-              <div className="asset-empty">
-                <span className="asset-empty-icon asset-empty-icon--error">
-                  <Icon name="alert" size={22} />
-                </span>
-                <b>资源没能加载出来</b>
-                <p>{loadError}</p>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={refresh}>
-                  <Icon name="refresh" size={13} /> 重试
-                </button>
-              </div>
-            ) : sorted.length === 0 ? (
-              <EmptyState
-                icon={hasFilter ? 'search' : 'spark'}
-                title={hasFilter ? '没有找到符合条件的资源' : '资源库还是空的'}
-                hint={
-                  hasFilter
-                    ? '换个关键词或类型试试，也可以清除筛选看全部资源。'
-                    : '上传第一份地图、模型、声音或特效，审核通过后其他玩家就能直接安装。'
-                }
-                action={
-                  hasFilter ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        setKeyword('');
-                        setKind('');
-                      }}
-                    >
-                      <Icon name="close" size={13} /> 清除筛选
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-primary btn-sm" onClick={openUpload}>
-                      <Icon name="plus" size={13} /> 上传第一份资源
-                    </button>
-                  )
-                }
-              />
-            ) : (
-              pageRows.map((asset) => {
-                const meta = KIND_META[asset.kind] || KIND_META.other;
-                const selected = Number(activeAsset?.id) === Number(asset.id);
-                const installing = installingId === asset.id;
-                const receipt = getReceipt(asset);
-                const installed = Boolean(receipt?.exists);
-                const hasUpdate = installed && receipt.version !== asset.version;
-                return (
-                  <div
-                    className={`asset-row${selected ? ' is-active' : ''}${installed ? ' is-installed' : ''}`}
-                    key={asset.id}
-                  >
-                    <button
-                      type="button"
-                      className="asset-row-main"
-                      data-asset-id={asset.id}
-                      tabIndex={selected ? 0 : -1}
-                      aria-current={selected ? 'true' : undefined}
-                      title={`查看 ${asset.name} 的详情`}
-                      onClick={() => setActiveId(asset.id)}
-                      onFocus={() => setActiveId(asset.id)}
-                      onKeyDown={(event) => handleRowKeyDown(event, asset)}
-                    >
-                      <span className={`asset-thumb asset-thumb--${asset.kind}`}>
-                        <Icon name={meta.icon} size={17} />
-                        {asset.coverUrl ? (
-                          <img src={assetUrl(asset.coverUrl)} alt={`${asset.name} 封面`} loading="lazy" />
-                        ) : null}
-                      </span>
-                      <span className="asset-main">
-                        <span className="asset-title-line">
-                          <b title={asset.name}>{asset.name}</b>
-                          <em>v{asset.version}</em>
-                          {installed ? (
-                            <span className={`asset-state${hasUpdate ? ' asset-state--update' : ''}`}>
-                              {hasUpdate ? '有更新' : '已安装'}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="asset-path-line">
-                          <span className={`asset-kind asset-kind--${asset.kind}`}>{meta.label}</span>
-                          <code title={asset.targetPath}>{asset.targetPath}</code>
-                        </span>
-                      </span>
-                    </button>
-
-                    <div className="asset-row-side">
-                      <button
-                        type="button"
-                        className="asset-author"
-                        title={asset.authorName || '未知作者'}
-                        onClick={() => openAuthor(asset)}
-                        tabIndex={selected ? 0 : -1}
-                      >
-                        <Avatar user={{ gameName: asset.authorName || '?' }} size="xs" />
-                        {asset.authorName || '未知作者'}
-                      </button>
-                      <span className="asset-row-data">
-                        {formatNumber(asset.downloads)} 下载 · {asset.fileCount || 1} 文件
-                        {asset.rating?.average ? ' · ★ ' + Number(asset.rating.average).toFixed(1) : ''}
-                      </span>
-                    </div>
-
-                    <div className="asset-row-ops">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost asset-row-install"
-                        tabIndex={selected ? 0 : -1}
-                        disabled={installing}
-                        aria-label={`安装 ${asset.name}`}
-                        title={settings?.esfModDir ? `安装到 ${settings.esfModDir}` : '先设置游戏目录'}
-                        onClick={() => handleInstall(asset)}
-                      >
-                        {installing ? <span className="spinner" /> : <Icon name="folder" size={13} />}
-                        {installing
-                          ? '安装中'
-                          : !settings?.esfModDir
-                            ? '先设目录'
-                            : hasUpdate
-                              ? '更新'
-                              : installed
-                                ? '重装'
-                                : '安装'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <div className="asset-list-foot">
-            <span>
-              {loadError
-                ? '统计不可用'
-                : view === 'all' && !keyword.trim() && !kind && !tag
-                  ? `共 ${totalCount} 条`
-                  : `筛选 ${assets.length} 条${view === 'all' ? ` / 全库 ${totalCount} 条` : ''}`}
-              {pageTotal > assets.length ? ` · 已加载 ${assets.length}` : ''}
-            </span>
-            <div className="asset-list-foot-right">
-              <Pager page={pageSafe} pages={pageCount} total={sorted.length} onChange={setPage} />
-              {assets.length < pageTotal ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm asset-load-more"
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                >
-                  {loadingMore ? <span className="spinner" /> : <Icon name="chevron" size={12} />}
-                  {loadingMore ? '加载中…' : '加载更多'}
-                </button>
-              ) : null}
-              <span>{loading ? '正在同步…' : '安装前自动备份原文件'}</span>
-            </div>
-          </div>
-        </section>
-
-        <aside className="asset-side" aria-label="资源详情">
-          <div className="asset-side-scroll">
-            {activeAsset ? (
-              <>
-                <div className="asset-side-head">
-                  <span>资源详情</span>
-                  <span className={`asset-kind asset-kind--${activeAsset.kind}`}>
-                    {KIND_META[activeAsset.kind]?.label || '其它'}
-                  </span>
-                </div>
-
-                <div className={`asset-cover asset-cover--${activeAsset.kind}`}>
-                  <Icon name={KIND_META[activeAsset.kind]?.icon || 'spark'} size={34} />
-                  {activeAsset.coverUrl ? (
-                    <img src={assetUrl(activeAsset.coverUrl)} alt={`${activeAsset.name} 封面`} />
-                  ) : null}
-                </div>
-
-                <div className="asset-side-title">
-                  <h3 title={activeAsset.name}>{activeAsset.name}</h3>
-                  <em>v{activeAsset.version}</em>
-                </div>
-                {activeInstalled ? (
-                  <div className={`asset-installed-banner${activeHasUpdate ? ' is-update' : ''}`}>
-                    <Icon name={activeHasUpdate ? 'spark' : 'check'} size={12} />
-                    <span>
-                      {activeHasUpdate
-                        ? `本地是 v${activeReceipt.version}，可更新到 v${activeAsset.version}`
-                        : `已安装到模组 · ${formatRelative(activeReceipt.installedAt)}`}
-                    </span>
-                  </div>
-                ) : null}
-
-                <p className="asset-side-desc" title={activeAsset.description || ''}>
-                  {activeAsset.description || '作者还没有写说明，安装前可以先看看落地路径和文件大小。'}
-                </p>
-
-                {activeAsset.pendingVersion ? (
-                  <div className="asset-pending-banner">
-                    <Icon name="alert" size={12} />
-                    <span>
-                      新版本 v{activeAsset.pendingVersion.version} 正在审核，通过后会自动切换。
-                    </span>
-                  </div>
-                ) : null}
-
-                <dl className="asset-meta">
-                  {activeAsset.targetPath ? (
-                    <div>
-                      <dt>落地路径</dt>
-                      <dd>
-                        <code title={activeAsset.targetPath}>{activeAsset.targetPath}</code>
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>作者</dt>
-                    <dd>
-                      <button
-                        type="button"
-                        className="asset-author-link"
-                        onClick={() => openAuthor(activeAsset)}
-                      >
-                        <Avatar user={{ gameName: activeAsset.authorName || '?' }} size="xs" />
-                        {activeAsset.authorName || '未知作者'}
-                      </button>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>文件 / 下载</dt>
-                    <dd>
-                      {activeAsset.fileCount || 1} 个 · {formatBytes(activeAsset.fileSize)} ·{' '}
-                      {formatNumber(activeAsset.downloads)} 次
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>兼容</dt>
-                    <dd>{COMPAT_OPTIONS.find((item) => item.value === (activeAsset.compat || 'all'))?.label}</dd>
-                  </div>
-                  <div>
-                    <dt>更新</dt>
-                    <dd>{formatRelative(activeAsset.updatedAt || activeAsset.createdAt)}</dd>
-                  </div>
-                </dl>
-
-                <p className="asset-install-note">
-                  {activeAsset.kind === 'map'
-                    ? '地图会安装到模组目录的 maps/，进游戏换图即可；安装前会备份同名文件到 .esf-backup。'
-                    : '整包会逐文件校验 sha256 后写入模组目录；原文件备份到 .esf-backup，失败自动回滚。'}
-                </p>
-
-                <div className="asset-manage-actions">
-                  {activeInstalled ? (
-                    <button
-                      type="button"
-                      className="asset-text-btn is-danger"
-                      disabled={uninstallingId === activeAsset.id}
-                      onClick={() => handleUninstall(activeAsset)}
-                    >
-                      {uninstallingId === activeAsset.id ? '卸载中…' : '卸载这个资源'}
-                    </button>
-                  ) : null}
-                  {activeAsset.canManage ? (
-                    <>
-                      <button type="button" className="asset-text-btn" onClick={() => openNewVersion(activeAsset)}>
-                        发布新版本
-                      </button>
-                      <button type="button" className="asset-text-btn" onClick={() => handleEditAsset(activeAsset)}>
-                        编辑说明
-                      </button>
-                      <button type="button" className="asset-text-btn" onClick={() => handleToggleHidden(activeAsset)}>
-                        {activeAsset.hidden ? '重新上架' : '下架'}
-                      </button>
-                      <button
-                        type="button"
-                        className="asset-text-btn is-danger"
-                        onClick={() => handleDeleteAsset(activeAsset)}
-                      >
-                        删除资源
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-
-                <AssetDetailExtras
-                  key={activeAsset.id}
-                  asset={activeAsset}
-                  user={user}
-                  toast={toast}
-                  onChanged={(patch) => {
-                    setActiveDetail((prev) => {
-                      if (!prev) return prev;
-                      if (patch.rating) return { ...prev, rating: patch.rating };
-                      if (patch.commentDelta) {
-                        return { ...prev, commentCount: Math.max(0, Number(prev.commentCount || 0) + patch.commentDelta) };
-                      }
-                      return prev;
-                    });
-                    setAssets((prev) =>
-                      prev.map((item) => {
-                        if (Number(item.id) !== Number(activeAsset.id)) return item;
-                        if (patch.rating) return { ...item, rating: patch.rating };
-                        if (patch.commentDelta) {
-                          return { ...item, commentCount: Math.max(0, Number(item.commentCount || 0) + patch.commentDelta) };
-                        }
-                        return item;
-                      })
-                    );
-                  }}
-                />
-              </>
-            ) : (
-              <div className="asset-side-empty">
-                <span className="asset-side-empty-icon">
-                  <Icon name="spark" size={26} />
-                </span>
-                <b>挑一个资源看细节</b>
-                <p>点击左侧资源，这里会显示封面、说明、落地路径和安装按钮。</p>
-              </div>
-            )}
-          </div>
-
-          {activeAsset ? (
-            <div className="asset-side-cta">
-              <button
-                type="button"
-                className="btn btn-primary asset-install"
-                disabled={installingId === activeAsset.id}
-                onClick={() => handleInstall(activeAsset)}
-              >
-                {installingId === activeAsset.id ? <span className="spinner" /> : <Icon name="folder" size={14} />}
-                {installingId === activeAsset.id
-                  ? '安装中…'
-                  : !settings?.esfModDir
-                    ? '先设置游戏目录'
-                    : activeHasUpdate
-                      ? `更新到 v${activeAsset.version}`
-                      : activeInstalled
-                        ? '重新安装'
-                        : '安装到模组'}
-              </button>
-              {activeReceipt?.backupAvailable ? (
-                <button
-                  type="button"
-                  className="asset-restore"
-                  disabled={restoringId === activeAsset.id}
-                  onClick={() => handleRestore(activeAsset)}
-                >
-                  {restoringId === activeAsset.id ? <span className="spinner" /> : <Icon name="refresh" size={12} />}
-                  {restoringId === activeAsset.id ? '恢复中…' : '恢复安装前的原文件'}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="asset-side-foot">
-            <span>安装位置</span>
-            <code title={settings?.esfModDir || '未配置'}>{settings?.esfModDir || '还没有设置游戏目录'}</code>
-            {!settings?.esfModDir ? (
-              <button type="button" className="asset-side-setting" onClick={onOpenSettings}>
-                <Icon name="settings" size={12} /> 去设置
-              </button>
-            ) : null}
-          </div>
-        </aside>
-      </div>
+    <>
+      <ResourceGallery
+        viewTabs={ASSET_VIEW_TABS}
+        view={view}
+        onSwitchView={switchView}
+        collection={collection}
+        assets={assets}
+        pageRows={pageRows}
+        pageTotal={pageTotal}
+        counts={counts}
+        overallCount={overallCount}
+        loading={loading}
+        loadError={loadError}
+        loadingMore={loadingMore}
+        onLoadMore={loadMore}
+        keyword={keyword}
+        setKeyword={setKeyword}
+        kind={kind}
+        setKind={setKind}
+        tag={tag}
+        setTag={setTag}
+        tagList={tagList}
+        sort={sort}
+        setSort={setSort}
+        collections={collections}
+        onOpenCollection={openCollection}
+        conflicts={conflicts}
+        pageSafe={pageSafe}
+        pageCount={pageCount}
+        setPage={setPage}
+        onRefresh={reloadList}
+        openUpload={openUpload}
+        settings={settings}
+        onOpenSettings={onOpenSettings}
+        receipts={receipts}
+        openId={detailId}
+        onOpenDetail={(id) => setDetailId(Number(id))}
+        onCloseDetail={() => { setDetailId(null); setActiveDetail(null); }}
+        detailAsset={activeDetail}
+        installingId={installingId}
+        restoringId={restoringId}
+        uninstallingId={uninstallingId}
+        onInstall={handleInstall}
+        onRestore={handleRestore}
+        onUninstall={handleUninstall}
+        onDetailChanged={handleDetailChanged}
+        onEditAsset={openEditAsset}
+        onNewVersion={openNewVersion}
+        onDeleteAsset={handleDeleteAsset}
+        onToggleHidden={handleToggleHidden}
+        onOpenAuthor={openAuthor}
+        assetUrl={assetUrl}
+        toast={toast}
+        user={user}
+      />
 
       {authorModal ? (
         <Sheet
@@ -1568,7 +1048,8 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
                   type="button"
                   onClick={() => {
                     setAuthorModal(null);
-                    setActiveId(item.id);
+                    setActiveDetail(null);
+                    setDetailId(item.id);
                   }}
                 >
                   <span className={`asset-thumb asset-thumb--${item.kind}`}>
@@ -1912,7 +1393,85 @@ export default function AssetLibrary({ toast, settings, onOpenSettings, user }) 
             document.body
           )
         : null}
-    </div>
+
+      {editAsset ? (
+        <Sheet
+          open
+          size="md"
+          className="asset-edit-modal"
+          title="编辑资源信息"
+          subtitle={'修改「' + editAsset.name + '」的名称、说明、标签与兼容整合包；封面与文件版本不变。'}
+          onClose={closeEditAsset}
+          note="名称、说明、标签和兼容信息会立即更新；已有资源本轮不支持更换封面。"
+          actions={
+            <>
+              {editError ? <span className="asset-upload-error" role="alert">{editError}</span> : null}
+              <button type="button" className="btn btn-ghost" onClick={closeEditAsset} disabled={editSaving}>取消</button>
+              <button type="button" className="btn btn-primary" onClick={saveEditAsset} disabled={editSaving}>
+                {editSaving ? <span className="spinner" /> : <Icon name="check" size={14} />}
+                {editSaving ? '保存中…' : '保存修改'}
+              </button>
+            </>
+          }
+        >
+          <div className="asset-edit-grid">
+            <label className="field asset-upload-span">
+              <span className="field-label">名称</span>
+              <div className="field-input">
+                <input
+                  type="text"
+                  value={editForm.name}
+                  maxLength={64}
+                  aria-label="资源名称"
+                  onChange={(event) => {
+                    setEditForm((prev) => ({ ...prev, name: event.target.value }));
+                    if (editError) setEditError('');
+                  }}
+                />
+              </div>
+            </label>
+            <label className="field asset-upload-span">
+              <span className="field-label">说明（最多 500 字）</span>
+              <div className="field-input field-input--area">
+                <textarea
+                  rows={4}
+                  maxLength={500}
+                  value={editForm.description}
+                  aria-label="资源说明"
+                  placeholder="一句话介绍这个资源的玩法、替换内容或注意事项"
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, description: event.target.value }))}
+                />
+              </div>
+            </label>
+            <label className="field">
+              <span className="field-label">标签</span>
+              <div className="field-input">
+                <input
+                  type="text"
+                  value={editForm.tags}
+                  maxLength={255}
+                  aria-label="资源标签"
+                  placeholder="悟空, 超赛, 模型"
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, tags: event.target.value }))}
+                />
+              </div>
+              <span className="field-hint">逗号分隔，最多 6 个，每个不超过 16 字</span>
+            </label>
+            <div className="field">
+              <span className="field-label">兼容整合包</span>
+              <div className="field-input field-input--select">
+                <SelectMenu
+                  value={editForm.compat}
+                  options={COMPAT_OPTIONS}
+                  onChange={(value) => setEditForm((prev) => ({ ...prev, compat: value }))}
+                  ariaLabel="兼容整合包"
+                  buttonClassName="select-menu-trigger--field"
+                />
+              </div>
+            </div>
+          </div>
+        </Sheet>
+      ) : null}
+    </>
   );
 }
-

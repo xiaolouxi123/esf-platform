@@ -7,6 +7,8 @@
  *
  * 只给 scripts/audit-capture.cjs 用，不参与打包。
  */
+const fs = require('node:fs');
+const path = require('node:path');
 const Module = require('node:module');
 const { contextBridge } = require('electron');
 
@@ -233,105 +235,127 @@ const cover = (label, hue) =>
   label +
   '%3C/text%3E%3C/svg%3E';
 
+/* 审计样张：封面优先读取 217 线上资源的原始封面文件（只读本地副本），失败时才退回占位图。 */
+const auditCover = (fileName, fallbackLabel, hue) => {
+  try {
+    const coverPath = path.resolve(__dirname, '..', '..', 'design', 'asset-covers-2026-12-20', 'source', fileName);
+    return 'data:image/png;base64,' + fs.readFileSync(coverPath).toString('base64');
+  } catch {
+    return cover(fallbackLabel, hue);
+  }
+};
+
+/* 两条真实资源：字段与 217 线上 GET /api/assets/1、/api/assets/3 对齐。 */
 const assetRows = [
   {
-    id: 1,
-    kind: 'model',
-    name: '悟空 · 超赛形态',
-    version: '1.4.2',
-    targetPath: 'models/player/goku/goku.mdl',
-    description: '替换默认悟空模型，含超赛形态骨骼修正与发光贴图。',
-    fileSize: 5_242_880,
-    downloads: 412,
-    authorId: 8,
-    authorName: '模型作者',
-    coverUrl: cover('GOKU', 28),
-    tags: ['角色', '超赛'],
-    featured: true,
-    hidden: false,
-    status: 'approved',
-    stars: 4.6,
-    ratingCount: 38,
-    createdAt: iso(60 * 24 * 12),
-    updatedAt: iso(60 * 24 * 2),
-    versions: [
-      { version: '1.4.2', fileSize: 5_242_880, status: 'approved', createdAt: iso(60 * 24 * 2), notes: '修骨骼' },
-      { version: '1.4.1', fileSize: 5_100_000, status: 'approved', createdAt: iso(60 * 24 * 9), notes: '初版' },
-    ],
-    files: [{ path: 'models/player/goku/goku.mdl', size: 5_242_880 }],
+    id: 1, kind: 'model', name: 'GT大悟空模型', slug: 'gt', version: '1.0.0', compat: 'all',
+    targetPath: 'models/player/goku/goku.mdl', description: '自主替换', tags: [], featured: false,
+    fileName: 'gokugt1.mdl', fileSize: 1201324, fileCount: 1,
+    sha256: 'e747c2267936d6225749bd7d42df75971ce3d0c2bc0d500727bc0df1f89c0360',
+    status: 'approved', hidden: false, downloads: 19, rating: { average: 0, count: 0 }, ratingCount: 0, commentCount: 0,
+    authorId: 4, authorName: 'lkyiu', authorGameName: 'Y', authorAvatar: null,
+    coverUrl: auditCover('prod-cover-1.png', 'GOKU', 28), coverMime: 'image/png', coverSize: 1662831,
+    createdAt: '2026-11-17T10:52:55.000Z', updatedAt: '2026-12-11T12:04:16.000Z',
+    files: [{ id: 11, path: 'models/player/goku/goku.mdl', size: 1201324, sha256: 'e747c2267936d6225749bd7d42df75971ce3d0c2bc0d500727bc0df1f89c0360', mime: 'application/octet-stream' }],
+    versions: [{ version: '1.0.0', changelog: '', totalSize: 1201324, fileCount: 1, status: 'approved', reviewNote: null, createdAt: '2026-11-17T10:52:55.000Z' }],
   },
   {
-    id: 2,
-    kind: 'sound',
-    name: '龟派气功 · 蓄力音效',
-    version: '1.0.0',
-    targetPath: 'sound/esf/kamehameha_charge.wav',
-    description: '蓄力阶段循环音，时长 2.4 秒。',
-    fileSize: 204_800,
-    downloads: 128,
-    authorId: 6,
-    authorName: 'yun',
-    coverUrl: cover('SFX', 190),
-    tags: ['技能', '音效'],
-    featured: false,
-    hidden: false,
-    status: 'approved',
-    stars: 4.2,
-    ratingCount: 11,
-    createdAt: iso(60 * 24 * 20),
-    updatedAt: iso(60 * 24 * 20),
-    versions: [{ version: '1.0.0', fileSize: 204_800, status: 'approved', createdAt: iso(60 * 24 * 20), notes: '' }],
-    files: [{ path: 'sound/esf/kamehameha_charge.wav', size: 204_800 }],
+    id: 3, kind: 'map', name: 'pkwlz_9', slug: 'pkwlz-9', version: '1.0.0', compat: 'all',
+    targetPath: 'maps/pkwlz_9.bsp', description: null, tags: ['map'], featured: false,
+    fileName: 'pkwlz_9.bsp', fileSize: 1710616, fileCount: 1,
+    sha256: 'a23b766258dcb1cb9dfa5e65b191458fcb1da855833f613b35d0d4cc055b182a',
+    status: 'approved', hidden: false, downloads: 2, rating: { average: 0, count: 0 }, ratingCount: 0, commentCount: 0,
+    authorId: 1, authorName: 'yun', authorGameName: 'yun', authorAvatar: null,
+    coverUrl: auditCover('prod-cover-3.png', 'MAP', 150), coverMime: 'image/png', coverSize: 758461,
+    createdAt: '2026-11-21T23:21:38.000Z', updatedAt: '2026-11-30T17:08:29.000Z',
+    files: [{ id: 31, path: 'maps/pkwlz_9.bsp', size: 1710616, sha256: 'a23b766258dcb1cb9dfa5e65b191458fcb1da855833f613b35d0d4cc055b182a', mime: 'application/octet-stream' }],
+    versions: [{ version: '1.0.0', changelog: '', totalSize: 1710616, fileCount: 1, status: 'approved', reviewNote: null, createdAt: '2026-11-21T23:21:38.000Z' }],
+  },
+  /* 模板示例：明确标注 template: true，用于展示无封面分类海报、状态与分页，不代表线上真实投稿。 */
+  {
+    id: 101, kind: 'sound', name: '示例：龟派气功蓄力音效', slug: 'tpl-sound', version: '1.0.0', compat: 'all',
+    targetPath: 'sound/esf/kamehameha_charge.wav', description: '模板示例：展示声音分类在没有封面时的兜底海报与详情布局。',
+    tags: ['技能', '音效'], featured: false, fileName: 'kamehameha_charge.wav', fileSize: 204800, fileCount: 1,
+    sha256: '', status: 'approved', hidden: false, downloads: 0, rating: { average: 4.5, count: 2 }, ratingCount: 2, commentCount: 23,
+    authorId: null, authorName: 'ESF 平台示例', authorGameName: 'ESF 平台示例', authorAvatar: null,
+    coverUrl: null, coverMime: null, coverSize: null, template: true,
+    createdAt: '2026-11-12T09:00:00.000Z', updatedAt: '2026-11-12T09:00:00.000Z',
+    files: [{ id: 1011, path: 'sound/esf/kamehameha_charge.wav', size: 204800, sha256: '', mime: 'audio/wav' }],
+    versions: [{ version: '1.0.0', changelog: '模板示例版本', totalSize: 204800, fileCount: 1, status: 'approved', reviewNote: null, createdAt: '2026-11-12T09:00:00.000Z' }],
   },
   {
-    id: 3,
-    kind: 'sprite',
-    name: '气功波特效贴图',
-    version: '0.9.1',
-    targetPath: 'sprites/kamehameha.spr',
-    description: '替换默认光束贴图，附带冲击波扩散帧。',
-    fileSize: 131_072,
-    downloads: 37,
-    authorId: 8,
-    authorName: '模型作者',
-    coverUrl: cover('SPR', 265),
-    tags: ['特效'],
-    featured: false,
-    hidden: false,
-    status: 'approved',
-    stars: 3.9,
-    ratingCount: 6,
-    createdAt: iso(60 * 24 * 6),
-    updatedAt: iso(60 * 24 * 6),
-    versions: [{ version: '0.9.1', fileSize: 131_072, status: 'approved', createdAt: iso(60 * 24 * 6), notes: '' }],
-    files: [{ path: 'sprites/kamehameha.spr', size: 131_072 }],
+    id: 102, kind: 'sprite', name: '示例：气功波特效贴图', slug: 'tpl-sprite', version: '1.0.0', compat: 'fcx',
+    targetPath: 'sprites/kamehameha.spr', description: '模板示例：展示特效分类兜底海报，以及 FCX 兼容标记。',
+    tags: ['特效'], featured: false, fileName: 'kamehameha.spr', fileSize: 131072, fileCount: 1,
+    sha256: '', status: 'approved', hidden: false, downloads: 0, rating: { average: 0, count: 0 }, ratingCount: 0, commentCount: 0,
+    authorId: null, authorName: 'ESF 平台示例', authorGameName: 'ESF 平台示例', authorAvatar: null,
+    coverUrl: null, coverMime: null, coverSize: null, template: true,
+    createdAt: '2026-11-10T09:00:00.000Z', updatedAt: '2026-11-10T09:00:00.000Z',
+    files: [{ id: 1021, path: 'sprites/kamehameha.spr', size: 131072, sha256: '', mime: 'application/octet-stream' }],
+    versions: [{ version: '1.0.0', changelog: '模板示例版本', totalSize: 131072, fileCount: 1, status: 'approved', reviewNote: null, createdAt: '2026-11-10T09:00:00.000Z' }],
   },
   {
-    id: 4,
-    kind: 'map',
-    name: '天下第一武道会 · 夜场',
-    version: '2.0.0',
-    targetPath: 'maps/esf_cell_games_night.bsp',
-    description: '夜景版武道会场地，灯柱可破坏。',
-    fileSize: 18_874_368,
-    downloads: 96,
-    authorId: 10,
-    authorName: '悟空',
-    coverUrl: cover('MAP', 150),
-    tags: ['地图', '竞技'],
-    featured: true,
-    hidden: false,
-    status: 'approved',
-    stars: 4.8,
-    ratingCount: 22,
-    createdAt: iso(60 * 24 * 30),
-    updatedAt: iso(60 * 24 * 4),
-    versions: [{ version: '2.0.0', fileSize: 18_874_368, status: 'approved', createdAt: iso(60 * 24 * 4), notes: '加灯柱' }],
-    files: [{ path: 'maps/esf_cell_games_night.bsp', size: 18_874_368 }],
+    id: 103, kind: 'other', name: '示例：天空环境贴图', slug: 'tpl-other', version: '1.0.0', compat: 'evm',
+    targetPath: 'gfx/env/sky.tga', description: '模板示例：展示其它分类兜底海报，以及 EVM 兼容标记。',
+    tags: ['环境'], featured: false, fileName: 'sky.tga', fileSize: 65536, fileCount: 1,
+    sha256: '', status: 'approved', hidden: false, downloads: 0, rating: { average: 0, count: 0 }, ratingCount: 0, commentCount: 0,
+    authorId: null, authorName: 'ESF 平台示例', authorGameName: 'ESF 平台示例', authorAvatar: null,
+    coverUrl: null, coverMime: null, coverSize: null, template: true,
+    createdAt: '2026-11-08T09:00:00.000Z', updatedAt: '2026-11-08T09:00:00.000Z',
+    files: [{ id: 1031, path: 'gfx/env/sky.tga', size: 65536, sha256: '', mime: 'image/tga' }],
+    versions: [{ version: '1.0.0', changelog: '模板示例版本', totalSize: 65536, fileCount: 1, status: 'approved', reviewNote: null, createdAt: '2026-11-08T09:00:00.000Z' }],
+  },
+  {
+    id: 104, kind: 'other', name: '示例：我的待审投稿', slug: 'tpl-mine-pending', version: '1.0.0', compat: 'all',
+    targetPath: 'gfx/env/my_sky.tga', description: '模板示例：展示「我的投稿」里审核中资源的状态与作者管理入口。',
+    tags: ['示例'], featured: false, fileName: 'my_sky.tga', fileSize: 40960, fileCount: 1,
+    sha256: '', status: 'pending', hidden: false, downloads: 0, rating: { average: 0, count: 0 }, ratingCount: 0, commentCount: 0,
+    authorId: 2, authorName: '测试玩家', authorGameName: '测试玩家', authorAvatar: '🐉',
+    coverUrl: null, coverMime: null, coverSize: null, template: true,
+    createdAt: '2026-11-20T09:00:00.000Z', updatedAt: '2026-11-20T09:00:00.000Z',
+    files: [{ id: 1041, path: 'gfx/env/my_sky.tga', size: 40960, sha256: '', mime: 'image/tga' }],
+    versions: [{ version: '1.0.0', changelog: '模板示例版本', totalSize: 40960, fileCount: 1, status: 'pending', reviewNote: null, createdAt: '2026-11-20T09:00:00.000Z' }],
   },
 ];
-const receipts = [{ id: 1, assetId: 1, version: '1.4.2', installedAt: iso(60 * 24 * 3), targetPath: 'models/player/goku/goku.mdl', files: ['models/player/goku/goku.mdl'] }];
 
+const commentStore = new Map();
+commentStore.set(101, Array.from({ length: 23 }).map((_, index) => ({
+  id: 500 + index,
+  body: index === 0 ? '模板示例评论：卡片和兜底海报看起来很统一。' : index === 1 ? '示例评论：声音分类的波形条和底图识别度不错。' : '示例评论 #' + (index + 1) + '：用于验证评论分页与加载更多。',
+  createdAt: new Date(Date.UTC(2026, 10, 14, 12, 0) - index * 3600000).toISOString(),
+  userId: index % 2 === 0 ? 6 : 9,
+  userName: index % 2 === 0 ? 'yun' : '克林',
+  avatar: '',
+})));
+
+const receipts = [
+  { id: 1, assetId: 1, slug: 'gt', version: '1.0.0', installedAt: '2026-12-15T10:00:00.000Z', targetPath: 'models/player/goku/goku.mdl', files: [{ path: 'models/player/goku/goku.mdl', size: 1201324, exists: true, backupAvailable: true }], exists: true, backupAvailable: true },
+  { id: 3, assetId: 3, slug: 'pkwlz-9', version: '1.0.0', installedAt: '2026-12-16T10:00:00.000Z', targetPath: 'maps/pkwlz_9.bsp', files: [{ path: 'maps/pkwlz_9.bsp', size: 1710616, exists: true, backupAvailable: false }], exists: true, backupAvailable: false },
+];
+
+const publicRows = () => assetRows.filter((row) => row.status === 'approved' && !row.hidden);
+const statsOf = (rows) => {
+  const counts = { map: 0, model: 0, sound: 0, sprite: 0, other: 0 };
+  let totalDownloads = 0;
+  let featuredCount = 0;
+  const authors = new Set();
+  rows.forEach((row) => {
+    const key = counts[row.kind] === undefined ? 'other' : row.kind;
+    counts[key] += 1;
+    totalDownloads += Number(row.downloads || 0);
+    if (row.featured) featuredCount += 1;
+    if (row.authorId != null) authors.add(Number(row.authorId));
+  });
+  return { counts, totalDownloads, authorCount: authors.size, featuredCount };
+};
+const sortRows = (rows, sort) => {
+  const list = rows.slice();
+  if (sort === 'downloads') list.sort((a, b) => (b.downloads - a.downloads) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  else if (sort === 'rating') list.sort((a, b) => ((b.rating?.average || 0) - (a.rating?.average || 0)) || ((b.rating?.count || 0) - (a.rating?.count || 0)) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  else if (sort === 'name') list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh'));
+  else list.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  return list;
+};
 /* ---------------- 举报治理 ---------------- */
 const reports = [
   {
@@ -366,7 +390,7 @@ const reports = [
     status: 'resolved',
     createdAt: iso(60 * 20),
     reporter: { id: 6, gameName: 'yun' },
-    target: { id: 3, gameName: '气功波特效贴图' },
+    target: { id: 3, gameName: 'pkwlz_9' },
     action: 'warn',
     snapshot: null,
   },
@@ -541,34 +565,110 @@ const extensions = {
   },
 
   assets: {
-    list: async ({ kind, q } = {}) => ({
-      assets: assetRows.filter((row) => (!kind || row.kind === kind) && (!q || row.name.includes(q))),
-      total: assetRows.length,
-      stats: { model: 1, sound: 1, sprite: 1, map: 1 },
+    list: async (params = {}) => {
+      const { kind, q, tag, featured, sort = 'recent', limit = 12, offset = 0 } = params || {};
+      let rows = publicRows();
+      if (kind) rows = rows.filter((row) => row.kind === kind);
+      if (featured) rows = rows.filter((row) => row.featured);
+      if (tag) rows = rows.filter((row) => Array.isArray(row.tags) && row.tags.includes(tag));
+      if (q) {
+        const needle = String(q).toLowerCase();
+        rows = rows.filter((row) => [row.name, row.slug, row.description, (row.tags || []).join(',')].some((value) => String(value || '').toLowerCase().includes(needle)));
+      }
+      const sorted = sortRows(rows, sort);
+      return {
+        assets: sorted.slice(offset, offset + limit).map((row) => ({ ...row })),
+        total: sorted.length,
+        limit,
+        offset,
+        stats: statsOf(publicRows()),
+      };
+    },
+    detail: async (id) => {
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (!row) return { asset: null };
+      const manager = row.authorId === me.id || ['owner', 'admin'].includes(me.role);
+      return { asset: { ...row, files: row.files || [], versions: row.versions || [], pendingVersion: null, myRating: 0, canManage: manager } };
+    },
+    mine: async () => ({ assets: assetRows.filter((row) => Number(row.authorId) === Number(me.id)).map((row) => ({ ...row, canManage: true })) }),
+    receipts: async () => ({ receipts, modDir: 'C:/ESF-MOD-AUDIT', conflicts: [] }),
+    tags: async () => {
+      const counter = new Map();
+      publicRows().forEach((row) => (row.tags || []).forEach((tag) => counter.set(tag, (counter.get(tag) || 0) + 1)));
+      return { tags: [...counter.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh')).map(([name, count]) => ({ name, count })) };
+    },
+    collections: async () => ({ collections: [{ id: 1, slug: 'starter', title: '新手整合包', description: '悟空模型 + 首张地图，装好就能进服开打', count: 2, featured: false }] }),
+    collection: async (slug) => ({
+      collection: { id: 1, slug, title: '新手整合包', description: '悟空模型 + 首张地图，装好就能进服开打', featured: false },
+      assets: publicRows().filter((row) => [1, 3].includes(Number(row.id))).map((row) => ({ ...row })),
     }),
-    detail: async (id) => ({ asset: assetRows.find((row) => Number(row.id) === Number(id)) || assetRows[0] }),
-    mine: async () => ({ assets: assetRows.slice(0, 1) }),
-    receipts: async () => receipts,
-    tags: async () => ({ tags: [{ name: '角色', count: 12 }, { name: '特效', count: 8 }, { name: '音效', count: 21 }, { name: '地图', count: 5 }] }),
-    collections: async () => ({ collections: [{ id: 1, slug: 'starter', title: '新手整合包', description: '一键装齐常用模型与音效', count: 3 }] }),
-    collection: async (slug) => ({ collection: { id: 1, slug, title: '新手整合包', description: '一键装齐常用模型与音效' }, assets: assetRows.slice(0, 3) }),
-    comments: async () => ({
-      comments: [
-        { id: 1, body: '骨骼没问题，超赛形态很帅。', stars: 5, createdAt: iso(60 * 24 * 2), user: { id: 6, gameName: 'yun', avatar: '🥋' } },
-        { id: 2, body: '低配机器上帧数掉得有点多。', stars: 3, createdAt: iso(60 * 24 * 5), user: { id: 9, gameName: '克林', avatar: '' } },
-      ],
-    }),
-    author: async () => ({ author: { id: 8, gameName: '模型作者', avatar: '' }, assets: assetRows.slice(0, 2) }),
-    rate: async () => ({ ok: true }),
-    comment: async (id, body) => ({ comment: { id: 99, body, stars: 0, createdAt: new Date().toISOString(), user: me } }),
-    deleteComment: async () => ({ ok: true }),
+    comments: async (assetId, opts = {}) => {
+      const list = commentStore.get(Number(assetId)) || [];
+      const limit = Number(opts.limit) || 20;
+      const offset = Number(opts.offset) || 0;
+      return { comments: list.slice(offset, offset + limit), total: list.length, limit, offset };
+    },
+    author: async (id) => {
+      const meta = {
+        4: { id: 4, username: 'lkyiu', gameName: 'Y', avatar: '', role: 'creator', joinedAt: '2026-11-03T17:10:50.000Z' },
+        1: { id: 1, username: 'yun', gameName: 'yun', avatar: '', role: 'owner', joinedAt: '2026-11-02T17:50:40.000Z' },
+      }[Number(id)] || { id: Number(id), username: '示例作者', gameName: '示例作者', avatar: '', role: 'creator', joinedAt: '2026-11-01T00:00:00.000Z' };
+      const rows = publicRows().filter((row) => Number(row.authorId) === Number(id));
+      return { author: { ...meta, assetCount: rows.length, downloads: rows.reduce((sum, row) => sum + Number(row.downloads || 0), 0) }, assets: rows.map((row) => ({ ...row })) };
+    },
+    rate: async (id, stars) => {
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (!row) return { rating: { average: Number(stars), count: 1 } };
+      const prev = row.rating || { average: 0, count: 0 };
+      const count = prev.count + 1;
+      const average = Math.round((((prev.average * prev.count) + Number(stars)) / count) * 10) / 10;
+      row.rating = { average, count };
+      row.ratingCount = count;
+      return { rating: row.rating };
+    },
+    comment: async (id, body) => {
+      const list = commentStore.get(Number(id)) || [];
+      const comment = { id: 900 + list.length, body, createdAt: new Date().toISOString(), userId: me.id, userName: me.gameName, avatar: me.avatar || '' };
+      list.unshift(comment);
+      commentStore.set(Number(id), list);
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (row) row.commentCount = list.length;
+      return { comment };
+    },
+    deleteComment: async (id, commentId) => {
+      const list = (commentStore.get(Number(id)) || []).filter((item) => Number(item.id) !== Number(commentId));
+      commentStore.set(Number(id), list);
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (row) row.commentCount = list.length;
+      return { ok: true };
+    },
     report: async () => ({ ok: true }),
-    install: async () => ({ targetPath: 'models/player/goku/goku.mdl', bytes: 5_242_880, backedUp: true }),
-    uninstall: async () => ({ ok: true }),
-    restore: async () => ({ ok: true }),
-    remove: async () => ({ ok: true }),
-    setHidden: async () => ({ ok: true }),
-    update: async () => ({ ok: true }),
+    install: async (id) => {
+      const row = assetRows.find((item) => Number(item.id) === Number(id)) || assetRows[0];
+      return { targetPath: row.targetPath, bytes: row.fileSize, backedUp: true };
+    },
+    uninstall: async () => ({ ok: true, files: [] }),
+    restore: async () => ({ ok: true, files: [] }),
+    remove: async (id) => {
+      const idx = assetRows.findIndex((item) => Number(item.id) === Number(id));
+      if (idx >= 0) assetRows.splice(idx, 1);
+      return { ok: true };
+    },
+    setHidden: async (id, hidden) => {
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (row) row.hidden = Boolean(hidden);
+      return { ok: true };
+    },
+    update: async (id, patch = {}) => {
+      const row = assetRows.find((item) => Number(item.id) === Number(id));
+      if (!row) return { asset: null };
+      if (patch.name !== undefined) row.name = patch.name;
+      if (patch.description !== undefined) row.description = patch.description;
+      if (patch.compat !== undefined) row.compat = patch.compat;
+      if (patch.tags !== undefined) row.tags = Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(',').map((item) => item.trim()).filter(Boolean);
+      row.updatedAt = new Date().toISOString();
+      return { asset: { ...row, canManage: true } };
+    },
     pick: async () => [],
     pickCover: async () => null,
     pathForFile: () => '',
@@ -578,7 +678,6 @@ const extensions = {
     setFeatured: async () => ({ ok: true }),
     onUploadProgress: off,
   },
-
   admin: {
     assetVersions: async () => ({ versions: [{ id: 1, assetId: 4, version: '1.0.0', status: 'pending', fileSize: 4_194_304, createdAt: iso(60 * 6), assetName: '待审模型' }] }),
     assetReports: async () => ({ reports: [] }),

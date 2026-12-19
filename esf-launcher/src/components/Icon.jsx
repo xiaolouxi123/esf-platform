@@ -207,6 +207,40 @@ const paths = {
       <path d="M7.4 7a7.4 7.4 0 1 0 9.2 0" />
     </>
   ),
+  edit: (
+    <>
+      <path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 16.9z" />
+      <path d="m13.8 7.2 3 3" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V4" />
+      <path d="m8 8 4-4 4 4" />
+      <path d="M5 19h14" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M5 7h14" />
+      <path d="M9 7V4.8h6V7" />
+      <path d="M7.2 7l.8 12h8l.8-12" />
+      <path d="M10.2 10.5v5.2M13.8 10.5v5.2" />
+    </>
+  ),
+  tag: (
+    <>
+      <path d="M4 4.5h7.2L20 13.3 13.3 20 4.5 11.2z" />
+      <circle cx="8.2" cy="8.2" r="1.3" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m12 4 8 4.2-8 4.2-8-4.2z" />
+      <path d="m4 12.2 8 4.2 8-4.2" />
+      <path d="m4 16.1 8 4.2 8-4.2" />
+    </>
+  ),
   dot: <circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none" />,
 };
 

@@ -700,12 +700,12 @@ router.get('/assets', async (req, res, next) => {
     );
     const total = await one('SELECT COUNT(*) AS c FROM assets a WHERE ' + where.join(' AND '), params);
     const statRows = await q(
-      "SELECT a.kind, COUNT(*) AS c, COALESCE(SUM(a.downloads), 0) AS downloads FROM assets a WHERE a.status = 'approved' GROUP BY a.kind"
+      "SELECT a.kind, COUNT(*) AS c, COALESCE(SUM(a.downloads), 0) AS downloads FROM assets a WHERE a.status = 'approved' AND a.hidden_at IS NULL GROUP BY a.kind"
     );
     const authorTotal = await one(
-      "SELECT COUNT(DISTINCT author_id) AS c FROM assets WHERE status = 'approved' AND author_id IS NOT NULL"
+      "SELECT COUNT(DISTINCT author_id) AS c FROM assets WHERE status = 'approved' AND hidden_at IS NULL AND author_id IS NOT NULL"
     );
-    const featuredTotal = await one("SELECT COUNT(*) AS c FROM assets WHERE status = 'approved' AND featured = 1");
+    const featuredTotal = await one("SELECT COUNT(*) AS c FROM assets WHERE status = 'approved' AND hidden_at IS NULL AND featured = 1");
     const counts = { map: 0, model: 0, sound: 0, sprite: 0, other: 0 };
     let totalDownloads = 0;
     for (const row of statRows) {
@@ -909,11 +909,11 @@ router.get('/assets/:id', async (req, res, next) => {
 router.get('/assets/:id/cover', async (req, res, next) => {
   try {
     const row = await one(
-      'SELECT id, status, author_id, cover_name, cover_mime FROM assets WHERE id = ? LIMIT 1',
+      'SELECT id, status, author_id, hidden_at, cover_name, cover_mime FROM assets WHERE id = ? LIMIT 1',
       [req.params.id]
     );
     if (!row || !row.cover_name) throw notFound('封面不存在');
-    if (row.status !== 'approved') {
+    if (row.status !== 'approved' || row.hidden_at) {
       const user = await resolveOptionalUser(req);
       if (!canManage(user, row)) throw notFound('封面不存在');
     }
@@ -932,7 +932,7 @@ router.get('/assets/:id/files/:fileId', async (req, res, next) => {
   try {
     const row = await one('SELECT * FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
     if (!row) throw notFound('资源不存在');
-    if (row.status !== 'approved') {
+    if (row.status !== 'approved' || row.hidden_at) {
       const user = await resolveOptionalUser(req);
       if (!canManage(user, row)) throw notFound('资源不存在');
     }
@@ -977,9 +977,9 @@ async function trackDownload(req, assetRow) {
 
 router.post('/assets/:id/downloads', async (req, res, next) => {
   try {
-    const row = await one('SELECT id, status, author_id FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
+    const row = await one('SELECT id, status, author_id, hidden_at FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
     if (!row) throw notFound('资源不存在');
-    if (row.status !== 'approved') {
+    if (row.status !== 'approved' || row.hidden_at) {
       const user = await resolveOptionalUser(req);
       if (!canManage(user, row)) throw notFound('资源不存在');
     }
@@ -995,7 +995,7 @@ router.get('/assets/:id/download', async (req, res, next) => {
   try {
     const row = await one('SELECT * FROM assets WHERE id = ? LIMIT 1', [req.params.id]);
     if (!row) throw notFound('资源不存在');
-    if (row.status !== 'approved') {
+    if (row.status !== 'approved' || row.hidden_at) {
       const user = await resolveOptionalUser(req);
       if (!canManage(user, row)) throw notFound('资源不存在');
     }
