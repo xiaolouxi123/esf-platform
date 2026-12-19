@@ -2,10 +2,12 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-17T01:07:43+08:00
+updated: 2026-12-20T01:52:00+08:00
 ---
 
 # 线上现状（2026-12-05）
+
+> 2026-12-20 01:52 · **0.6.69 与四条线收口归档**：线上仍 0.6.72（`v0.6.72`=`de2a5b5`，12-17 发布）；0.6.69（21 条更新：交互与隐患 5、找回密码 4、组件 2、界面打磨 9、架构 1）于 12-15 上线，随后被 0.6.70（坏包，已下架）/0.6.71/0.6.72 取代，不再需要合或再发；四条线分支与架构线 `feat/auto-20261210-db9dd32d` 已并入 main、相对 main 未合并提交 0；两个 bug 的修复 `29bea9f` 在 v0.6.72 里、不在 v0.6.68 里；审核版 ESF平台-审核版（标 0.6.71 / 14c2d03）已移入 `ESF审核版\归档-0.6.71-2026-12-17\` 留档，已被 0.6.72 取代。详见 [[decision/wrap-up-0-6-69-2026-12-20]]。
 
 > 2026-12-17 01:10 · **0.6.72 已发布（commit `de2a5b5`，tag `v0.6.72`）**：快速匹配双方都准备后大厅按同一份共享控制器 3→2→1 自动进入，切到排位页或回来不重启、不重复 `launch.join`（calls=1）；自动进入失败会停下并显示具体原因 +「进入比赛」重试。服务端 059 把 `ranked_mode_profiles.mode` collation 对齐全库，修复「退出对局（判负）/结算 500」和卡局 900010（已按 yun 认负结算：1v1 yun→840、XiaoMi→1010）；错误反馈链路带 status/code 且中文业务原因原样显示（contextBridge 改抛 plain object），`lobby-join-denied` 实拍见具体约战锁场理由；p4 成员资料关闭按钮 `z-index:3`，elementFromPoint 命中。资源库封面画报流/格斗图鉴和键盘焦点/读屏提示均随此版上线。门禁：client 55/55、server 204/204；`latest.yml` 0.6.72、安装包 132,930,684 B、sha512 `LZY2zjbAC2ceOhMyr5xD70WSZqrh7Zx9tdlHrEldYAV9MMbpKAAjYqGX/YPBJv3oXKFo8NTKF8i0xSlefL1hiA==`；/api/config latest=0.6.72、公告 162 字；公网 exe HEAD 200、Range 206/100；服务端 bundle 230,733 B/sha256 `419d5b39…` 已部署，API uptime 重新计数。发布脚本在备份 `C:\esf\server\scripts\_joblast.js` 时遇文件占用（Compress-Archive）退出码1，但远程已完成部署/迁移/重启，事后已手工补验所有公网端点。该次 pre-0.6.72 备份未生成；事后已补 `release.ps1` 备份容错（暂存副本排除旧 `_joblast.js`、`Compress-Archive -ErrorAction Stop` + 3 次重试、失败即 throw 在停 API 前中止，远程脚本块也设 Stop）。
 
