@@ -2,10 +2,12 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-20T01:52:00+08:00
+updated: 2026-12-20T03:35:00+08:00
 ---
 
 # 线上现状（2026-12-05）
+
+> 2026-12-20 03:35 · **0.6.73 已发布（commit `c993bb4`，tag `v0.6.73`）**：资源库补全（`AssetCover` 真实封面优先 + 分类兜底海报、统一 `ResourceGallery` 画廊、详情评论分页/评分/举报、作者发布新版本/编辑/下架/删除）；服务端 `server/src/routes/assets.js` 列表统计排除已下架资源，封面/文件/下载/下载计数对 hidden 非管理员 404。门禁：client 55/55、server 204/204（本地 3307 开发库副本）、lint/build/check-versions 12 PASS；正式安装包 133,306,563 B、sha512 `HvvbPW/iioZCZRSO5puZunjWwfsJMnF6cEV3BOS1o5vxzonYzzVdcrY45zNid2R4coZ9ch6/KHCEV8fypCXydQ==`（与 latest.yml 一致），app.asar 验真 version=0.6.73 / review=false、含 `game-window-probe.cjs`、无 design-viewer/scripts；差量 0.6.72→0.6.73 需下 11.14 MB，拼装 sha512 一致；公网 latest.yml 0.6.73、exe HEAD 200、Range 206/100、`/api/config` latest=0.6.73 公告 230 字与本地一致；服务端 bundle 231,613 B / sha256 `dadeb43e…` 已部署并 migrate（58 表/4 服），备份容错加固 465a0dd 首次真实发布验证通过（备份退出码 0）；API 停服 9s + 客户端重启 2s；发布记录 `r-20261220-032823-0.6.73-7bb`。详见 [[decision/release-0-6-73-asset-library-2026-12-20]]。
 
 > 2026-12-20 01:52 · **0.6.69 与四条线收口归档**：线上仍 0.6.72（`v0.6.72`=`de2a5b5`，12-17 发布）；0.6.69（21 条更新：交互与隐患 5、找回密码 4、组件 2、界面打磨 9、架构 1）于 12-15 上线，随后被 0.6.70（坏包，已下架）/0.6.71/0.6.72 取代，不再需要合或再发；四条线分支与架构线 `feat/auto-20261210-db9dd32d` 已并入 main、相对 main 未合并提交 0；两个 bug 的修复 `29bea9f` 在 v0.6.72 里、不在 v0.6.68 里；审核版 ESF平台-审核版（标 0.6.71 / 14c2d03）已移入 `ESF审核版\归档-0.6.71-2026-12-17\` 留档，已被 0.6.72 取代。详见 [[decision/wrap-up-0-6-69-2026-12-20]]。
 
@@ -23,6 +25,6 @@ updated: 2026-12-20T01:52:00+08:00
 > **注意**：已更到 0.6.70 且打不开的用户必须手动下载 0.6.71 安装包覆盖安装（坏包无法启动到自动更新）。其他用户等更新源即可。
 
 ## 版本
-- 线上客户端 / 更新源：0.6.72（tag `v0.6.72` → `de2a5b5`；发布记录补充提交 465a0dd）
-- 历史：0.6.71=d937daa；0.6.70=3d4fe8c（坏包，tag 保留，下架 latest）；0.6.69=9c03f0f
+- 线上客户端 / 更新源：0.6.73（tag `v0.6.73` → `c993bb4`）
+- 历史：0.6.72=de2a5b5；0.6.71=d937daa；0.6.70=3d4fe8c（坏包，tag 保留，下架 latest）；0.6.69=9c03f0f
 - 2026-12-16 00:22 P1/P2：server 全量 **203/203 pass**（修 api.test.js server_status 种子）；client **44/44 pass**（新增 release-whitelist 回归）；docs/REVIEW-WORKFLOW.md + design/rank-system-2026-12/ 已归档。

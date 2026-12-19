@@ -1,6 +1,6 @@
 # 资源库真实封面（换掉占位圆环）· 第一轮盘点与候选（2026-12-20）
 
-> 状态：**第二轮已按用户拍板的 A+B 组合落地为唯一审核版，待用户一次性确认**（不发布、不推送、不合并 main、不改版本号）。改动只在工作树分支 `feat/auto-20261220-3ce9b94f`（HEAD `8c879b8` 为基线，改动尚未提交；main 仍 `1cd7f12` 未动）。第一轮盘点保留在 §1–§6 作为背景，本轮落地与验证见 §7。
+> 状态：**已随 0.6.73 发布上线（2026-12-20，tag `v0.6.73` → `c993bb4`）**；审核版 `ESF平台-审核版`（0.6.72）保留为验收留档。发布证据见 `docs/kb/decision/release-0-6-73-asset-library-2026-12-20.md`；第一轮盘点保留在 §1–§6 作为背景，本轮落地与验证见 §7。
 > 预览入口：`design/asset-covers-2026-12-20/preview.html`（浏览器直接打开）
 > 预览图：`design/asset-covers-2026-12-20/preview-00-current.png`、`preview-A-real-assets.png`、`preview-B-capture-spec.png`、`preview-C-editorial-poster.png`
 

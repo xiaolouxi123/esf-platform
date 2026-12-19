@@ -2,12 +2,13 @@
 title: 变更日志
 category: log
 tags: [log]
-updated: 2026-12-20T01:52:00+08:00
+updated: 2026-12-20T03:35:00+08:00
 ---
 
 # 变更日志
 
 新在上。一行一条：日期 · 改了什么 · 依据。
+- 2026-12-20 · **0.6.73 发布上线（`c993bb4` / `v0.6.73`）**：资源库补全（封面兜底、统一画廊、详情/评论分页/作者管理）；服务端 hidden 过滤随版本上线。门禁：client 55/55、server 204/204（本地 3307 开发库副本）、lint/build/check-versions 12 PASS；正式安装包 133,306,563 B、sha512 `HvvbPW/iioZCZRSO5puZunjWwfsJMnF6cEV3BOS1o5vxzonYzzVdcrY45zNid2R4coZ9ch6/KHCEV8fypCXydQ==`，app.asar version=0.6.73/review=false、含 game-window-probe.cjs；差量 0.6.72→0.6.73 需下 11.14 MB；公网 latest.yml 0.6.73、HEAD 200、Range 206/100、/api/config latest=0.6.73 公告 230 字；服务端 bundle 231,613 B/sha256 `dadeb43e…` 已部署（备份容错加固 465a0dd 首次真实发布验证通过，停服 9s），客户端更新成功（重启 2s）；发布记录 `r-20261220-032823-0.6.73-7bb`；KB 现状与索引已更新。
 - 2026-12-20 · **0.6.69 与四条线收口归档（本地提交，不推送、不打 tag、不发版）**：线上仍 0.6.72（`v0.6.72`=`de2a5b5`，12-17 发布）；0.6.69（21 条：交互与隐患 5 / 找回密码 4 / 组件 2 / 界面打磨 9 / 架构 1）12-15 上线后已被 0.6.70（坏包，已下架）/0.6.71（紧急恢复）/0.6.72 取代，不再合、再发；四条线 `feat/ui-polish-20261212`、`feat/auto-20261209-043a2bbb`、`feat/auto-20261212-35646dea`、`feat/leibox-wait-upload` 与架构线 `feat/auto-20261210-db9dd32d` 均已并入 main、未合并提交 0（合并 f7f258d/06f1399/a8feb96/f4b8414/122483f，整合 212d7ff）；`29bea9f` 在 v0.6.72 里、不在 v0.6.68 里；12-16 五项设计/文档（.impeccable/design.json、DESIGN.md、critique、design/lobby-match-first-2026-12/、docs/HANDOFF-2026-12-16.md）单独归档提交，不进任何发版包；审核版 ESF平台-审核版（标 0.6.71/14c2d03，414.93 MB/779 文件）整体移入 `ESF审核版\归档-0.6.71-2026-12-17\`，已被线上 0.6.72 取代。详见 [[decision/wrap-up-0-6-69-2026-12-20]]。
 - 2026-12-17 · **0.6.72 发布上线（`de2a5b5` / `v0.6.72`）**：快速匹配 allReady 自动入场由共享 `rankedAutoEntry` 单一控制器保证一次性（Lobby ↔ 排位切页不重启不重复）；059 collation 热修让认负结算恢复；错误反馈保留中文业务原因并带 status/code；p4 成员资料关闭热区修复；资源库封面画报流/格斗图鉴、键盘焦点与读屏错误提示一并上线。client 55/55、server 204/204；公网 latest.yml 0.6.72、安装包 132,930,684 B、config latest=0.6.72 公告162字、Range 206/100、server bundle sha `419d5b39…` 已部署；已清理临时凭据和本地 DB。发布脚本在备份 `_joblast.js` 时被文件占用导致退出码1（部署已成功，事后手工补验；pre-0.6.72 的 zip 备份未生成）。随后补 `release.ps1` 备份容错并过 parser 与 release-whitelist 测试。
 - 2026-12-17 · **实测匹配卡局修复（m10156，本地候选；线上仍0.6.71，未commit/push/deploy）**：新增 `src/lib/rankedAutoEntry.js` + `useRankedAutoEntry.js` 共享一次入场状态机（3秒计数→entering→entered/failed，按match id防重复，claimManual接管，cancel只停计数，失败不自动重试）；Lobby/RankedPage 共用；Lobby allReady 自动进、跨页2→1不重启，实探 calls1/返回后仍1，失败内联+toast具体文案；`tests/ranked-auto-entry.test.cjs` 6 tests；1366/1180实拍。服务端059 collation已热修+已解除900010，`server/sql/059_ranked_mode_collation.sql`+`server/test/ranked-collation.test.js` 复现1267后转0900 CALL settle成功。错误链路：main handle回传status、preload `call()`改抛plain object（contextBridge复制Error会丢code/status，实测keys=[]）、errorText中文业务原因优先、server ranked.fail仅中文业务句400；`tests/error-feedback.test.cjs` 3 tests + `lobby-join-denied` 实拍具体锁场理由。p4 `.member-card-close{z-index:3}` 实测elementFromPoint命中按钮、click关闭。门禁：client 55/55、server 204/204、lint/build/check:fonts0/0/check:release-log PASS、Impeccable detect[]、git diff --check0。
