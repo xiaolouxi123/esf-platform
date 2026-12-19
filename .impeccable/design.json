@@ -1,612 +1,879 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T10:40:24.319Z",
-  "title": "Design System: ESF 平台",
+  "generatedAt": "2026-12-15T19:37:24.470Z",
+  "title": "ESF 平台 — Design System",
   "extensions": {
     "colorMeta": {
-      "night-stage": {
+      "stage": {
         "role": "neutral",
-        "displayName": "舞台底",
-        "canonical": "#0b0e14",
-        "purpose": "窗口底与背景遮罩基色。",
+        "displayName": "深场黑 Obsidian Stage",
+        "canonical": "#07090d",
+        "purpose": "舞台背景与窗口最底",
         "tonalRamp": [
-          "#0a0d13",
-          "#24272d",
-          "#40434a",
-          "#5e6268",
-          "#7f8288",
-          "#a1a4aa",
-          "#c4c7cd",
-          "#e8ebf1"
+          "oklch(16% 0.0097 261.8)",
+          "oklch(27% 0.0097 261.8)",
+          "oklch(38% 0.0097 261.8)",
+          "oklch(49% 0.0097 261.8)",
+          "oklch(60% 0.0097 261.8)",
+          "oklch(71% 0.0097 261.8)",
+          "oklch(82% 0.0097 261.8)",
+          "oklch(94% 0.0097 261.8)"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "夜场底 Night Ground",
+        "canonical": "#0b0e14",
+        "purpose": "无背景时的窗体底",
+        "tonalRamp": [
+          "oklch(16% 0.0136 264.1)",
+          "oklch(27% 0.0136 264.1)",
+          "oklch(38% 0.0136 264.1)",
+          "oklch(49% 0.0136 264.1)",
+          "oklch(60% 0.0136 264.1)",
+          "oklch(71% 0.0136 264.1)",
+          "oklch(82% 0.0136 264.1)",
+          "oklch(94% 0.0136 264.1)"
         ]
       },
       "night-raised": {
         "role": "neutral",
-        "displayName": "抬升面",
+        "displayName": "抬升夜面 Raised Night",
         "canonical": "#121722",
-        "purpose": "侧栏、常驻面板、玻璃面板底色。",
+        "purpose": "抬升层与输入底",
         "tonalRamp": [
-          "#090d17",
-          "#212732",
-          "#3e434f",
-          "#5c626d",
-          "#7d828d",
-          "#9fa4af",
-          "#c2c7d1",
-          "#e7ebf5"
+          "oklch(16% 0.0234 265.5)",
+          "oklch(27% 0.0234 265.5)",
+          "oklch(38% 0.0234 265.5)",
+          "oklch(49% 0.0234 265.5)",
+          "oklch(60% 0.0234 265.5)",
+          "oklch(71% 0.0234 265.5)",
+          "oklch(82% 0.0234 265.5)",
+          "oklch(94% 0.0234 265.5)"
         ]
       },
       "night-float": {
         "role": "neutral",
-        "displayName": "悬浮面",
+        "displayName": "悬浮夜面 Floating Night",
         "canonical": "#1a2130",
-        "purpose": "卡片、弹窗、选中行。",
+        "purpose": "玻璃卡片与列表浮面",
         "tonalRamp": [
-          "#070d1a",
-          "#202736",
-          "#3c4353",
-          "#5a6271",
-          "#7b8291",
-          "#9da4b2",
-          "#c0c7d5",
-          "#e5ebf8"
+          "oklch(16% 0.0305 264.9)",
+          "oklch(27% 0.0305 264.9)",
+          "oklch(38% 0.0305 264.9)",
+          "oklch(49% 0.0305 264.9)",
+          "oklch(60% 0.0305 264.9)",
+          "oklch(71% 0.0305 264.9)",
+          "oklch(82% 0.0305 264.9)",
+          "oklch(94% 0.0305 264.9)"
         ]
       },
       "night-sunken": {
         "role": "neutral",
-        "displayName": "凹陷面",
+        "displayName": "凹槽墨 Sunken Slot",
         "canonical": "#222a3a",
-        "purpose": "输入内嵌区、进度槽。",
+        "purpose": "凹槽与轨道底",
         "tonalRamp": [
-          "#070d1a",
-          "#1f2736",
-          "#3b4354",
-          "#596272",
-          "#7a8292",
-          "#9ca4b3",
-          "#c0c7d6",
-          "#e4ebf9"
+          "oklch(16% 0.0317 263.9)",
+          "oklch(27% 0.0317 263.9)",
+          "oklch(38% 0.0317 263.9)",
+          "oklch(49% 0.0317 263.9)",
+          "oklch(60% 0.0317 263.9)",
+          "oklch(71% 0.0317 263.9)",
+          "oklch(82% 0.0317 263.9)",
+          "oklch(94% 0.0317 263.9)"
         ]
       },
-      "stage-ink": {
+      "ink": {
         "role": "neutral",
-        "displayName": "舞台墨",
-        "canonical": "#1c0f03",
-        "purpose": "橙底上的深色标签文字，主按钮专用。",
+        "displayName": "亮面字 Bright Ink",
+        "canonical": "#f2f4f8",
+        "purpose": "主文字、可操作文本",
         "tonalRamp": [
-          "#160a01",
-          "#312416",
-          "#4e4033",
-          "#6d5f52",
-          "#8d7f72",
-          "#aea195",
-          "#d1c4b9",
-          "#f4e9de"
+          "oklch(16% 0.0058 264.5)",
+          "oklch(27% 0.0058 264.5)",
+          "oklch(38% 0.0058 264.5)",
+          "oklch(49% 0.0058 264.5)",
+          "oklch(60% 0.0058 264.5)",
+          "oklch(71% 0.0058 264.5)",
+          "oklch(82% 0.0058 264.5)",
+          "oklch(94% 0.0058 264.5)"
         ]
       },
-      "text-bright": {
+      "ink-2": {
         "role": "neutral",
-        "displayName": "正文白",
-        "canonical": "#eef1f7",
-        "purpose": "标题与正文最高对比色。",
+        "displayName": "次面字 Mist Ink",
+        "canonical": "#bcc3d1",
+        "purpose": "次文字与未选中标签",
         "tonalRamp": [
-          "#0c0d0f",
-          "#252729",
-          "#414346",
-          "#606265",
-          "#808286",
-          "#a1a4a9",
-          "#c4c7cc",
-          "#e8ebf1"
+          "oklch(16% 0.0211 264.5)",
+          "oklch(27% 0.0211 264.5)",
+          "oklch(38% 0.0211 264.5)",
+          "oklch(49% 0.0211 264.5)",
+          "oklch(60% 0.0211 264.5)",
+          "oklch(71% 0.0211 264.5)",
+          "oklch(82% 0.0211 264.5)",
+          "oklch(94% 0.0211 264.5)"
         ]
       },
-      "text-muted": {
+      "ink-3": {
         "role": "neutral",
-        "displayName": "次级灰",
-        "canonical": "#a4adc2",
-        "purpose": "说明文字、列表次信息。",
+        "displayName": "弱面字 Dim Ink",
+        "canonical": "#8d95a7",
+        "purpose": "辅助说明、占位、眉标",
         "tonalRamp": [
-          "#090d17",
-          "#222733",
-          "#3d4351",
-          "#5b6172",
-          "#7a8294",
-          "#9ba4b8",
-          "#bec7db",
-          "#e3ebff"
-        ]
-      },
-      "text-dim": {
-        "role": "neutral",
-        "displayName": "弱信息灰",
-        "canonical": "#7a8399",
-        "purpose": "时间、路径、元信息。",
-        "tonalRamp": [
-          "#080d19",
-          "#212635",
-          "#3c4354",
-          "#596175",
-          "#798298",
-          "#9ba4b9",
-          "#bec7dc",
-          "#e3ebff"
+          "oklch(16% 0.0282 266.5)",
+          "oklch(27% 0.0282 266.5)",
+          "oklch(38% 0.0282 266.5)",
+          "oklch(49% 0.0282 266.5)",
+          "oklch(60% 0.0282 266.5)",
+          "oklch(71% 0.0282 266.5)",
+          "oklch(82% 0.0282 266.5)",
+          "oklch(94% 0.0282 266.5)"
         ]
       },
       "amber-action": {
         "role": "primary",
-        "displayName": "琥珀行动",
+        "displayName": "熔金行动 Amber Action",
         "canonical": "#ff8a1f",
-        "purpose": "唯一行动色：主按钮、选中、关键数字。",
+        "purpose": "主按钮底、当前导航 Tab",
         "tonalRamp": [
-          "#2d0000",
-          "#510200",
-          "#772400",
-          "#9f4200",
-          "#c86100",
-          "#f38111",
-          "#ffa64d",
-          "#ffcd7e"
+          "oklch(16% 0.1758 55.4)",
+          "oklch(27% 0.1758 55.4)",
+          "oklch(38% 0.1758 55.4)",
+          "oklch(49% 0.1758 55.4)",
+          "oklch(60% 0.1758 55.4)",
+          "oklch(71% 0.1758 55.4)",
+          "oklch(82% 0.1758 55.4)",
+          "oklch(94% 0.1758 55.4)"
         ]
       },
-      "amber-ember": {
+      "ember": {
         "role": "primary",
-        "displayName": "熔岩橙",
+        "displayName": "火山余烬 Ember",
         "canonical": "#ff5d1f",
-        "purpose": "主按钮渐变终点、品牌标、外发光基色。",
+        "purpose": "主动作渐变末端与徽章火核",
         "tonalRamp": [
-          "#360000",
-          "#5e0000",
-          "#870000",
-          "#b22400",
-          "#de4600",
-          "#ff6931",
-          "#ff9462",
-          "#ffbd8e"
+          "oklch(16% 0.2083 38.5)",
+          "oklch(27% 0.2083 38.5)",
+          "oklch(38% 0.2083 38.5)",
+          "oklch(49% 0.2083 38.5)",
+          "oklch(60% 0.2083 38.5)",
+          "oklch(71% 0.2083 38.5)",
+          "oklch(82% 0.2083 38.5)",
+          "oklch(94% 0.2083 38.5)"
+        ]
+      },
+      "amber-mid": {
+        "role": "primary",
+        "displayName": "暖金中光 Golden Mid",
+        "canonical": "#ff9c33",
+        "purpose": "暖色玻璃中段",
+        "tonalRamp": [
+          "oklch(16% 0.1618 61.9)",
+          "oklch(27% 0.1618 61.9)",
+          "oklch(38% 0.1618 61.9)",
+          "oklch(49% 0.1618 61.9)",
+          "oklch(60% 0.1618 61.9)",
+          "oklch(71% 0.1618 61.9)",
+          "oklch(82% 0.1618 61.9)",
+          "oklch(94% 0.1618 61.9)"
+        ]
+      },
+      "amber-glint": {
+        "role": "primary",
+        "displayName": "暖金高光 Amber Glint",
+        "canonical": "#ffd18f",
+        "purpose": "暖玻璃顶部高光",
+        "tonalRamp": [
+          "oklch(16% 0.0979 75.9)",
+          "oklch(27% 0.0979 75.9)",
+          "oklch(38% 0.0979 75.9)",
+          "oklch(49% 0.0979 75.9)",
+          "oklch(60% 0.0979 75.9)",
+          "oklch(71% 0.0979 75.9)",
+          "oklch(82% 0.0979 75.9)",
+          "oklch(94% 0.0979 75.9)"
         ]
       },
       "amber-bright": {
         "role": "primary",
-        "displayName": "亮琥珀",
+        "displayName": "亮琥珀 Amber Bright / 所有者橙",
         "canonical": "#ff9e45",
-        "purpose": "橙色元素的悬停提亮。",
+        "purpose": "悬停高亮、所有者色",
         "tonalRamp": [
-          "#280000",
-          "#4a1000",
-          "#6f2e00",
-          "#954b00",
-          "#bd6a0e",
-          "#e68a33",
-          "#ffad59",
-          "#ffd487"
+          "oklch(16% 0.1534 59.7)",
+          "oklch(27% 0.1534 59.7)",
+          "oklch(38% 0.1534 59.7)",
+          "oklch(49% 0.1534 59.7)",
+          "oklch(60% 0.1534 59.7)",
+          "oklch(71% 0.1534 59.7)",
+          "oklch(82% 0.1534 59.7)",
+          "oklch(94% 0.1534 59.7)"
         ]
       },
-      "amber-soft-text": {
-        "role": "primary",
-        "displayName": "暖沙",
-        "canonical": "#ffd9b0",
-        "purpose": "橙色浅底上的文字。",
+      "stage-ink": {
+        "role": "neutral",
+        "displayName": "舞台墨 Stage Ink",
+        "canonical": "#1c0f03",
+        "purpose": "琥珀主按钮上的深色字",
         "tonalRamp": [
-          "#180900",
-          "#35220c",
-          "#543e26",
-          "#765c40",
-          "#997c5d",
-          "#bd9d7a",
-          "#e3c099",
-          "#ffe4bb"
+          "oklch(16% 0.0327 65.9)",
+          "oklch(27% 0.0327 65.9)",
+          "oklch(38% 0.0327 65.9)",
+          "oklch(49% 0.0327 65.9)",
+          "oklch(60% 0.0327 65.9)",
+          "oklch(71% 0.0327 65.9)",
+          "oklch(82% 0.0327 65.9)",
+          "oklch(94% 0.0327 65.9)"
         ]
       },
-      "ki-cyan": {
-        "role": "tertiary",
-        "displayName": "气蓝",
-        "canonical": "#3fd0ff",
-        "purpose": "信息态与观战/在线等辅助状态。",
-        "tonalRamp": [
-          "#001128",
-          "#002e49",
-          "#004d6c",
-          "#006e91",
-          "#0090b7",
-          "#22b4e0",
-          "#4ed9ff",
-          "#83fdff"
-        ]
-      },
-      "oni-green": {
+      "success": {
         "role": "secondary",
-        "displayName": "鬼绿",
+        "displayName": "元气绿 Ki Green",
         "canonical": "#3ddc97",
-        "purpose": "成功态、在线点。",
+        "purpose": "成功、已连接、可开始",
         "tonalRamp": [
-          "#001800",
-          "#00360f",
-          "#005629",
-          "#007845",
-          "#009b62",
-          "#20c180",
-          "#50e6a2",
-          "#85ffc8"
+          "oklch(16% 0.1636 159.7)",
+          "oklch(27% 0.1636 159.7)",
+          "oklch(38% 0.1636 159.7)",
+          "oklch(49% 0.1636 159.7)",
+          "oklch(60% 0.1636 159.7)",
+          "oklch(71% 0.1636 159.7)",
+          "oklch(82% 0.1636 159.7)",
+          "oklch(94% 0.1636 159.7)"
         ]
       },
-      "danger-red": {
+      "danger": {
         "role": "secondary",
-        "displayName": "危险红",
+        "displayName": "警戒红 Danger Red",
         "canonical": "#ff5f6d",
-        "purpose": "错误、失败、封禁。",
+        "purpose": "错误、危险、不可逆",
         "tonalRamp": [
-          "#340000",
-          "#5b0005",
-          "#84001e",
-          "#ae2439",
-          "#da4555",
-          "#ff6773",
-          "#ff9199",
-          "#ffbabf"
+          "oklch(16% 0.1942 18.6)",
+          "oklch(27% 0.1942 18.6)",
+          "oklch(38% 0.1942 18.6)",
+          "oklch(49% 0.1942 18.6)",
+          "oklch(60% 0.1942 18.6)",
+          "oklch(71% 0.1942 18.6)",
+          "oklch(82% 0.1942 18.6)",
+          "oklch(94% 0.1942 18.6)"
         ]
       },
-      "warn-gold": {
+      "warning": {
         "role": "secondary",
-        "displayName": "警戒金",
+        "displayName": "警示金 Warning Gold",
         "canonical": "#ffc861",
-        "purpose": "警告与待处理。",
+        "purpose": "待处理与升级提醒",
         "tonalRamp": [
-          "#1e0500",
-          "#3d1f00",
-          "#5e3b00",
-          "#805a00",
-          "#a5791c",
-          "#cb9b3c",
-          "#f3bd58",
-          "#ffe281"
+          "oklch(16% 0.1349 81.0)",
+          "oklch(27% 0.1349 81.0)",
+          "oklch(38% 0.1349 81.0)",
+          "oklch(49% 0.1349 81.0)",
+          "oklch(60% 0.1349 81.0)",
+          "oklch(71% 0.1349 81.0)",
+          "oklch(82% 0.1349 81.0)",
+          "oklch(94% 0.1349 81.0)"
         ]
       },
-      "role-owner": {
+      "info": {
         "role": "secondary",
-        "displayName": "所有者橙",
-        "canonical": "#ff9e45",
-        "purpose": "所有者角色点与徽章。",
+        "displayName": "气功青 Ki Cyan",
+        "canonical": "#3fd0ff",
+        "purpose": "链接、信息与辅助确认",
         "tonalRamp": [
-          "#280000",
-          "#4a1000",
-          "#6f2e00",
-          "#954b00",
-          "#bd6a0e",
-          "#e68a33",
-          "#ffad59",
-          "#ffd487"
+          "oklch(16% 0.1353 224.6)",
+          "oklch(27% 0.1353 224.6)",
+          "oklch(38% 0.1353 224.6)",
+          "oklch(49% 0.1353 224.6)",
+          "oklch(60% 0.1353 224.6)",
+          "oklch(71% 0.1353 224.6)",
+          "oklch(82% 0.1353 224.6)",
+          "oklch(94% 0.1353 224.6)"
         ]
       },
       "role-admin": {
         "role": "secondary",
-        "displayName": "管理员红",
+        "displayName": "管理员红 Admin Rose",
         "canonical": "#ff7385",
-        "purpose": "管理员角色点与徽章。",
+        "purpose": "管理员身份色",
         "tonalRamp": [
-          "#2f0001",
-          "#550012",
-          "#7c122b",
-          "#a53346",
-          "#cf5164",
-          "#fb7082",
-          "#ff97a6",
-          "#ffbfcc"
+          "oklch(16% 0.1708 14.5)",
+          "oklch(27% 0.1708 14.5)",
+          "oklch(38% 0.1708 14.5)",
+          "oklch(49% 0.1708 14.5)",
+          "oklch(60% 0.1708 14.5)",
+          "oklch(71% 0.1708 14.5)",
+          "oklch(82% 0.1708 14.5)",
+          "oklch(94% 0.1708 14.5)"
         ]
       },
       "role-ops": {
         "role": "secondary",
-        "displayName": "运营蓝",
+        "displayName": "运营蓝 Ops Azure",
         "canonical": "#58d9ff",
-        "purpose": "运营角色点与徽章。",
+        "purpose": "运营身份色",
         "tonalRamp": [
-          "#001224",
-          "#002e44",
-          "#004d66",
-          "#006e8a",
-          "#0e90af",
-          "#38b4d6",
-          "#58d9ff",
-          "#8afdff"
+          "oklch(16% 0.1236 220.8)",
+          "oklch(27% 0.1236 220.8)",
+          "oklch(38% 0.1236 220.8)",
+          "oklch(49% 0.1236 220.8)",
+          "oklch(60% 0.1236 220.8)",
+          "oklch(71% 0.1236 220.8)",
+          "oklch(82% 0.1236 220.8)",
+          "oklch(94% 0.1236 220.8)"
         ]
       },
       "role-creator": {
         "role": "secondary",
-        "displayName": "作者紫",
+        "displayName": "作者紫 Creator Violet",
         "canonical": "#b79dff",
-        "purpose": "作者角色点与徽章。",
+        "purpose": "作者身份色",
         "tonalRamp": [
-          "#130030",
-          "#2c1752",
-          "#493477",
-          "#67519e",
-          "#8870c6",
-          "#aa91f0",
-          "#cdb5ff",
-          "#f1daff"
+          "oklch(16% 0.1397 295.1)",
+          "oklch(27% 0.1397 295.1)",
+          "oklch(38% 0.1397 295.1)",
+          "oklch(49% 0.1397 295.1)",
+          "oklch(60% 0.1397 295.1)",
+          "oklch(71% 0.1397 295.1)",
+          "oklch(82% 0.1397 295.1)",
+          "oklch(94% 0.1397 295.1)"
         ]
       },
-      "mention-red": {
-        "role": "semantic",
-        "displayName": "提及红",
-        "canonical": "#ff4d5e",
+      "role-user": {
+        "role": "secondary",
+        "displayName": "玩家白 User Mist",
+        "canonical": "#d9e1f0",
+        "purpose": "普通玩家身份色",
         "tonalRamp": [
-          "#3a1218",
-          "#5f1a22",
-          "#7d222c",
-          "#9c2b36",
-          "#bb3441",
-          "#d94351",
-          "#f25565",
-          "#ff8a95"
+          "oklch(16% 0.0222 263.2)",
+          "oklch(27% 0.0222 263.2)",
+          "oklch(38% 0.0222 263.2)",
+          "oklch(49% 0.0222 263.2)",
+          "oklch(60% 0.0222 263.2)",
+          "oklch(71% 0.0222 263.2)",
+          "oklch(82% 0.0222 263.2)",
+          "oklch(94% 0.0222 263.2)"
+        ]
+      },
+      "presence-online": {
+        "role": "secondary",
+        "displayName": "在线·翠绿 Presence Online",
+        "canonical": "#52e0a1",
+        "purpose": "在线·翠绿状态光",
+        "tonalRamp": [
+          "oklch(16% 0.1524 160.7)",
+          "oklch(27% 0.1524 160.7)",
+          "oklch(38% 0.1524 160.7)",
+          "oklch(49% 0.1524 160.7)",
+          "oklch(60% 0.1524 160.7)",
+          "oklch(71% 0.1524 160.7)",
+          "oklch(82% 0.1524 160.7)",
+          "oklch(94% 0.1524 160.7)"
+        ]
+      },
+      "presence-focus": {
+        "role": "secondary",
+        "displayName": "专注·琥珀 Presence Focus",
+        "canonical": "#ffbc57",
+        "purpose": "专注·琥珀准星",
+        "tonalRamp": [
+          "oklch(16% 0.1393 74.9)",
+          "oklch(27% 0.1393 74.9)",
+          "oklch(38% 0.1393 74.9)",
+          "oklch(49% 0.1393 74.9)",
+          "oklch(60% 0.1393 74.9)",
+          "oklch(71% 0.1393 74.9)",
+          "oklch(82% 0.1393 74.9)",
+          "oklch(94% 0.1393 74.9)"
+        ]
+      },
+      "presence-dnd": {
+        "role": "secondary",
+        "displayName": "请勿打扰·玫红 Presence DND",
+        "canonical": "#ff6a73",
+        "purpose": "请勿打扰·玫红封印",
+        "tonalRamp": [
+          "oklch(16% 0.1817 19.4)",
+          "oklch(27% 0.1817 19.4)",
+          "oklch(38% 0.1817 19.4)",
+          "oklch(49% 0.1817 19.4)",
+          "oklch(60% 0.1817 19.4)",
+          "oklch(71% 0.1817 19.4)",
+          "oklch(82% 0.1817 19.4)",
+          "oklch(94% 0.1817 19.4)"
+        ]
+      },
+      "tier-villager": {
+        "role": "tertiary",
+        "displayName": "村民·青铜微光",
+        "canonical": "#a87945",
+        "purpose": "村民·青铜微光",
+        "tonalRamp": [
+          "oklch(16% 0.0904 67.5)",
+          "oklch(27% 0.0904 67.5)",
+          "oklch(38% 0.0904 67.5)",
+          "oklch(49% 0.0904 67.5)",
+          "oklch(60% 0.0904 67.5)",
+          "oklch(71% 0.0904 67.5)",
+          "oklch(82% 0.0904 67.5)",
+          "oklch(94% 0.0904 67.5)"
+        ]
+      },
+      "tier-apprentice": {
+        "role": "tertiary",
+        "displayName": "拳王·金铜气旋",
+        "canonical": "#d59a45",
+        "purpose": "拳王·金铜气旋",
+        "tonalRamp": [
+          "oklch(16% 0.1229 73.5)",
+          "oklch(27% 0.1229 73.5)",
+          "oklch(38% 0.1229 73.5)",
+          "oklch(49% 0.1229 73.5)",
+          "oklch(60% 0.1229 73.5)",
+          "oklch(71% 0.1229 73.5)",
+          "oklch(82% 0.1229 73.5)",
+          "oklch(94% 0.1229 73.5)"
+        ]
+      },
+      "tier-fighter": {
+        "role": "tertiary",
+        "displayName": "武者·赤焰气场",
+        "canonical": "#e65d28",
+        "purpose": "武者·赤焰气场",
+        "tonalRamp": [
+          "oklch(16% 0.1820 39.6)",
+          "oklch(27% 0.1820 39.6)",
+          "oklch(38% 0.1820 39.6)",
+          "oklch(49% 0.1820 39.6)",
+          "oklch(60% 0.1820 39.6)",
+          "oklch(71% 0.1820 39.6)",
+          "oklch(82% 0.1820 39.6)",
+          "oklch(94% 0.1820 39.6)"
+        ]
+      },
+      "tier-turtle": {
+        "role": "tertiary",
+        "displayName": "龟仙弟子·蓝色气功",
+        "canonical": "#36a9ff",
+        "purpose": "龟仙弟子·蓝色气功",
+        "tonalRamp": [
+          "oklch(16% 0.1606 245.9)",
+          "oklch(27% 0.1606 245.9)",
+          "oklch(38% 0.1606 245.9)",
+          "oklch(49% 0.1606 245.9)",
+          "oklch(60% 0.1606 245.9)",
+          "oklch(71% 0.1606 245.9)",
+          "oklch(82% 0.1606 245.9)",
+          "oklch(94% 0.1606 245.9)"
+        ]
+      },
+      "tier-crane": {
+        "role": "tertiary",
+        "displayName": "龟仙传人·烈焰强化",
+        "canonical": "#ff6333",
+        "purpose": "龟仙传人·烈焰强化",
+        "tonalRamp": [
+          "oklch(16% 0.1998 37.0)",
+          "oklch(27% 0.1998 37.0)",
+          "oklch(38% 0.1998 37.0)",
+          "oklch(49% 0.1998 37.0)",
+          "oklch(60% 0.1998 37.0)",
+          "oklch(71% 0.1998 37.0)",
+          "oklch(82% 0.1998 37.0)",
+          "oklch(94% 0.1998 37.0)"
+        ]
+      },
+      "tier-super": {
+        "role": "tertiary",
+        "displayName": "超级赛亚人·超赛金焰",
+        "canonical": "#ffd54a",
+        "purpose": "超级赛亚人·超赛金焰",
+        "tonalRamp": [
+          "oklch(16% 0.1570 91.7)",
+          "oklch(27% 0.1570 91.7)",
+          "oklch(38% 0.1570 91.7)",
+          "oklch(49% 0.1570 91.7)",
+          "oklch(60% 0.1570 91.7)",
+          "oklch(71% 0.1570 91.7)",
+          "oklch(82% 0.1570 91.7)",
+          "oklch(94% 0.1570 91.7)"
+        ]
+      },
+      "tier-divine": {
+        "role": "tertiary",
+        "displayName": "神之境·紫色神气",
+        "canonical": "#b66cff",
+        "purpose": "神之境·紫色神气",
+        "tonalRamp": [
+          "oklch(16% 0.2135 304.5)",
+          "oklch(27% 0.2135 304.5)",
+          "oklch(38% 0.2135 304.5)",
+          "oklch(49% 0.2135 304.5)",
+          "oklch(60% 0.2135 304.5)",
+          "oklch(71% 0.2135 304.5)",
+          "oklch(82% 0.2135 304.5)",
+          "oklch(94% 0.2135 304.5)"
+        ]
+      },
+      "tier-kaio": {
+        "role": "tertiary",
+        "displayName": "界王神·苍白神辉",
+        "canonical": "#b9dfff",
+        "purpose": "界王神·苍白神辉",
+        "tonalRamp": [
+          "oklch(16% 0.0597 243.9)",
+          "oklch(27% 0.0597 243.9)",
+          "oklch(38% 0.0597 243.9)",
+          "oklch(49% 0.0597 243.9)",
+          "oklch(60% 0.0597 243.9)",
+          "oklch(71% 0.0597 243.9)",
+          "oklch(82% 0.0597 243.9)",
+          "oklch(94% 0.0597 243.9)"
+        ]
+      },
+      "tier-destroyer": {
+        "role": "tertiary",
+        "displayName": "破坏神·破坏级光环",
+        "canonical": "#f0c56b",
+        "purpose": "破坏神·破坏级光环",
+        "tonalRamp": [
+          "oklch(16% 0.1192 84.2)",
+          "oklch(27% 0.1192 84.2)",
+          "oklch(38% 0.1192 84.2)",
+          "oklch(49% 0.1192 84.2)",
+          "oklch(60% 0.1192 84.2)",
+          "oklch(71% 0.1192 84.2)",
+          "oklch(82% 0.1192 84.2)",
+          "oklch(94% 0.1192 84.2)"
         ]
       }
     },
     "typographyMeta": {
+      "hero": {
+        "displayName": "Hero 宣言",
+        "purpose": "页面最显眼的一句话；窗口顶部开赛台主标题，一屏最多一处。"
+      },
       "display": {
         "displayName": "Display",
-        "purpose": "页面主标题与大数字，一屏最多一处。"
+        "purpose": "大标题与重要层级标题，例：排位竞技场。"
       },
-      "h1": {
+      "score": {
+        "displayName": "Score",
+        "purpose": "段位积分、净胜分等核心数字，读得快比装饰重要。"
+      },
+      "headline": {
         "displayName": "Headline",
-        "purpose": "区块标题，如「对局已找到」。"
+        "purpose": "主要区块标题。"
       },
-      "h2": {
+      "title": {
         "displayName": "Title",
-        "purpose": "卡片标题、弹窗标题、成员分组名。"
+        "purpose": "卡片标题、模态标题、成员分组标题。"
       },
       "body": {
         "displayName": "Body",
-        "purpose": "正文与列表主信息，长文本 65–75 字符宽。"
+        "purpose": "正文、输入与列表主行；中文一行约 65–75 字符宽。"
       },
       "label": {
         "displayName": "Label",
-        "purpose": "表单标签、按钮文字、列表次信息。"
-      },
-      "caption": {
-        "displayName": "Caption",
-        "purpose": "辅助说明、时间、来源。"
+        "purpose": "按钮、导航和表单标签。"
       },
       "micro": {
         "displayName": "Micro",
-        "purpose": "表头、眉标、徽章；大写 + 0.08em 字距，最小可用字号。"
+        "purpose": "状态、眉标与小注；11px 是可读地板。"
       },
       "mono": {
         "displayName": "Mono",
-        "purpose": "IP、端口、版本号、路径与代码。"
+        "purpose": "版本号、路径、哈希与诊断原值。"
       }
     },
     "shadows": [
       {
-        "name": "card",
+        "name": "el-1",
         "value": "0 2px 8px rgba(0,0,0,0.25)",
-        "purpose": "静态卡片与列表行的轻微脱离。"
+        "purpose": "轻微抬起的卡片或分组。"
       },
       {
-        "name": "overlay",
+        "name": "el-2",
         "value": "0 12px 32px rgba(0,0,0,0.35)",
-        "purpose": "抽屉、下拉、悬浮面板。"
+        "purpose": "抽屉、下拉、浮层。"
       },
       {
-        "name": "modal",
-        "value": "0 24px 64px rgba(0,0,0,0.5)",
-        "purpose": "结算弹窗与确认框。"
+        "name": "el-3",
+        "value": "0 24px 64px rgba(0,0,0,0.50)",
+        "purpose": "结算、确认、居中大面板。"
+      },
+      {
+        "name": "soft",
+        "value": "0 18px 48px rgba(0,0,0,0.45)",
+        "purpose": "大型表面通用柔影。"
       },
       {
         "name": "action-glow",
         "value": "0 0 0 1px rgba(255,138,31,0.35), 0 8px 24px rgba(255,138,31,0.18)",
-        "purpose": "仅主按钮、品牌标、当前焦点。"
+        "purpose": "只给主行动或当前段位高亮，不做 focus。"
+      },
+      {
+        "name": "tactile-rest",
+        "value": "inset 0 1px 0 rgba(255,255,255,.24), inset 0 -2px 0 rgba(0,0,0,.25), 0 3px 0 rgba(0,0,0,.36), 0 6px 13px rgba(0,0,0,.22)",
+        "purpose": "键帽静止：顶高光、内底影、3px 实体脚。"
+      },
+      {
+        "name": "tactile-hover",
+        "value": "inset 0 1px 0 rgba(255,255,255,.30), inset 0 -2px 0 rgba(0,0,0,.25), 0 1px 0 rgba(0,0,0,.36), 0 4px 10px rgba(0,0,0,.20)",
+        "purpose": "悬停时稍微上浮；位移约 1px。"
+      },
+      {
+        "name": "tactile-active",
+        "value": "inset 0 2px 6px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.13), 0 1px 0 rgba(0,0,0,.24)",
+        "purpose": "按下：实体脚收回，translateY(2px) scale(.975)。"
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 1px rgba(255,255,255,.45)",
+        "purpose": "键盘焦点是白描边；实色按钮用黑内环加白外环。"
       }
     ],
     "motion": [
       {
-        "name": "dur-hover",
+        "name": "dur-feedback",
         "value": "120ms",
-        "purpose": "悬停、按压、颜色切换。"
-      },
-      {
-        "name": "dur-press",
-        "value": "90ms",
-        "purpose": "按下反馈。"
+        "purpose": "hover / press / 颜色切换。"
       },
       {
         "name": "dur-panel",
-        "value": "180ms",
-        "purpose": "抽屉、面板、折叠。"
+        "value": "220ms",
+        "purpose": "抽屉、下拉、折叠与一般面板。"
+      },
+      {
+        "name": "dur-enter",
+        "value": "360ms",
+        "purpose": "进入与晋级阶段的过渡。"
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(.2,.7,.2,1)",
+        "purpose": "界面默认缓动。"
       },
       {
         "name": "ease-out",
-        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
-        "purpose": "默认缓动。"
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "退出与位移。"
       },
       {
-        "name": "ease-pop",
-        "value": "cubic-bezier(0.2, 1.4, 0.4, 1)",
-        "purpose": "少量弹入（弹窗、结果卡）。"
+        "name": "ease-in-out",
+        "value": "cubic-bezier(.4,0,.2,1)",
+        "purpose": "对称呼吸与往复。"
+      },
+      {
+        "name": "auth-breathe",
+        "value": "8s ease-in-out infinite",
+        "purpose": "登录/注册神龙背景的呼吸光层。"
+      },
+      {
+        "name": "rank-rig",
+        "value": "10s–26s (九段：26/24/22/20/18/16/14/12/10s)",
+        "purpose": "九段徽章 aura / cloud / particles / core 的分层运动。"
+      },
+      {
+        "name": "presence-ring",
+        "value": "9s–18s linear infinite",
+        "purpose": "三态图标外圈虚线气旋；reduced-motion 下停转。"
       }
     ],
     "breakpoints": [
       {
         "name": "xl",
-        "value": "1400px"
+        "value": "max-width: 1400px"
       },
       {
         "name": "lg",
-        "value": "1260px"
+        "value": "max-width: 1280px"
       },
       {
         "name": "md",
-        "value": "1180px"
+        "value": "max-width: 1200px"
       },
       {
         "name": "sm",
-        "value": "1080px"
+        "value": "max-width: 900px"
       },
       {
-        "name": "xs",
-        "value": "980px"
+        "name": "short-window",
+        "value": "max-height: 800px"
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce"
       }
     ]
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Action Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "唯一的行动按钮：机台键帽，内高光 + 橙光 + 按下下沉。",
-      "html": "<button class=\"ds-btn-primary\">进入大厅</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 15px; border: 1px solid transparent; border-radius: 10px; font: 600 13px/1.4 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #1c0f03; background: linear-gradient(135deg,#ffd18f 0%,#ff9c33 48%,#ff6a1f 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 10px 24px rgba(255,110,20,.28); cursor: pointer; transition: transform .16s ease, box-shadow .16s ease; } .ds-btn-primary:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 14px 30px rgba(255,110,20,.34); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255,142,40,.28), inset 0 1px 0 rgba(255,255,255,.45); } .ds-btn-primary:disabled { opacity: .55; cursor: not-allowed; transform: none; }"
+      "description": "主按钮（含悬停、按下、键盘焦点、禁用）：小号实色键帽，橙金渐变从高光走到 ember；只出现在确认/提交等主动作上。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button--primary\">开始匹配</button>",
+      "css": ".ds-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; padding: 7px 14px; border-radius: 9px; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.35; cursor: pointer; transition: transform .12s cubic-bezier(.2,.7,.2,1), box-shadow .12s cubic-bezier(.2,.7,.2,1), filter .12s ease; }\n.ds-button--primary { color: #1c0f03; background: linear-gradient(135deg,#ffd18f 0%,#ff9c33 48%,#ff6a1f 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 0 rgba(0,0,0,.28), 0 8px 18px rgba(255,110,20,.2); }\n.ds-button--primary:hover { filter: brightness(1.05); transform: translateY(1px); }\n.ds-button--primary:active { transform: translateY(2px) scale(.975); filter: brightness(.94) saturate(.96); }\n.ds-button--primary:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.8); }\n.ds-button--primary:disabled { opacity: .45; cursor: not-allowed; transform: none; filter: none; }"
     },
     {
       "name": "Ghost Button",
       "kind": "button",
       "refersTo": "button-ghost",
-      "description": "次级操作：3.5% 白底 + 发丝描边，hover 提亮。",
-      "html": "<button class=\"ds-btn-ghost\">取消对局</button>",
-      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 15px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; font: 600 13px/1.4 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #dfe4ef; background: rgba(255,255,255,.035); cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; } .ds-btn-ghost:hover { background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.2); } .ds-btn-ghost:active { transform: translateY(1px); } .ds-btn-ghost:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255,142,40,.28); }"
+      "description": "幽灵按钮：透明深底 + 1px 白线，留给取消、返回与次级动作，不跟主按钮抢实色底。",
+      "html": "<button type=\"button\" class=\"ds-button ds-button--ghost\">取消</button>",
+      "css": ".ds-button { display: inline-flex; align-items: center; justify-content: center; padding: 7px 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 9px; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.35; color: #f2f4f8; background: rgba(255,255,255,.035); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 0 rgba(0,0,0,.22); cursor: pointer; transition: transform .12s cubic-bezier(.2,.7,.2,1), background .12s ease, border-color .12s ease; }\n.ds-button--ghost:hover { background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.22); transform: translateY(1px); }\n.ds-button--ghost:active { transform: translateY(2px) scale(.975); filter: brightness(.94); }\n.ds-button--ghost:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.8); }"
     },
     {
-      "name": "Text Field",
+      "name": "Scene Hero Action",
+      "kind": "button",
+      "refersTo": "hero-cta",
+      "description": "大厅 hero 的主动作玻璃：暖金由背景火光而来；本地对局用同一结构的冷蓝玻璃（:modifier ds-hero-cta--local）。press 与 hover 有相同键帽节律。",
+      "html": "<button type=\"button\" class=\"ds-hero-cta\">快速匹配</button>\n<button type=\"button\" class=\"ds-hero-cta ds-hero-cta--local\">本地对局</button>",
+      "css": ".ds-hero-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px; border: 1px solid rgba(255,214,153,.42); border-radius: 14px; color: #ffe8c6; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; font-size: 14px; font-weight: 600; line-height: 1.35; background: linear-gradient(180deg,rgba(100,67,40,.56),rgba(52,37,24,.58) 54%,rgba(24,18,14,.68)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 0 rgba(0,0,0,.28), 0 3px 0 rgba(0,0,0,.32), 0 10px 26px rgba(0,0,0,.22); cursor: pointer; transition: transform .12s cubic-bezier(.2,.7,.2,1), filter .12s ease; }\n.ds-hero-cta:hover { transform: translateY(1px); filter: brightness(1.08); }\n.ds-hero-cta:active { transform: translateY(2px) scale(.975); filter: brightness(.93); }\n.ds-hero-cta:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.8); }\n.ds-hero-cta--local { border-color: rgba(134,205,255,.42); color: #d5efff; background: linear-gradient(180deg,rgba(32,77,112,.52),rgba(18,42,64,.58) 56%,rgba(10,20,32,.68)); }"
+    },
+    {
+      "name": "Top Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "顶栏胶囊导航：未选中是安静的墨字，active 用主行动橙底与 stage-ink 字；圆角 999px，无下划线。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"主导航\">\n  <button type=\"button\" class=\"ds-nav-item ds-nav-item--active\" aria-current=\"page\">大厅</button>\n  <button type=\"button\" class=\"ds-nav-item\">排位</button>\n  <button type=\"button\" class=\"ds-nav-item\">资源库</button>\n</nav>",
+      "css": ".ds-nav { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(10,14,22,.5); border: 1px solid rgba(255,255,255,.07); }\n.ds-nav-item { border: 0; border-radius: 999px; padding: 8px 15px; min-height: 34px; color: #bcc3d1; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.4; background: transparent; cursor: pointer; transition: transform .12s cubic-bezier(.2,.7,.2,1), background .12s ease, color .12s ease; }\n.ds-nav-item:hover { color: #f2f4f8; background: rgba(255,255,255,.06); }\n.ds-nav-item--active { color: #1c0f03; background: linear-gradient(180deg,#ffb157 0%,#ff8a1f 62%,#ff7a1f 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -2px 0 rgba(0,0,0,.25), 0 3px 0 rgba(0,0,0,.36), 0 6px 13px rgba(0,0,0,.22); }\n.ds-nav-item--active:hover { color: #1c0f03; background: linear-gradient(180deg,#ffb157 0%,#ff8a1f 62%,#ff7a1f 100%); transform: translateY(1px); }\n.ds-nav-item:active { transform: translateY(2px) scale(.975); }\n.ds-nav-item:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.8); }"
+    },
+    {
+      "name": "Field",
       "kind": "input",
       "refersTo": "field",
-      "description": "内嵌深底输入框，聚焦时橙色描边 + 3px 光晕。",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">账号</span><span class=\"ds-field-input\"><input placeholder=\"3~20 位字母 / 数字 / 下划线\" /></span></label>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font: 400 14px/1.5 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; } .ds-field-label { font-size: 11.5px; color: #a4adc2; } .ds-field-input { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: rgba(0,0,0,.28); transition: border-color .15s ease, box-shadow .15s ease; } .ds-field-input:focus-within { border-color: rgba(255,138,31,.55); box-shadow: 0 0 0 3px rgba(255,138,31,.12); } .ds-field-input input { flex: 1; min-width: 0; background: none; border: none; outline: none; font-size: 12.5px; color: #eef1f7; font-family: inherit; } .ds-field-input input::placeholder { color: #4f5468; }"
+      "description": "深色输入框：10–11px 圆角、发丝线，聚焦用白描边。标签 12px，输入 14px，占位用弱文字色；placeholder 不是标签的替代。",
+      "html": "<label class=\"ds-field\">\n  <span class=\"ds-field-label\">账号</span>\n  <input class=\"ds-field-input\" placeholder=\"3~20 位字母 / 数字 / 下划线\" value=\"\" />\n</label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; }\n.ds-field-label { color: #bcc3d1; font-size: 12px; font-weight: 600; line-height: 1.4; }\n.ds-field-input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: rgba(0,0,0,.28); color: #f2f4f8; font: 400 14px/1.5 Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; transition: border-color .12s ease, box-shadow .12s ease; }\n.ds-field-input::placeholder { color: #8d95a7; }\n.ds-field-input:hover { border-color: rgba(255,255,255,.24); }\n.ds-field-input:focus-visible { outline: none; border-color: rgba(255,255,255,.45); box-shadow: 0 0 0 1px rgba(255,255,255,.45); }"
     },
     {
-      "name": "Nav Item",
-      "kind": "nav",
-      "refersTo": "nav-item",
-      "description": "顶栏胶囊导航：未选中为弱文字，选中为实心橙胶囊 + 深色字。",
-      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item is-active\">大厅</button><button class=\"ds-nav-item\">排位</button><button class=\"ds-nav-item\">服务器</button></nav>",
-      "css": ".ds-nav { display: inline-flex; gap: 2px; padding: 5px; border-radius: 999px; background: linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018)); border: 1px solid rgba(255,255,255,.075); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); } .ds-nav-item { display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border: 1px solid transparent; border-radius: 999px; font: 500 12.5px/1.4 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #a4adc2; background: none; cursor: pointer; white-space: nowrap; transition: color .12s cubic-bezier(.2,.8,.2,1), background .12s cubic-bezier(.2,.8,.2,1); } .ds-nav-item:hover { color: #eef1f7; background: rgba(255,255,255,.05); } .ds-nav-item.is-active { color: #1c0e02; font-weight: 600; background: linear-gradient(180deg,#ffb157,#ff8a1f 62%,#ff7a1f); border-color: transparent; box-shadow: 0 6px 18px rgba(255,122,31,.3), inset 0 1px 0 rgba(255,255,255,.45); }"
-    },
-    {
-      "name": "Chip",
+      "name": "Presence Status Chip",
       "kind": "chip",
-      "refersTo": "chip",
-      "description": "模式与筛选 chip；选中态 14% 橙底 + 35% 描边。",
-      "html": "<div style=\"display:flex;gap:4px\"><button class=\"ds-chip is-active\">单挑</button><button class=\"ds-chip\">2v2</button><button class=\"ds-chip\">混战</button></div>",
-      "css": ".ds-chip { padding: 4px 9px; border-radius: 7px; border: 1px solid transparent; font: 500 11px/1.3 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #a4adc2; background: none; cursor: pointer; transition: background .12s ease, color .12s ease, border-color .12s ease; } .ds-chip:hover { background: rgba(255,255,255,.05); color: #eef1f7; } .ds-chip.is-active { background: rgba(255,138,31,.14); border-color: rgba(255,138,31,.35); color: #ffd9b0; }"
+      "refersTo": "status-chip",
+      "description": "三态状态胶囊：在线翠绿、专注琥珀、请勿打扰玫红，999px 透明底 + 同色描边；文字与符号同时存在，不靠颜色单独说话。前两种状态不覆盖普通在线身份色。",
+      "html": "<div class=\"ds-status-row\" aria-label=\"头像状态\">\n  <span class=\"ds-status-chip\" data-mode=\"online\"><span class=\"ds-status-glyph\" aria-hidden=\"true\">武</span>在线</span>\n  <span class=\"ds-status-chip\" data-mode=\"focus\"><span class=\"ds-status-glyph\" aria-hidden=\"true\">◎</span>专注</span>\n  <span class=\"ds-status-chip\" data-mode=\"dnd\"><span class=\"ds-status-glyph\" aria-hidden=\"true\">Z</span>请勿打扰</span>\n</div>",
+      "css": ".ds-status-row { display: flex; flex-wrap: wrap; gap: 6px; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; }\n.ds-status-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 22px; padding: 2px 9px; border: 1px solid; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.35; }\n.ds-status-glyph { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; line-height: 1; }\n.ds-status-chip[data-mode=\"online\"] { color: #9deecb; border-color: rgba(82,224,161,.32); background: linear-gradient(180deg,rgba(82,224,161,.15),rgba(82,224,161,.055)); }\n.ds-status-chip[data-mode=\"focus\"] { color: #ffd494; border-color: rgba(255,188,87,.34); background: linear-gradient(180deg,rgba(255,188,87,.16),rgba(255,188,87,.06)); }\n.ds-status-chip[data-mode=\"dnd\"] { color: #ffa0a6; border-color: rgba(255,106,115,.34); background: linear-gradient(180deg,rgba(255,106,115,.16),rgba(255,106,115,.06)); }\n.ds-status-chip:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.75); }"
     },
     {
-      "name": "Glass Card",
+      "name": "Self Member Card",
+      "kind": "custom",
+      "refersTo": "member-self",
+      "description": "右侧成员栏的自身卡：20px 大圆角玻璃，presence 颜色从左上角 15% 径向染出，头像、状态胶囊、齿轮一行；第二行是角色/金币胶囊。",
+      "html": "<div class=\"ds-member-self\">\n  <span class=\"ds-avatar\" aria-hidden=\"true\">悟</span>\n  <span class=\"ds-member-copy\">\n    <span class=\"ds-member-top\"><b>yun</b><span class=\"ds-member-status\">武　在线</span></span>\n    <span class=\"ds-member-meta\">所有者 · 44 场 · 金币 5193</span>\n  </span>\n  <button type=\"button\" class=\"ds-member-gear\" aria-label=\"设置头像状态\">⚙</button>\n</div>",
+      "css": ".ds-member-self { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid rgba(82,224,161,.3); border-radius: 20px; background: radial-gradient(120% 140% at 0 0, rgba(82,224,161,.15), transparent 57%), linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.025) 55%,rgba(0,0,0,.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,.11), 0 8px 22px rgba(4,8,16,.16); backdrop-filter: blur(16px) saturate(1.14); font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; }\n.ds-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 999px; background: #4354cf; color: #ffe59b; font-weight: 700; }\n.ds-member-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }\n.ds-member-top { display: flex; align-items: center; gap: 5px; }\n.ds-member-top b { color: #ffb57a; font-size: 12px; line-height: 1.3; }\n.ds-member-status { display: inline-flex; align-items: center; min-height: 21px; padding: 2px 9px; border: 1px solid rgba(82,224,161,.27); border-radius: 999px; color: #a7efd1; background: linear-gradient(180deg,rgba(82,224,161,.15),rgba(82,224,161,.06)); font-size: 11px; font-weight: 600; white-space: nowrap; }\n.ds-member-meta { width: fit-content; padding: 1px 8px; border: 1px solid rgba(255,158,69,.22); border-radius: 999px; font-size: 11px; line-height: 1.35; color: #ff9e45; white-space: nowrap; }\n.ds-member-gear { flex: none; width: 26px; height: 26px; border: 1px solid rgba(255,255,255,.09); border-radius: 50%; color: #f2f4f8; background: linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025)); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); cursor: pointer; }\n.ds-member-gear:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.75); }"
+    },
+    {
+      "name": "Rank Surface Card",
       "kind": "card",
-      "refersTo": "card",
-      "description": "常驻面板与卡片：半透明底 + 14px blur + 发丝线 + 顶部高光渐变。",
-      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">在线房间 4 台</h3><p class=\"ds-card-sub\">[ESF-FCX]单挑房[1] · 114.132.84.150:27016</p></div>",
-      "css": ".ds-card { padding: 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,.07); background: linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)), rgba(18,23,34,.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 2px 8px rgba(0,0,0,.25); font: 400 14px/1.5 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #eef1f7; } .ds-card-title { font-size: 18px; font-weight: 600; margin: 0 0 4px; } .ds-card-sub { font-size: 12px; color: #7a8399; }"
+      "refersTo": "surface-card",
+      "description": "排位 hero 里的当前段位卡：18px 圆角、段位色 36a9ff 的边框光与内高光，大徽章 44px 分数字阶，进度条/星保持可读。玻璃只做边界，主内容仍有不透明级差。",
+      "html": "<article class=\"ds-surface-card\" data-tier=\"turtle\">\n  <p class=\"ds-eyebrow\">当前段位 · CURRENT TIER</p>\n  <div class=\"ds-rank-line\"><span class=\"ds-rank-medal\" aria-hidden=\"true\">悟</span><div><h3>龟仙弟子</h3><p class=\"ds-rank-score\">870</p></div></div>\n  <p class=\"ds-rank-next\">段内进度 120 / 250 · 距龟仙传人还差 130 分</p>\n  <div class=\"ds-rank-bar\" role=\"progressbar\" aria-valuenow=\"48\" aria-valuemin=\"0\" aria-valuemax=\"100\"><i></i></div>\n</article>",
+      "css": ".ds-surface-card { box-sizing: border-box; width: min(100%, 360px); padding: 16px; border: 1px solid rgba(54,169,255,.32); border-radius: 18px; color: #f2f4f8; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; background: radial-gradient(120% 120% at 100% 0,rgba(54,169,255,.13),transparent 55%), rgba(18,23,34,.88); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 18px 48px rgba(0,0,0,.45); }\n.ds-eyebrow { margin: 0 0 4px; color: #8d95a7; font-size: 11px; font-weight: 600; letter-spacing: .08em; }\n.ds-rank-line { display: flex; align-items: center; gap: 12px; }\n.ds-rank-medal { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(54,169,255,.5); background: radial-gradient(circle at 42% 32%,#fff2c9,#5fd4ff 35%,#185f9d 72%); color: #14202b; font-size: 20px; font-weight: 800; }\n.ds-rank-line h3 { margin: 0; color: #5fc4ff; font-size: 20px; line-height: 1.25; }\n.ds-rank-score { margin: 0; font-size: 44px; font-weight: 700; line-height: 1.05; }\n.ds-rank-next { margin: 10px 0 7px; color: #bcc3d1; font-size: 12px; }\n.ds-rank-bar { height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }\n.ds-rank-bar i { display: block; width: 48%; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#36a9ff,#9ce5ff); }\n@media (prefers-reduced-motion: reduce) { .ds-surface-card { transition: none; } }"
     },
     {
-      "name": "Member Row",
-      "kind": "custom",
-      "refersTo": null,
-      "description": "右栏常驻成员行：头像 + 状态点 + 名字/状态 + 头衔徽章，离线降到 50%。",
-      "html": "<div class=\"ds-member\"><span class=\"ds-member-avatar\">天</span><span class=\"ds-member-meta\"><b>天野雪辉</b><small>在大厅 · 金币 0</small></span><span class=\"ds-member-badge\">所有者</span></div><div class=\"ds-member is-offline\"><span class=\"ds-member-avatar\">克</span><span class=\"ds-member-meta\"><b>克林</b><small>离线</small></span></div>",
-      "css": ".ds-member { display: flex; align-items: center; gap: 8px; padding: 6px 5px; border-radius: 8px; font: 400 12px/1.3 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #eef1f7; cursor: pointer; transition: background .12s ease; } .ds-member:hover { background: rgba(255,255,255,.035); } .ds-member.is-offline { opacity: .5; } .ds-member-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #1a0d02; background: linear-gradient(135deg,#ffc46b,#ff5d1f); flex: none; } .ds-member-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .ds-member-meta b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-member-meta small { font-size: 10.5px; color: #a4adc2; } .ds-member.is-offline small { color: #7a8399; } .ds-member-badge { margin-left: auto; font-size: 10px; padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.07); color: #a4adc2; }"
-    },
-    {
-      "name": "Switch",
-      "kind": "custom",
-      "refersTo": null,
-      "description": "设置项开关：38×21 胶囊，开启为橙渐变，标签在左。",
-      "html": "<label class=\"ds-switch\"><span>界面音效</span><span class=\"ds-switch-track is-on\"><i></i></span></label>",
-      "css": ".ds-switch { display: inline-flex; align-items: center; gap: 10px; font: 400 13px/1.4 'Segoe UI','Microsoft YaHei UI',system-ui,sans-serif; color: #eef1f7; cursor: pointer; } .ds-switch-track { position: relative; width: 38px; height: 21px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.07); box-sizing: border-box; transition: background .16s ease, border-color .16s ease; } .ds-switch-track i { position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: #e8edf7; transition: left .16s ease; } .ds-switch-track.is-on { background: linear-gradient(180deg,#ffab4f,#ff8a1f); border-color: rgba(255,160,90,.5); } .ds-switch-track.is-on i { left: 20px; }"
-    },
-    {
-      "name": "Rail Tool Tile",
-      "kind": "nav",
-      "refersTo": "nav-item",
-      "description": "左侧窄轨 44×42 方块入口，右上角可挂未读徽标。",
-      "html": "<button class=\"ds-rail-tile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg><small>私聊</small><span class=\"ds-rail-badge\">2</span></button>",
-      "css": ".ds-rail-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:44px;height:42px;border:none;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}.ds-rail-tile:hover{background:rgba(255,255,255,.04)}.ds-rail-tile.is-active{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--amber-bright)}.ds-rail-tile svg{width:18px;height:18px}.ds-rail-tile small{font-size:10px;line-height:1}.ds-rail-badge{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:#ff4d5e;color:#fff;font-size:9px;font-weight:600;line-height:15px;text-align:center}"
-    },
-    {
-      "name": "Channel Tag",
-      "kind": "chip",
-      "refersTo": "chip",
-      "description": "频道筛选标签：无边框扁平，选中才有橙底。",
-      "html": "<div class=\"ds-tags\"><button class=\"ds-tag is-active\">全部</button><button class=\"ds-tag\">组队</button><span class=\"ds-tag-note\">公开频道只有一条</span></div>",
-      "css": ".ds-tags{display:flex;align-items:center;gap:6px}.ds-tag{height:24px;padding:0 11px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);font-size:11px;cursor:pointer}.ds-tag:hover{color:var(--text);background:rgba(255,255,255,.04)}.ds-tag.is-active{color:#ffcf9a;background:rgba(255,138,31,.14);border-color:rgba(255,138,31,.35)}.ds-tag-note{margin-left:auto;color:var(--dim);font-size:10.5px}"
-    },
-    {
-      "name": "Channel Info Card",
+      "name": "Resource Cover Card",
       "kind": "card",
-      "refersTo": "card",
-      "description": "频道右侧信息卡：名称、四行规则、快捷指令。",
-      "html": "<aside class=\"ds-info\"><div class=\"ds-info-head\"><b># 大厅频道</b><small>全服玩家实时聊天</small></div><dl><div><dt>可见范围</dt><dd>全服公开</dd></div><div><dt>发言权限</dt><dd>全体玩家</dd></div><div><dt>刷新间隔</dt><dd>6 秒</dd></div></dl><div class=\"ds-info-block\"><b>快捷指令</b><ul><li><code>/who</code> 看在线人</li><li><code>/ip</code> 查当前地图 IP</li></ul></div></aside>",
-      "css": ".ds-info{display:flex;flex-direction:column;gap:14px;width:244px;padding:14px 15px;border:1px solid var(--line);border-radius:14px;background:var(--bg-1);color:var(--muted);font-size:11px}.ds-info-head{display:flex;flex-direction:column;gap:3px}.ds-info-head b{color:#ffb257;font-size:13px}.ds-info-head small{color:var(--dim);font-size:10.5px}.ds-info dl{display:flex;flex-direction:column;gap:9px;margin:0}.ds-info dl>div{display:flex;justify-content:space-between;gap:10px}.ds-info dt{color:var(--dim)}.ds-info dd{margin:0;color:#dfe5f0;font-size:11.5px}.ds-info-block{padding-top:12px;border-top:1px solid var(--line)}.ds-info-block ul{display:flex;flex-direction:column;gap:6px;margin:8px 0 0;padding:0;list-style:none}.ds-info code{margin-right:6px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.05);color:#ffcf9a;font-size:10.5px}"
-    },
-    {
-      "name": "DM Conversation Row",
-      "kind": "custom",
-      "refersTo": "card",
-      "description": "私聊会话行：头像、名字、预览、未读数字。",
-      "html": "<div class=\"ds-dm-row is-active\"><span class=\"ds-dm-avatar\">乙</span><div class=\"ds-dm-main\"><div class=\"ds-dm-top\"><b>测试乙</b><time>刚刚</time></div><div class=\"ds-dm-bottom\"><span class=\"ds-dm-preview\">我：收到，八点见</span><span class=\"ds-dm-unread\">2</span></div></div></div>",
-      "css": ".ds-dm-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}.ds-dm-row:hover{background:rgba(255,255,255,.05)}.ds-dm-row.is-active{background:rgba(255,255,255,.08)}.ds-dm-avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#ffc46b,#ff5d1f);color:#1c0f03;font-size:12px;font-weight:700}.ds-dm-main{flex:1;min-width:0}.ds-dm-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.ds-dm-top b{color:var(--text);font-size:12px;font-weight:600}.ds-dm-top time{color:var(--dim);font-size:10px}.ds-dm-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.ds-dm-preview{overflow:hidden;color:var(--muted);font-size:11px;white-space:nowrap;text-overflow:ellipsis}.ds-dm-unread{min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ff4d5e;color:#fff;font-size:9px;font-weight:600;line-height:16px;text-align:center}"
+      "refersTo": "cover-card",
+      "description": "资源库画报流封面卡：16:10 封面占满，下缘黑渐变，标题最多两行，作者/资源信息做次要注脚。整卡一块点击，进详情再显示全部描述与安装动作。",
+      "html": "<article class=\"ds-cover-card\">\n  <div class=\"ds-cover-art\" aria-hidden=\"true\"><span>悟空 · 超赛形态</span></div>\n  <div class=\"ds-cover-meta\"><h3>悟空 · 超赛形态</h3><p>作者 悟空 · 模型 · 1.4.2</p></div>\n</article>",
+      "css": ".ds-cover-card { position: relative; width: 244px; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; color: #f2f4f8; font-family: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif; background: #121722; cursor: pointer; transition: transform .2s cubic-bezier(.2,.7,.2,1), border-color .2s ease; }\n.ds-cover-art { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 40px; background: radial-gradient(circle at 70% 30%,#ffd45e 0,rgba(255,143,39,.55) 18%,transparent 42%), linear-gradient(135deg,#12233d 0%,#243558 48%,#37241d 100%); }\n.ds-cover-art span { color: rgba(255,225,162,.16); font-size: 44px; font-weight: 800; white-space: nowrap; }\n.ds-cover-meta { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 12px; background: linear-gradient(180deg,transparent 45%,rgba(5,7,12,.9) 100%); }\n.ds-cover-meta h3 { margin: 0; font-size: 14px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.ds-cover-meta p { margin: 0; color: #bcc3d1; font-size: 11px; line-height: 1.35; }\n.ds-cover-card:hover { transform: translateY(-2px); border-color: rgba(255,177,87,.45); }\n.ds-cover-card:focus-visible { outline: none; box-shadow: 0 0 0 1px #0b0e14, 0 0 0 3px rgba(255,255,255,.8); }"
     }
   ],
   "narrative": {
-    "northStar": "夜战擂台",
-    "overview": "ESF 平台不是一个后台，而是「今晚开一场」的开赛控制台。虚化压暗的龙珠海报铺满整窗，左上渗出暖橙、右下渗出冰蓝，像深夜擂台边的两盏灯。主角永远是比赛本身：对局卡、席位、比分、延迟数字；光线只负责把擂台边缘照亮，不抢人。\n\n密度上它是 Operate 界面：三段外壳（64px 顶栏 / 内容 / 28px 状态栏）、左侧窄轨导航、中央舞台、右侧 300px 成员名单常驻。信息严格三层（主 / 次 / 弱），字号只用 8 档；但氛围层不克制——玻璃面板、1px 发丝线、主按钮的内高光，让工具界面保留街机机台的重量感。\n\n明确的拒绝：不要企业仪表盘的白底卡片与浅色表格；不要紫蓝渐变的 SaaS 风；不要给所有元素加发光；不要用投影堆叠来假装层级（层级由色调与描边承担）。橙色是行动色，不是装饰色。",
+    "northStar": "像站在神龙擂台上开赛：一眼知道现在能不能打，按钮像按得响的键帽，状态颜色像场边的光。",
+    "overview": "ESF 平台是 Windows Electron 上的《龙珠》主题对战大厅。视觉根源是夜场擂台：深场黑、聚光一盏、极小的状态注记和极大的宣言字。2026-12 的界面已从单一橙色的「夜战」长成「场景戴灯」的版本——每个区域先给自己找一束环境光，再让按钮、筛选、成员状态都染上它。\n\n界面有三层：外壳（顶栏、左轨、底栏、右成员栏）是冷的控制台；舞台（大厅 hero、排位 hero、资源库封面流）是情绪发生地；交互键帽是琥珀到玻璃的实体反馈。极简处只留标题与一条横向内容带；复杂处如成员侧栏，则把身份、状态和动作拆成可读的横条，不堆成表格。\n\n这不是企业仪表盘，也不是一页海报。目标是游戏大厅的即时性：人一进来先看见「开始匹配 / 进入房间」，再看见自己的段位与在等谁。文字直接、动词体、少堆术语；装饰只为焦点服务。\n\n### 两代形状，一套秩序\n\n这套系统留着两代圆角与字阶的痕迹：P0 的 6 / 10 / 16 / 999px 与 v2 的 8 / 12 / 18px 在各自作用域共存（tokens.css 用一组 v2 alias 映射到 .titlebar、.game-rail、.statusbar、.rail--members、.center--lobby、.sidebar.map-drawer 等壳层）。它们不是任「混用」：面板、字段随所在区域走对应世代，胶囊和状态永远是 999px。此文件只定义现行值，不要求一次全量替换。",
     "keyCharacteristics": [
-      "深色三层舞台（#0b0e14 / #121722 / #1a2130），单一琥珀橙 #ff8a1f 只给行动与选中",
-      "玻璃只做浮层：rgba 面板 + blur(14px) + 1px 发丝线；正文卡片优先不透明色调分层",
-      "机台按键：1px 内高光 + 橙色外发光 + 按下下沉 1px",
-      "系统字体（Segoe UI / Microsoft YaHei UI），无 webfont；眉标用 11px 大写 + 0.08–0.2em 字距",
-      "四档圆角 6 / 10 / 16 / 999；1px 描边；图标 24 viewBox、1.7 描边、圆头",
-      "动效两档：120ms 状态反馈、180–200ms 浮层；可被「减少动效」整体关闭"
+      "深场黑（#07090d）托底，浮面是蓝黑玻璃（#121722 → #1a2130）与 1px 白发丝线，像夜场聚光里立着的机台。",
+      "琥珀行动（#ff8a1f → #ff5d1f）是系统的第一声哨；选中导航、主按钮与关键数字共享它。其余强调来自场景玻璃与九段段位光。",
+      "巨大宣言标题（clamp 48→76px）与 11px 微字同屏：最大的字先表态，最小的字只做读数与注脚。",
+      "按钮有键帽的重量：1px 顶高光、2px 内底影、3px 实体脚；按下真的下沉 2px。",
+      "三态成员头像用武字气旋 / 聚能准星 / 封印铃三枚自制图标：在线翠绿、专注琥珀、请勿打扰玫红；只有后两态给底色染色。",
+      "九段排位是九套能呼吸的主题：徽章拆成 aura / cloud / particles / core 四层；边框光是 conic-gradient 旋转粒子，段位换景色也跟着换。",
+      "大厅快速匹配、本地对局与成员房间按钮用各自的环境玻璃色；成员标签与按钮同色、同类一致。",
+      "资源库改成封面画报流：一条单行横轨、16:10 封面、滚轮横向浏览，点开才见全部；格斗技巧图鉴 01–04 步进。登录是神龙降临，注册是神龙天门。"
     ],
     "rules": [
       {
-        "name": "The One Voice Rule",
-        "body": "橙色只出现在「可行动 / 已选中 / 关键数字」三类位置，单屏面积约 10% 以内；同一屏不允许出现第二个暖色强调。",
-        "section": "colors"
+        "name": "The Scene-Led Action Rule",
+        "section": "colors",
+        "body": "每个舞台的主动作借当前场景的环境色：大厅快速匹配用暖金玻璃，本地对局与组队用冷蓝玻璃，排位「开始匹配」用当前段位的 accent；同类按钮与标签同色。不要再让一套固定橙色打全站。"
       },
       {
-        "name": "The Three-Stage Rule",
-        "body": "背景只有三层：舞台 #0b0e14、抬升 #121722、悬浮 #1a2130；输入与凹槽用 #222a3a。不要新增第四层「更深的黑」。",
-        "section": "colors"
+        "name": "The Identity-Colour Protection Rule",
+        "section": "colors",
+        "body": "普通在线成员保留身份色与原底色；只有专注（#ffbc57 琥珀）与请勿打扰（#ff6a73 玫红）让头像状态卡和成员行染上淡玻璃。显示优先级固定为 游戏进程 > 房间状态 > 手动状态，并同步到在线名单。"
       },
       {
-        "name": "The One-Step Semantic Rule",
-        "body": "成功 / 危险 / 警告 / 信息各只有一档色（#3ddc97 / #ff5f6d / #ffc861 / #3fd0ff），不做深浅阶梯，也不用它们做装饰。",
-        "section": "colors"
+        "name": "The Tier Atmosphere Rule",
+        "section": "colors",
+        "body": "排位每一段有自己的背景、边框光、徽章和强调色；九段主题不得换掉段名、分数、徽章或门槛。段位装饰只从该段色彩里取色。"
       },
       {
         "name": "The Eyebrow Rule",
-        "body": "大写 + 字距只用于分组眉标（DRAGON BALL · ESF、段位、表头），字距 0.08–0.2em；正文与按钮永不加宽字距。",
-        "section": "typography"
+        "section": "typography",
+        "body": "全大写英文眉标（DRAGON BALL · ESF、CURRENT TIER、SEASON 1）只做定位，字距拉开，用最小一级字号；它后面必须接一句真正的大标题或一个真实读数，不能只当装饰。"
       },
       {
-        "name": "The No-Half-Pixel Rule",
-        "body": "新字号只能取上表 8 档；现存 12.5px / 11.5px 属历史遗留，改动时向下归并到 12 / 11。",
-        "section": "typography"
+        "name": "The 11px Floor & No-Half-Pixel Rule",
+        "section": "typography",
+        "body": "中文界面不小于 11px；字号只用 11 / 12 / 14 / 16 / 20 / 28 / 36 / 44 / clamp(48px,5vw,76px) 这九档，不写半像素字号。check:fonts 是守门员。"
       },
       {
-        "name": "The Glass-Only-For-Overlay Rule",
-        "body": "backdrop-filter 只用于浮层与常驻面板；普通内容卡片用不透明 #1a2130，避免半透明叠半透明导致发灰。",
-        "section": "elevation"
+        "name": "The Single-Focus Funnel Rule",
+        "section": "layout",
+        "body": "每个舞台只留一个视觉主焦点：先看清现在能不能打，再给次要入口。竞技数据与装饰排在开赛之后，不能把 CTA 压成第四个等权按钮。"
       },
       {
-        "name": "The Flat-At-Rest Rule",
-        "body": "卡片静止时不发光、不缩放；只有 hover / focus / 选中三态才改变描边或亮度。",
-        "section": "elevation"
+        "name": "The Compress-Don’t-Clip Rule",
+        "section": "layout",
+        "body": "窄窗先压缩列宽、间距和卡片尺寸，再降列数；仍放不下就让整页滚动并保留可达性。禁止用裁切换一屏：11px 的字也要读完。"
+      },
+      {
+        "name": "The Two-Generation Radius Rule",
+        "section": "shapes",
+        "body": "标签、状态与工具条用 999px 胶囊；表面卡沿 6 / 10 / 16 / 999（P0）或 8 / 12 / 18（v2）的世代取整；大圆角玻璃是外壳，不把表单和表格一起圆成气泡。"
+      },
+      {
+        "name": "The Glass-with-a-Ledge Rule",
+        "section": "elevation",
+        "body": "玻璃层只出现在有层次的控件上：深色透明底 + 1px 发丝线 + 顶部白高光 + 底部 3px 阴影脚；静止就是键帽，按下时下沉。不要给扁平列表标题套同样的凸起。"
+      },
+      {
+        "name": "The Press-Release Rule",
+        "section": "components",
+        "body": "所有可点按钮都有实体按压正反馈（hover translateY(1px)、active translateY(2px) scale(.975) brightness(.94)）；文字按钮和版本记录也做成贴合环境的圆角透明玻璃胶囊；禁用、菜单项和纯链接例外。"
+      },
+      {
+        "name": "The Motion-Fade Rule",
+        "section": "elevation",
+        "body": "过渡只在 120–360ms 区间：交互态 120ms，面板 220/240ms，进入 360ms，缓动用 cubic-bezier(.2,.7,.2,1) 系；减少动效开关或 prefers-reduced-motion 下关闭所有位移、旋转、呼吸与粒子。"
       }
     ],
     "dos": [
-      "Do 用 token 取色：任何新样式引用 var(--accent) / var(--bg-1) / var(--fs-*) 等，不写新的十六进制。",
-      "Do 让橙色只出现在主按钮、当前选中、关键数字上；其余信息用白与三级灰表达。",
-      "Do 用 1px 发丝线与色调分层表达层级；浮层才用 blur 与阴影。",
-      "Do 保持主按钮的机台手感：内高光 + 橙光 + 按下 1px 下沉，三件套缺一不可。",
-      "Do 给「结果」类界面统一用一套 Modal：标题 + 可滚动内容 + 底部主次按钮。",
-      "Do 尊重系统「减少动效」：所有动画在 .is-static-motion 或 prefers-reduced-motion 下归零。"
+      "先找当前舞台的环境色；按钮、高亮和状态玻璃从它派生，不用一套纯色打天下。",
+      "用 tokens.css 的变量或本章键名取色；旧 token 名是活别名，不另建重复色板。",
+      "按钮用动词、短句，先写玩家能做的事：「开始匹配」「再来一场」「返回大厅」。",
+      "每个舞台留一个主动作；次要动作是 ghost 或玻璃胶囊，不跟主按钮抢实色底。",
+      "玻璃先有深色底，再加 1px 发丝线、顶高光和按键盘帽脚。",
+      "状态至少三重冗余：图标 + 文字 + 颜色；不要拿红绿当唯一信号。",
+      "字号守住 11px 地板与九档。徽标可以大写，中文不要全角疏排凑字距。",
+      "所有动效都写 prefers-reduced-motion 与 .is-static-motion 的静止版本。",
+      "段位主题保留既定九段名、分数与徽章；换背景可以，不要改意义。"
     ],
     "donts": [
-      "Don't 新增第四种背景黑或第二支强调色；语义色也不能当装饰。",
-      "Don't 给卡片、列表行、标题加发光或渐变文字（hero 大标题的白色渐变是唯一例外）。",
-      "Don't 用半透明面板叠加半透明面板；叠出来会发灰、字发虚。",
-      "Don't 写半像素字号（12.5 / 11.5）或新的圆角值；一律归并到 8 档字号与 4 档圆角。",
-      "Don't 引入第二套设计语言（Material 卡片、Tailwind 默认灰阶、商业组件库皮肤）。",
-      "Don't 用纯白 #fff 做正文或边框；正文最高 #eef1f7，边框最高 14% 白。"
+      "不要做企业仪表盘：不要满屏小边框、KPI 大数字墙和摘要统计条堆叠。",
+      "不要整屏玻璃拟态，也不要把卡片、列表头、分段标题通通加凸起阴影。",
+      "不要用橙色 glow 当焦点环；键盘焦点是白色描边。",
+      "不要把普通在线成员染成黄/红，也不要让手动状态盖住游戏进程或房间状态。",
+      "不要为手机另做断点——这不是移动产品；也不要在窄窗直接裁字。",
+      "不要低于 11px、不用半像素字号、不用系统外的在线字体与重型 UI 框架。",
+      "不要把已过时的旧 32px 标题阶或「全站只有一个橙色」写回规则。",
+      "不要改用户验收过的九枚透明 2D 徽章，不要换回旧 3D 立绘，不要改九段名或分数。",
+      "不要给普通链接与菜单项套按键帽；它们不该像按钮一样隆起。",
+      "不要在没有草稿的情况下用 3D 视差或 WebGL 替换已通过的 CSS/SVG 段位 rig。"
     ]
   }
 }

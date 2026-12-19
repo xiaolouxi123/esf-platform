@@ -1,304 +1,453 @@
 ---
 name: ESF 平台（ESF Platform Launcher）
-description: 深色舞台、橙光行动的龙珠对局大厅——把「约一局」变成「今晚有一场」。
+description: 神龙擂台上的深场玻璃界面：琥珀色行动、段位氛围与有重量的按键
 colors:
-  night-stage: "#0b0e14"
+  stage: "#07090d"
+  night: "#0b0e14"
   night-raised: "#121722"
   night-float: "#1a2130"
   night-sunken: "#222a3a"
-  stage-ink: "#1c0f03"
-  text-bright: "#eef1f7"
-  text-muted: "#a4adc2"
-  text-dim: "#7a8399"
+  ink: "#f2f4f8"
+  ink-2: "#bcc3d1"
+  ink-3: "#8d95a7"
+  hairline: rgba(255, 255, 255, 0.10)
+  hairline-strong: rgba(255, 255, 255, 0.18)
+  focus-ring: rgba(255, 255, 255, 0.45)
   amber-action: "#ff8a1f"
-  amber-ember: "#ff5d1f"
+  ember: "#ff5d1f"
+  amber-mid: "#ff9c33"
+  amber-glint: "#ffd18f"
   amber-bright: "#ff9e45"
-  amber-soft-text: "#ffd9b0"
-  amber-wash: "rgba(255, 138, 31, 0.14)"
-  hairline: "rgba(255, 255, 255, 0.07)"
-  hairline-strong: "rgba(255, 255, 255, 0.14)"
-  oni-green: "#3ddc97"
-  danger-red: "#ff5f6d"
-  warn-gold: "#ffc861"
-  ki-cyan: "#3fd0ff"
-  role-owner: "#ff9e45"
+  stage-ink: "#1c0f03"
+  success: "#3ddc97"
+  danger: "#ff5f6d"
+  warning: "#ffc861"
+  info: "#3fd0ff"
   role-admin: "#ff7385"
   role-ops: "#58d9ff"
   role-creator: "#b79dff"
+  role-user: "#d9e1f0"
+  presence-online: "#52e0a1"
+  presence-focus: "#ffbc57"
+  presence-dnd: "#ff6a73"
+  tier-villager: "#a87945"
+  tier-apprentice: "#d59a45"
+  tier-fighter: "#e65d28"
+  tier-turtle: "#36a9ff"
+  tier-crane: "#ff6333"
+  tier-super: "#ffd54a"
+  tier-divine: "#b66cff"
+  tier-kaio: "#b9dfff"
+  tier-destroyer: "#f0c56b"
+  amber-deep: "#ff6a1f"
+  shadow-ink-28: rgba(0,0,0,.28)
+  action-halo-20: rgba(255,110,20,.2)
+  shadow-ink-22: rgba(0,0,0,.22)
+  warm-edge-42: rgba(255,214,153,.42)
+  warm-on-glass: "#ffe8c6"
+  warm-glass-top: rgba(100,67,40,.56)
+  warm-glass-bottom: rgba(24,18,14,.68)
+  shadow-ink-32: rgba(0,0,0,.32)
+  cool-edge-42: rgba(134,205,255,.42)
+  cool-on-glass: "#d5efff"
+  cool-glass-top: rgba(32,77,112,.52)
+  cool-glass-mid: rgba(18,42,64,.58)
+  cool-glass-bottom: rgba(10,20,32,.68)
+  amber-nav-top: "#ffb157"
+  amber-nav-end: "#ff7a1f"
+  shadow-ink-25: rgba(0,0,0,.25)
+  shadow-ink-36: rgba(0,0,0,.36)
+  online-on-glass: "#9deecb"
+  dnd-on-glass: "#ffa0a6"
+  avatar-indigo: "#4354cf"
+  online-chip-on-glass: "#a7efd1"
+  shadow-ink-45: rgba(0,0,0,.45)
+  medal-top-light: "#fff2c9"
+  tier-turtle-sky: "#5fd4ff"
+  tier-turtle-deep: "#185f9d"
+  tier-turtle-light: "#5fc4ff"
+  tier-turtle-pale: "#9ce5ff"
+  cover-glint: "#ffd45e"
+  cover-amber-55: rgba(255,143,39,.55)
+  cover-navy: "#12233d"
+  cover-slate: "#243558"
+  cover-brown: "#37241d"
+  cover-edge-45: rgba(255,177,87,.45)
 typography:
+  hero:
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: clamp(48px, 5vw, 76px)
+    fontWeight: 700
+    lineHeight: 1.04
+    letterSpacing: "-0.02em"
   display:
-    fontFamily: "Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif"
-    fontSize: "32px"
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 36px
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.02em"
-  h1:
-    fontFamily: "Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif"
-    fontSize: "24px"
+  score:
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 44px
+    fontWeight: 700
+    lineHeight: 1.05
+  headline:
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 28px
     fontWeight: 700
     lineHeight: 1.2
-  h2:
-    fontFamily: "Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 600
-    lineHeight: 1.3
+  title:
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 20px
+    fontWeight: 700
+    lineHeight: 1.25
   body:
-    fontFamily: "Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif"
-    fontSize: "14px"
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 14px
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontSize: "13px"
-    fontWeight: 500
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 12px
+    fontWeight: 600
     lineHeight: 1.4
-  caption:
-    fontSize: "12px"
+  micro:
+    fontFamily: Segoe UI, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 1.35
+  mono:
+    fontFamily: ui-monospace, SFMono-Regular, Consolas, monospace
+    fontSize: 12px
     fontWeight: 400
     lineHeight: 1.45
-  micro:
-    fontSize: "11px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "0.08em"
-  mono:
-    fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace"
-    fontSize: "12px"
-    fontWeight: 400
 rounded:
-  xs: "6px"
-  sm: "10px"
-  lg: "16px"
-  pill: "999px"
+  xs: 6px
+  control: 9px
+  sm: 10px
+  field: 11px
+  v2-md: 12px
+  cta: 14px
+  card: 16px
+  v2-lg: 18px
+  self-card: 20px
+  pill: 999px
 spacing:
-  "1": "4px"
-  "2": "8px"
-  "3": "12px"
-  "4": "16px"
-  "5": "24px"
-  "6": "32px"
+  "1": 4px
+  "2": 8px
+  "3": 12px
+  "4": 16px
+  "5": 24px
+  "6": 32px
 components:
   button-primary:
     backgroundColor: "{colors.amber-action}"
     textColor: "{colors.stage-ink}"
-    rounded: "{rounded.sm}"
-    padding: "9px 15px"
     typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: 9px 15px
   button-primary-hover:
     backgroundColor: "{colors.amber-bright}"
     textColor: "{colors.stage-ink}"
     rounded: "{rounded.sm}"
   button-ghost:
-    backgroundColor: "rgba(255, 255, 255, 0.035)"
-    textColor: "{colors.text-bright}"
+    backgroundColor: rgba(255, 255, 255, 0.035)
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
     rounded: "{rounded.sm}"
-    padding: "9px 15px"
-  chip:
-    textColor: "{colors.text-muted}"
-    rounded: "7px"
-    padding: "4px 9px"
-  chip-active:
-    backgroundColor: "{colors.amber-wash}"
-    textColor: "{colors.amber-soft-text}"
-    rounded: "{rounded.xs}"
-  card:
-    backgroundColor: "{colors.night-float}"
-    rounded: "{rounded.lg}"
-    padding: "16px"
-  field:
-    backgroundColor: "rgba(0, 0, 0, 0.28)"
-    textColor: "{colors.text-bright}"
-    rounded: "{rounded.sm}"
-    padding: "9px 12px"
+    padding: 9px 15px
   nav-item:
-    textColor: "{colors.text-muted}"
+    textColor: "{colors.ink-2}"
+    typography: "{typography.label}"
     rounded: "{rounded.pill}"
-    padding: "8px 15px"
+    padding: 8px 15px
   nav-item-active:
     backgroundColor: "{colors.amber-action}"
     textColor: "{colors.stage-ink}"
+    typography: "{typography.label}"
     rounded: "{rounded.pill}"
+    padding: 8px 15px
+  field:
+    backgroundColor: rgba(0, 0, 0, 0.28)
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: 9px 12px
+  status-chip:
+    backgroundColor: rgba(255, 138, 31, 0.10)
+    textColor: "{colors.ink}"
+    typography: "{typography.micro}"
+    rounded: "{rounded.pill}"
+    padding: 2px 9px
+  surface-card:
+    backgroundColor: "{colors.night-float}"
+    textColor: "{colors.ink}"
+    rounded: 18px
+    padding: 16px
+  cover-card:
+    backgroundColor: "{colors.night-float}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.card}"
+    padding: 0px
+  hero-cta:
+    backgroundColor: rgba(100, 67, 40, 0.56)
+    textColor: "#ffe8c6"
+    typography: "{typography.body}"
+    rounded: "{rounded.cta}"
+    padding: 0px 16px
+  member-self:
+    backgroundColor: rgba(82, 224, 161, 0.08)
+    textColor: "{colors.ink}"
+    typography: "{typography.micro}"
+    rounded: 20px
+    padding: 8px 10px
 ---
-# Design System: ESF 平台
+
+# ESF 平台设计规范
+
+> 神龙擂台上的深场玻璃界面：琥珀色行动、段位氛围与有重量的按键。
 
 ## Overview
 
-**Creative North Star: "夜战擂台"**
+ESF 平台是 Windows Electron 上的《龙珠》主题对战大厅。视觉根源是夜场擂台：深场黑、聚光一盏、极小的状态注记和极大的宣言字。2026-12 的界面已从单一橙色的「夜战」长成「场景戴灯」的版本——每个区域先给自己找一束环境光，再让按钮、筛选、成员状态都染上它。
 
-ESF 平台不是一个后台，而是「今晚开一场」的开赛控制台。虚化压暗的龙珠海报铺满整窗，左上渗出暖橙、右下渗出冰蓝，像深夜擂台边的两盏灯。主角永远是比赛本身：对局卡、席位、比分、延迟数字；光线只负责把擂台边缘照亮，不抢人。
+界面有三层：外壳（顶栏、左轨、底栏、右成员栏）是冷的控制台；舞台（大厅 hero、排位 hero、资源库封面流）是情绪发生地；交互键帽是琥珀到玻璃的实体反馈。极简处只留标题与一条横向内容带；复杂处如成员侧栏，则把身份、状态和动作拆成可读的横条，不堆成表格。
 
-密度上它是 Operate 界面：三段外壳（64px 顶栏 / 内容 / 28px 状态栏）、左侧窄轨导航、中央舞台、右侧 300px 成员名单常驻。信息严格三层（主 / 次 / 弱），字号只用 8 档；但氛围层不克制——玻璃面板、1px 发丝线、主按钮的内高光，让工具界面保留街机机台的重量感。
+这不是企业仪表盘，也不是一页海报。目标是游戏大厅的即时性：人一进来先看见「开始匹配 / 进入房间」，再看见自己的段位与在等谁。文字直接、动词体、少堆术语；装饰只为焦点服务。
 
-明确的拒绝：不要企业仪表盘的白底卡片与浅色表格；不要紫蓝渐变的 SaaS 风；不要给所有元素加发光；不要用投影堆叠来假装层级（层级由色调与描边承担）。橙色是行动色，不是装饰色。
+### 两代形状，一套秩序
 
-**Key Characteristics:**
-- 深色三层舞台（#0b0e14 / #121722 / #1a2130），单一琥珀橙 #ff8a1f 只给行动与选中
-- 玻璃只做浮层：rgba 面板 + blur(14px) + 1px 发丝线；正文卡片优先不透明色调分层
-- 机台按键：1px 内高光 + 橙色外发光 + 按下下沉 1px
-- 系统字体（Segoe UI / Microsoft YaHei UI），无 webfont；眉标用 11px 大写 + 0.08–0.2em 字距
-- 四档圆角 6 / 10 / 16 / 999；1px 描边；图标 24 viewBox、1.7 描边、圆头
-- 动效三档：120ms 状态反馈、160ms 位移与显隐、240ms 抽屉与模态；曲线只用 —ease-out（进入/反馈）与 —ease-in-out（双向），可被「减少动效」整体关闭
+这套系统留着两代圆角与字阶的痕迹：P0 的 6 / 10 / 16 / 999px 与 v2 的 8 / 12 / 18px 在各自作用域共存（tokens.css 用一组 v2 alias 映射到 .titlebar、.game-rail、.statusbar、.rail--members、.center--lobby、.sidebar.map-drawer 等壳层）。它们不是任「混用」：面板、字段随所在区域走对应世代，胶囊和状态永远是 999px。此文件只定义现行值，不要求一次全量替换。
 
 ## Colors
 
-一块炭蓝舞台，一支琥珀橙，四枚语义色；除此之外只用白与灰。
+frontmatter 的 colors 除下表核心色外，还收录了 3D 键帽、玻璃描边、渐变与封面示例用到的 alpha 阶（shadow-ink-*、warm-glass-*、cool-glass-*、*-edge-* 等）：它们仅附着在对应材质里，不另立品牌主色。名字是实现无关的规范名；实现里的 CSS 变量可能不同（例如 --stage、--ink、--amber、--accent、--role-owner、--fs-*）。`tokens.css` 是唯一色板源，下面只列现行有效值，不列废弃的中间稿。
 
-### Primary
-- **琥珀行动** (#ff8a1f): 主按钮渐变起点、当前导航项底色、进度与关键数字。它是全系统唯一的「可行动」信号。
-- **熔岩橙** (#ff5d1f): 主按钮渐变终点、品牌标渐变、橙色外发光的基色。
-- **亮琥珀** (#ff9e45): 悬停提亮；只在已有橙色的元素上使用。
-- **暖沙** (#ffd9b0): 橙色浅底上的文字（选中导航、chip、pill），保证 4.5:1 对比。
-- **舞台墨** (#1c0f03): 橙底上的深色标签文字，主按钮文字专用。
+### 中性色 — 从深场到浮面
+| Token | Value | 名称 | 用在哪 |
+| --- | --- | --- | --- |
+| stage | #07090d | 深场黑 Obsidian Stage | 舞台背景与窗口最底 |
+| night | #0b0e14 | 夜场底 Night Ground | 无背景时的窗体底 |
+| night-raised | #121722 | 抬升夜面 Raised Night | 抬升层与输入底 |
+| night-float | #1a2130 | 悬浮夜面 Floating Night | 玻璃卡片与列表浮面 |
+| night-sunken | #222a3a | 凹槽墨 Sunken Slot | 凹槽与轨道底 |
+| ink | #f2f4f8 | 亮面字 Bright Ink | 主文字、可操作文本 |
+| ink-2 | #bcc3d1 | 次面字 Mist Ink | 次文字与未选中标签 |
+| ink-3 | #8d95a7 | 弱面字 Dim Ink | 辅助说明、占位、眉标 |
+| hairline | rgba(255, 255, 255, 0.10) | 夜色发丝线 | 发丝分隔线 |
+| hairline-strong | rgba(255, 255, 255, 0.18) | 强发丝线 | 强调边界与浮层外框 |
 
-### Secondary
-角色色只用于成员名单与头衔徽章的身份识别，不参与行动层级，不做大面积底色。
-- **所有者橙** (#ff9e45): 所有者头衔点与徽章。
-- **管理员红** (#ff7385): 管理员头衔点与徽章。
-- **运营蓝** (#58d9ff): 运营头衔点与徽章。
-- **作者紫** (#b79dff): 作者头衔点与徽章。
-- **提及红** (#ff4d5e): 只给未读徽标（窄轨 tile 右上角、会话行右侧）。纯数字 ≤15 高，10 位数字以上显示 99+；不做圆点与计数并存的第二套标记。
+### 行动色与语义色
+| Token | Value | 名称 | 用在哪 |
+| --- | --- | --- | --- |
+| amber-action | #ff8a1f | 熔金行动 Amber Action | 主按钮底、当前导航 Tab |
+| ember | #ff5d1f | 火山余烬 Ember | 主动作渐变末端与徽章火核 |
+| amber-mid | #ff9c33 | 暖金中光 Golden Mid | 暖色玻璃中段 |
+| amber-glint | #ffd18f | 暖金高光 Amber Glint | 暖玻璃顶部高光 |
+| amber-bright | #ff9e45 | 亮琥珀 Amber Bright / 所有者橙 | 悬停高亮、所有者色 |
+| stage-ink | #1c0f03 | 舞台墨 Stage Ink | 琥珀主按钮上的深色字 |
+| success | #3ddc97 | 元气绿 Ki Green | 成功、已连接、可开始 |
+| danger | #ff5f6d | 警戒红 Danger Red | 错误、危险、不可逆 |
+| warning | #ffc861 | 警示金 Warning Gold | 待处理与升级提醒 |
+| info | #3fd0ff | 气功青 Ki Cyan | 链接、信息与辅助确认 |
+| role-admin | #ff7385 | 管理员红 Admin Rose | 管理员身份色 |
+| role-ops | #58d9ff | 运营蓝 Ops Azure | 运营身份色 |
+| role-creator | #b79dff | 作者紫 Creator Violet | 作者身份色 |
+| role-user | #d9e1f0 | 玩家白 User Mist | 普通玩家身份色 |
+| presence-online | #52e0a1 | 在线·翠绿 Presence Online | 在线·翠绿状态光 |
+| presence-focus | #ffbc57 | 专注·琥珀 Presence Focus | 专注·琥珀准星 |
+| presence-dnd | #ff6a73 | 请勿打扰·玫红 Presence DND | 请勿打扰·玫红封印 |
 
-### Neutral
-- **舞台底** (#0b0e14): 窗口底与背景遮罩的基色。
-- **抬升面** (#121722): 侧栏、常驻面板、玻璃面板的底色（以 rgba(18,23,34,.86) 形式使用）。
-- **悬浮面** (#1a2130): 卡片、弹窗、选中行。
-- **凹陷面** (#222a3a): 输入框内嵌区、进度槽。
-- **正文白** (#eef1f7): 正文与标题的主文字色。
-- **次级灰** (#a4adc2): 列表次信息、说明文字。
-- **弱信息灰** (#7a8399): 时间、来源、离线态；不低于 11px。
-- **发丝线** (rgba(255,255,255,0.07)): 所有分隔与描边，永不使用纯白边框。
-- **强发丝线** (rgba(255,255,255,0.14)): 输入框、可交互容器的边界。
+### 段位色（九段各一束光）
+| Token | Value | 名称 | 用在哪 |
+| --- | --- | --- | --- |
+| tier-villager | #a87945 | 村民·青铜微光 | 村民·青铜微光 |
+| tier-apprentice | #d59a45 | 拳王·金铜气旋 | 拳王·金铜气旋 |
+| tier-fighter | #e65d28 | 武者·赤焰气场 | 武者·赤焰气场 |
+| tier-turtle | #36a9ff | 龟仙弟子·蓝色气功 | 龟仙弟子·蓝色气功 |
+| tier-crane | #ff6333 | 龟仙传人·烈焰强化 | 龟仙传人·烈焰强化 |
+| tier-super | #ffd54a | 超级赛亚人·超赛金焰 | 超级赛亚人·超赛金焰 |
+| tier-divine | #b66cff | 神之境·紫色神气 | 神之境·紫色神气 |
+| tier-kaio | #b9dfff | 界王神·苍白神辉 | 界王神·苍白神辉 |
+| tier-destroyer | #f0c56b | 破坏神·破坏级光环 | 破坏神·破坏级光环 |
 
-### Named Rules
-**The One Voice Rule.** 橙色只出现在「可行动 / 已选中 / 关键数字」三类位置，单屏面积约 10% 以内；同一屏不允许出现第二个暖色强调。
+### 语言
+- 主色不是纯黑：舞台用 #07090d，窗体底是 #0b0e14，抬升层 #121722，再上来 #1a2130、#222a3a。
+- 主行动只用 #ff8a1f；渐变由 #ffd18f 高光 → #ff9c33 → #ff6a1f 收尾。渐变里的暖色要跟上一段自己的环境色：大厅暖金、本地冷蓝、排位段位色。
+- 状态：成功/在线 #3ddc97 / #52e0a1，警示 #ffc861，错误 #ff5f6d，信息 #3fd0ff。身份角色色分别是 owner #ff9e45、admin #ff7385、ops #58d9ff、creator #b79dff、user #d9e1f0。
+- 普通在线只留身份色；专注与请勿打扰才有琥珀/玫红底纹。
+- 段位色（村民 → 破坏神）：#a87945, #d59a45, #e65d28, #36a9ff, #ff6333, #ffd54a, #b66cff, #b9dfff, #f0c56b。
 
-**The Three-Stage Rule.** 背景只有三层：舞台 #0b0e14、抬升 #121722、悬浮 #1a2130；输入与凹槽用 #222a3a。不要新增第四层「更深的黑」。
-
-**The One-Step Semantic Rule.** 成功 / 危险 / 警告 / 信息各只有一档色（#3ddc97 / #ff5f6d / #ffc861 / #3fd0ff），不做深浅阶梯，也不用它们做装饰。
+### Focus and accessibility
+- 焦点环是白色描边：0 0 0 1px rgba(255,255,255,.45)，实色橙按钮用 1px 黑内环 + 2px 白外环；不要拿橙黄 glow 当 focus。
+- 深底上的主文字用 #f2f4f8，次文字 #bcc3d1，弱文字 #8d95a7；弱色不承载唯一关键信息。状态除了颜色还要有文字和图标（武字气旋/准星/封印铃）。
+- 最小可读字号 11px；禁用状态不能只靠降低透明度。
 
 ## Typography
 
-**Display Font:** Segoe UI (with Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif)
-**Body Font:** Segoe UI (with Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif)
-**Mono Font:** ui-monospace (with SFMono-Regular, Consolas, monospace)
+全站中文为主，系统字体：Segoe UI → Microsoft YaHei UI → Microsoft YaHei → system-ui。没有在线字体；等宽只给版本号、路径、哈希与诊断原值。
 
-**Character:** 系统字保证中文在 Windows 上锐利、无下载等待；层级靠字号、字重与字距，而不是换字体。等宽只给 IP、端口、版本号、路径与代码，给「可核对的事实」一种仪表感。
+| Role | Size | Weight / line-height | 用途 |
+| --- | --- | --- | --- |
+| hero | clamp(48px, 5vw, 76px) | 700 / 1.04 | 大厅宣言主标题 |
+| display | 36px | 700 / 1.15 | 页面或面板的大标题 |
+| score | 44px | 700 / 1.05 | 分数与核心数字 |
+| headline | 28px | 700 / 1.2 | 主要区块标题 |
+| title | 20px | 700 / 1.25 | 卡片标题 |
+| body | 14px | 400 / 1.5 | 正文、输入与列表主行 |
+| label | 12px | 600 / 1.4 | 按钮、导航、表单标签 |
+| micro | 11px | 600 / 1.35 | 状态、眉标与小注 |
+| mono | 12px | 400 / 1.45 | 版本号、路径、诊断原值 |
 
-### Hierarchy
-- **Display** (700, 32px, 1.15, -0.02em): 页面主标题与大数字，一屏最多一处。
-- **Headline** (700, 24px, 1.2): 区块标题，如「对局已找到」「我的战绩」。
-- **Title** (600, 18px, 1.3): 卡片标题、弹窗标题、成员分组名。
-- **Body** (400, 14px, 1.5): 正文与列表主信息；长文本控制在 65–75 字符宽。
-- **Label** (500, 13px, 1.4): 表单标签、按钮文字、列表次信息。
-- **Caption** (400, 12px, 1.45): 辅助说明、时间、来源。
-- **Micro** (600, 11px, uppercase, 0.08em): 表头、眉标、徽章；最小可用字号。
-- **Mono** (400, 12px): IP、端口、版本号、路径。
-
-### Named Rules
-**The Eyebrow Rule.** 大写 + 字距只用于分组眉标（DRAGON BALL · ESF、段位、表头），字距 0.08–0.2em；正文与按钮永不加宽字距。
-
-**The No-Half-Pixel Rule.** 新字号只能取上表 8 档；现存 9 / 9.5 / 10.5 / 12.5 / 11.5 属历史微调，改动时向下归并（12.5→12、11.5→11、10.5→10）；等于 8 档绝对值的写法已全部换成 `var(--fs-*)`，由 `npm run check:fonts` 守门。
-
-**The Three-Motion Rule.** 新增过渡只取三档时长 —— `--dur-fast` 120ms（颜色/悬停/按下）、`--dur-base` 160ms（位移/显隐/列表状态）、`--dur-slow` 240ms（抽屉/模态/大块位移）；曲线只用 `--ease-out` 与 `--ease-in-out`，`linear` 仅留给进度与旋转。
+### 写法
+- 只有九档：11 / 12 / 14 / 16 / 20 / 28 / 36 / 44 / clamp(48px, 5vw, 76px)。半像素字号会被 `check:fonts` 拦下。
+- 标题 700–800，标签 600，正文 400；大字用负字距（-0.02em），微字不随意拉宽字距。
+- 眉题用英文全大写 + 宽字距（DRAGON BALL · ESF、CURRENT TIER、SEASON 1），只做定位，后面必须接真实标题或读数。
+- 中文正文行长约 65–75 字符；按钮用动词开头，不堆感叹号。
+- 数值用 score 档，进度星与百分比仍用 micro/label。
 
 ## Layout
 
-桌面独占的固定外壳：`--shell-top: 64px`、`--shell-bottom: 28px`，中间 `minmax(0, 1fr)`。工作区是「窄轨 + 舞台 + 成员栏」三列：宽屏 72px + 1fr + 320px，常规 58px + 1fr + 300px，成员栏可折叠为 56px 的竖条（保留在线人数）。
-
-间距以 4px 为基：4 / 8 / 12 / 16 / 24 / 32。工作区 padding 8–10px、列间距 8–10px；卡片内边距 16px；表格行高 44px；状态栏 28px。窗口默认 1320×900，最小 1180×780；断点集中在 1400 / 1340 / 1260 / 1180 / 1080 / 980，只做密度压缩，不改信息架构。
-
-没有移动端布局，也没有汉堡菜单：导航永远是顶栏胶囊 + 左侧窄轨两套并存。
-
-频道页与私聊页复用同一套「栏 + 内容」骨架：频道 = 消息流（1fr）+ 频道信息卡（244px，≤1366 收 216px），成员栏仍常驻右栏；私聊 = 会话列表（288px，≤1400 收 240px）+ 会话区。两者都保留 38px 页头（返回 + 标题 + 状态 chip），页面自身不再出现第三层外壳。
+- 窗口：标准 1440×900，必须支持 1366×768，最小 1180×780；不是移动产品。
+- 外壳：顶栏 64px、左轨约 64px、底部状态条约 28px、右侧成员栏约 300px（可折叠到约 56px）。
+- 大厅：顶部 hero 是开赛台（标题、状态胶囊、统计、三动作区）；下面是天梯排位/约战两卡和在线房间双列；右栏是成员。
+- 排位：标题、段位 hero（背景、九段主题、当前徽章）；其下是「我的战绩」+右侧 HUD 与规则按钮；再下是榜单或历史 Sheet；1180–1200 时让页面滚动，不要裁列表。
+- 资源库：默认 view 是封面画报流——极简标题 + 搜索/类型胶囊/排序；本期特辑 164px 横幅；单行横向轨道，卡宽 244px（≤1200 为 232px），16:10 封面，滚轮 deltaY → scrollLeft；点卡开 720×557 的居中 Sheet。其它视图仍是列表。
+- 格斗技巧图鉴：01–04 等分索引，56/44 两栏舞台，左图集右解读，外链保留在 B 站。
+- 断点：max-width 1400 / 1280 / 1200 / 900，max-height 800；减少动效用 prefers-reduced-motion 与 .app-root.is-static-motion。
+- 间距阶梯 4 / 8 / 12 / 16 / 24 / 32px。125% 缩放不是目标。
 
 ## Elevation & Depth
 
-混合体系，三层很清楚：**氛围层**（背景图 blur(16px) brightness(0.52) saturate(1.28) + 两枚径向光：左上 rgba(255,138,31,.18)、右下 rgba(63,208,255,.10)）→ **玻璃层**（rgba(18,23,34,.86) + blur(14px) + 1px 发丝线）→ **内容层**。深度主要靠色调与描边，阴影只负责「脱离」：el-1 0 2px 8px / el-2 0 12px 32px / el-3 0 24px 64px，均为黑色 25–50% 不透明度。橙色外发光只允许出现在主按钮与品牌标上。
-
-### Shadow Vocabulary
-- **卡片** (0 2px 8px rgba(0,0,0,0.25)): 静态卡片与列表行的轻微脱离。
-- **浮层** (0 12px 32px rgba(0,0,0,0.35)): 抽屉、下拉、悬浮面板。
-- **模态** (0 24px 64px rgba(0,0,0,0.5)): 结算弹窗、确认框。
-- **行动光** (0 0 0 1px rgba(255,138,31,0.35), 0 8px 24px rgba(255,138,31,0.18)): 仅主按钮、品牌标、当前焦点。
-
-### Named Rules
-**The Glass-Only-For-Overlay Rule.** backdrop-filter 只用于浮层与常驻面板；普通内容卡片用不透明 #1a2130，避免半透明叠半透明导致发灰。
-
-**The Flat-At-Rest Rule.** 卡片静止时不发光、不缩放；只有 hover / focus / 选中三态才改变描边或亮度。
+- **舞台平面**：背景艺术图 + 暗角渐变 + 低对比 party，深度靠图本身而不是外阴影。登录/注册用神龙图，暗角 + 8s 呼吸光层，文字压在其上一级。
+- **浮面（surface）**：深色半透明底（#121722 → #1a2130）、1px 白色发丝线；卡片圆角 16–18px，内高光 0 1px 0 rgba(255,255,255,.1)。
+- **胶囊（pill）**：999px；状态逐 presence 色混成玻璃，输入焦点不用暖光。
+- **键帽（tactile）**：可变阴影 --lbx-shadow：顶内高光 0 1px 0 rgba(255,255,255,.24)、内底影 0 -2px 0 rgba(0,0,0,.25)、实底脚 0 3px 0 rgba(0,0,0,.36)、外落影 0 6px 13px rgba(0,0,0,.22)。hover 上浮 1px，active 下沉 2px 并 scale(.975)、brightness(.94) saturate(.96)。
+- **描边**：1px 发丝线（alpha .10）是常规，重点外框 alpha .18；大弹窗再叠 el3 阴影。
+- **模糊**：顶栏 backdrop-filter blur(20px)；胶囊 blur(12–16px)；不把整屏模糊当背景。
+- **层级顺序**：底层图 → 遮罩 → 信息；浮层 × 背景之间没有“第三个装饰柱”。用 token 的 --el-1/2/3 与 --shadow，不临场造 8px 浓重描边。
+- `--el-1`: 0 2px 8px rgba(0,0,0,.25)；`--el-2`: 0 12px 32px rgba(0,0,0,.35)；`--el-3`: 0 24px 64px rgba(0,0,0,.5)；`--shadow`: 0 18px 48px rgba(0,0,0,.45)；`glow-accent`: 0 0 0 1px rgba(255,138,31,.35), 0 8px 24px rgba(255,138,31,.18)。
 
 ## Shapes
 
-圆角只四档：6px（徽章、窗口按钮）、10px（按钮、输入框）、16px（卡片、弹窗、抽屉分组）、999px（胶囊、导航项、状态 pill、模式筛选）。现状另有 7px（chip）与 8–9px（成员行、列表行）这类历史中间值，触碰时归并到 6 / 10。所有分隔与描边固定 1px 发丝线，绝不用 2px 以上的实线框。
-
-主按钮像一个机台键帽：顶部 1px 白色内高光（rgba(255,255,255,.45)）+ 底部橙色外发光，按下时 `translateY(1px)`。图标统一 24×24 viewBox、stroke-width 1.7、圆头圆角、默认渲染 18px；图形语言是细线描边，不使用实心面图标（play / pause / dot 例外）。
+- 圆角阶梯：6px（小标记）、9px（按钮）、10px（小表面）、11px（输入框）、12px（v2 md）、14px（hero CTA）、16px（卡片）、18px（v2 lg 面板）、20px（自身成员卡）、999px（状态/筛选/导航胶囊）。
+- 输入与表格沿用各自世代；不要把所有东西都圆成药丸。
+- 斜切只属于已移除的旧 hero CTA，不是标准形状。玻璃控件以 1px 描边 + 圆角表达边界。
+- 徽章是用户验收过的 9 枚透明 2D PNG，从中心核心、气焰、云气、粒子四层 rig 播放；不要重画形状或退回 3D 立绘。
+- 段位图鉴与奖励徽章尺寸可缩放，但保持 1:1 原比例；不使用外发光贴图当新徽章。
 
 ## Components
 
-### Buttons
-- **Shape:** 10px 圆角、9px 15px 内边距、Label 13px/600、7px 图标间距（现存 12.5px 是遗留半像素，触碰时归并到 13）。
-- **Primary:** 135° 渐变 #ffd18f → #ff9c33 → #ff6a1f，文字 #1c0f03，内高光 + `0 10px 24px rgba(255,110,20,.28)`；hover 上浮 1px 并加深外发光；active 下沉 1px。
-- **Ghost:** 3.5% 白底 + 12% 白描边，文字 #dfe4ef；hover 白底升到 7.5%、描边 20%。
-- **Focus:** 两级环。普通按钮与列表项用 `2px solid var(--accent)` + `2px` offset（只对键盘焦点 `:focus-visible` 生效）；橙色实底按钮（主按钮、选中的导航/窄轨）改用**浅色内环 + 橙外晕**：`inset 0 0 0 2px rgba(255,255,255,.92), 0 0 0 3px rgba(255,138,31,.28)`，避免橙环贴橙底。全站不允许 `outline: none` 却不给替代环。
-- **Sizes:** sm 6px 11px、默认 9px 15px、lg 12px 22px；字号沿 Label 档（11.5 / 13.5 属遗留，逐步收口）。
+规范值与状态见上方 frontmatter + 下方故事；实现的 class 命名可不同。所有 `button[class]` 的可点控件，除 link / select-menu-option / select-menu-trigger / 菜单区 / 列表分组头 / 资源卡 / 技巧索引与缩略图 / 图库箭头 / 边框 overlay / 深色遮罩以外，都带上键帽按压反馈。
 
-### Chips & Pills
-- **Chip:** 7px 圆角、4px 9px、11px 文字、透明底；选中态 rgba(255,138,31,.14) 底 + rgba(255,138,31,.35) 描边 + #ffd9b0 文字。
-- **Pill:** 999px 胶囊、8px 13px，用于模式与状态（如「单挑」「WAITING」）；warn 态只用 #ffc861 文字 + 10% 底。
+### 主按钮（button-primary）
+规格：圆角 9px，pad 6px 11px，label 11px/600；渐变 linear-gradient(135deg,#ffd18f 0%,#ff9c33 48%,#ff6a1f 100%)，文字 stage-ink #1c0f03。悬停到 amber-bright、active 下沉。
 
-### Cards / Containers
-- **Corner Style:** 16px。
-- **Background:** rgba(18,23,34,.86) + 12–14px blur + 顶部 3.5%→1.2% 白色渐变（--surface）。
-- **Border:** 1px var(--line) 发丝线；选中态换成 rgba(255,138,31,.34)。
-- **Internal Padding:** 16px；紧凑列表卡 8px。
+使用：表单提交、模态确认、资源安装。一个视口最多一个实色主按钮；英雄区不使用此小号，用 hero-cta 玻璃。
 
-### Inputs / Fields
-- **Style:** 10px 圆角、9px 12px、rgba(0,0,0,.28) 内嵌底、1px var(--line-strong) 描边、12.5px 文字。
-- **Focus:** 描边升到 rgba(255,138,31,.55)，外加 3px rgba(255,138,31,.12) 光晕；占位符 #4f5468。
-- **Error:** 红色 #ff5f6d 文案 + 同色 1px 描边，不加图标底色块。
+### 幽灵按钮（button-ghost）
+透明深底 rgba(255,255,255,.035)、1px 白线、圆角 9–11px。留作次级操作：取消、返回、关闭、查看详情。不要把 ghost 做成第二个实色主按钮。
 
-### Navigation
-- **Top bar:** 64px，标题栏可拖拽（-webkit-app-region: drag），渐变底 rgba(14,18,26,.92)→rgba(11,14,20,.86)、blur(20px)、底部 6% 白线、投影 0 1px 0 rgba(255,255,255,.03) + 0 10px 30px rgba(0,0,0,.35)。
-- **Nav pill:** 999px 胶囊容器、5px 内边距、白色 5.5%→1.8% 渐变底 + 内高光；每项 8px 15px、999px 圆角、12.5px；选中项是**实心橙胶囊**（#ffb157 → #ff8a1f 62% → #ff7a1f），深色文字 #1c0e02 / 600，外加 0 6px 18px rgba(255,122,31,.3) 外发光与顶部内高光。
-- **Left rail:** 58–72px 竖条，图标在上、文字在下，选中态同 nav-item。
+### 场景英雄按钮（hero-cta）
+圆角 14px，高约 34–42px（视区适配），14px/600，暖金基底 rgba(100,67,40,.56) → rgba(24,18,14,.68) 的暖玻璃（大厅快速匹配）或冷蓝玻璃（本地对局/组队）。颜色贴合该 hero 背景的亮部；按下走键帽规律。
 
-### Rail Tool Tile（窄轨入口）
-左轨 44×42 的方块入口（地图 / 频道 / 私聊 / 插件）：透明底、图标 18px 在上、10px 文字在下；hover 4% 白底，选中 12% 橙底 + 1px 橙描边。右上角挂提及红徽标（圆点 6px 或数字），徽标绝对定位，不改变 tile 尺寸；同一入口不出现两个徽标。
+不放在 hero 以外的普通表单里；排位同位置使用当前段位 accent 的玻璃。
 
-### Channel Tags
-频道页顶部的筛选行：透明底、无边框、11px 文字，纯 hover 变白；选中态才给 rgba(255,138,31,.14) 底 + 35% 橙描边 + #ffd9b0 文字。行尾允许一句 10.5px 说明，≤1366 隐藏。
+### 导航项（nav-item）
+高 34px，pad 8px 15px，12px/600，999px；未选中文字 ink-2，hover 变亮，active 用 amber-action/amber-bright 渐变底 + stage-ink 文字。顶栏的圆角胶囊叠在深色 titlebar 上，不用下划线。
 
-### Channel Info Card
-频道信息卡（244px / 216px）：`--panel-2` 实底、14px 圆角、1px 发丝线、16px 内边距；头部一行为橙色频道名 + 10.5px 说明，中间是 `dt/dd` 两列对照（11px 灰 / 11.5px 正文白），底部固定「快捷指令」块与一句私聊引导。卡内不滚动出第二条强调色。
+### 输入与选择（field / select-menu）
+底 #0b0e14 偏黑透明，圆角 10–11px，边线发丝；focus 用白色描边，placeholder 用 ink-3。下拉的选项 34px 高、12px 字、leading 1.35；不要继承成 11px 挤压。
 
-### Conversation Row & Bubbles（私聊）
-- **会话行:** 高 56px、32px 圆头像、12px 名字（角色色）、10px 相对时间、11px 预览；未读在右侧给一枚提及红数字徽标，不做圆点+数字双标。
-- **消息:** 对方靠左、自己靠右；气泡最大 78% 宽，12.5px/1.6，圆角 10px，自己一侧右缘 2px 橙色边条，背景 rgba(255,138,31,.10)。时间分隔居中 10px 灰，最后一条自己的消息下方给「已送达 / 已读」10px 弱信息。
-- **输入:** 与频道共用 `.chat-input`（凹槽底 + 10px 圆角 + 右侧橙色发送键），Enter 发送、Shift+Enter 换行。
+错误文字用 danger 并在输入下方；不要只靠红边。
 
-### Member Row（signature）
-常驻右栏的身份行：30px 圆形头像（#ffc46b→#ff5d1f 渐变底、12px/700 深色首字）、6px 状态圆点、名字 12px、状态与头衔 10.5px 弱信息（大厅 / 排队 / 比赛中 / 离线）；行高 6px 5px、8px 圆角，hover 3.5% 白底，本人行 7% 橙底；离线整行 50% 不透明度，不删除。分组头是 11px 大写眉标 + 计数，可折叠。
+### 状态胶囊与头像状态选择器（status-chip）
+999px；pad 2px 9px，11px/600。默认在线 #52e0a1，专注 #ffbc57，请勿打扰 #ff6a73；底色是 presence 的 6–15% 染色 + 玻璃边缘。图标分别是武字气旋、聚能准星、封印铃（PresenceGlyph）。只有专注/勿扰给成员行背景染色；普通在线仍用身份色。
 
-### Modal & Drawer
-弹窗：16px 圆角、rgba(18,23,34,.96)、blur(20px)、el-3 阴影、遮罩 rgba(3,5,10,.35) + blur(2px)；头部标题 + 右上关闭，底部「取消 / 确认」右对齐。抽屉：右侧 520px、背景 --bg-1、左侧 1px 发丝线，分组标题可折叠。
+点击自己头像打开选择器；选择立即生效并同步在线名单。优先级：游戏进程 > 房间状态 > 手动状态。
 
-### Switch
-38×21px 胶囊轨道（999px），关闭态 10% 白底、圆钮 #e8edf7；开启态 #ffab4f→#ff8a1f 渐变 + rgba(255,160,90,.5) 描边、13px 圆钮内缩 3px。整行点击有效，标签在左、开关贴右。
+### 自身成员卡（member-self）
+圆角 20px，pad 8px 10px，1px presence 色与白线混边，backdrop blur(16px) saturate(1.14)，内高光 + 外暗影。第一行：头像 + 名字 + 状态胶囊 + 齿轮；第二行：所有者/角色色小胶囊 + 战绩金币。左上径向染存在色 15%。
+
+### 表面卡（surface-card）
+背景 #1a2130 或 night-float 的玻璃，圆角 16–18px，pad 16px，1px 发丝；标题 20px，正文 14px，metadata 11–12px。排位 hero card 用段位 accent 做边框光，内部允许大徽章与分数。
+
+静态卡不要套键帽底脚；只有可点卡整卡时才用按压反馈或轻微抬升。
+
+### 资源封面卡（cover-card）
+圆角 16px，无永久白底；16:10 封面图占满；底部压黑色渐变，文字叠在图上的标题、作者与类型只保留两行。244×?（≤1200 232px）一张，点击整卡开详情 Sheet。滚轮横向，箭头与键盘 ←→ 等价。
+
+### 三态图标与九段徽章 rig
+三态徽记用 32×32 内联 SVG，currentColor 跟随状态；外圈虚线环以 9–18s 线性旋转（在线武字气旋、专注准星 reversed、勿扰封印铃慢转）；静动设置下停转。九段徽章渲染 4 层：aura（外焰+光晕）、cloud（云气）、core（本体）、particles（碎屑粒子），名字各自变形并带延迟；中心本体轻浮。徽章与边框光不能拆散。
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** 用 token 取色：任何新样式引用 var(--accent) / var(--bg-1) / var(--fs-*) 等，不写新的十六进制。
-- **Do** 让橙色只出现在主按钮、当前选中、关键数字上；其余信息用白与三级灰表达。
-- **Do** 用 1px 发丝线与色调分层表达层级；浮层才用 blur 与阴影。
-- **Do** 保持主按钮的机台手感：内高光 + 橙光 + 按下 1px 下沉，三件套缺一不可。
-- **Do** 给「结果」类界面统一用一套 Modal：标题 + 可滚动内容 + 底部主次按钮。
-- **Do** 尊重系统「减少动效」：所有动画在 .is-static-motion 或 prefers-reduced-motion 下归零。
-- **Do** 未读信号只用一个入口徽标 + 一条会话行数字；进页即读、由服务端 read 指针决定，不由本地猜测。
+### Do
+- 先找当前舞台的环境色；按钮、高亮和状态玻璃从它派生，不用一套纯色打天下。
+- 用 tokens.css 的变量或本章键名取色；旧 token 名是活别名，不另建重复色板。
+- 按钮用动词、短句，先写玩家能做的事：「开始匹配」「再来一场」「返回大厅」。
+- 每个舞台留一个主动作；次要动作是 ghost 或玻璃胶囊，不跟主按钮抢实色底。
+- 玻璃先有深色底，再加 1px 发丝线、顶高光和按键盘帽脚。
+- 状态至少三重冗余：图标 + 文字 + 颜色；不要拿红绿当唯一信号。
+- 字号守住 11px 地板与九档。徽标可以大写，中文不要全角疏排凑字距。
+- 所有动效都写 prefers-reduced-motion 与 .is-static-motion 的静止版本。
+- 段位主题保留既定九段名、分数与徽章；换背景可以，不要改意义。
 
-### Don't:
-- **Don't** 新增第四种背景黑或第二支强调色；语义色也不能当装饰。
-- **Don't** 给卡片、列表行、标题加发光或渐变文字（hero 大标题的白色渐变是唯一例外）。
-- **Don't** 用半透明面板叠加半透明面板；叠出来会发灰、字发虚。
-- **Don't** 写半像素字号（12.5 / 11.5）或新的圆角值；一律归并到 8 档字号与 4 档圆角。
-- **Don't** 引入第二套设计语言（Material 卡片、Tailwind 默认灰阶、商业组件库皮肤）。
-- **Don't** 用纯白 #fff 做正文或边框；正文最高 #eef1f7，边框最高 14% 白。
-- **Don't** 给聊天类界面引入新强调色（私聊不配专属橙/紫）；身份色只跟随角色，未读只跟随提及红。
+### Don't
+- 不要做企业仪表盘：不要满屏小边框、KPI 大数字墙和摘要统计条堆叠。
+- 不要整屏玻璃拟态，也不要把卡片、列表头、分段标题通通加凸起阴影。
+- 不要用橙色 glow 当焦点环；键盘焦点是白色描边。
+- 不要把普通在线成员染成黄/红，也不要让手动状态盖住游戏进程或房间状态。
+- 不要为手机另做断点——这不是移动产品；也不要在窄窗直接裁字。
+- 不要低于 11px、不用半像素字号、不用系统外的在线字体与重型 UI 框架。
+- 不要把已过时的旧 32px 标题阶或「全站只有一个橙色」写回规则。
+- 不要改用户验收过的九枚透明 2D 徽章，不要换回旧 3D 立绘，不要改九段名或分数。
+- 不要给普通链接与菜单项套按键帽；它们不该像按钮一样隆起。
+- 不要在没有草稿的情况下用 3D 视差或 WebGL 替换已通过的 CSS/SVG 段位 rig。
+
+### 规则（决策速查）
+
+### The Scene-Led Action Rule
+
+每个舞台的主动作借当前场景的环境色：大厅快速匹配用暖金玻璃，本地对局与组队用冷蓝玻璃，排位「开始匹配」用当前段位的 accent；同类按钮与标签同色。不要再让一套固定橙色打全站。
+
+### The Identity-Colour Protection Rule
+
+普通在线成员保留身份色与原底色；只有专注（#ffbc57 琥珀）与请勿打扰（#ff6a73 玫红）让头像状态卡和成员行染上淡玻璃。显示优先级固定为 游戏进程 > 房间状态 > 手动状态，并同步到在线名单。
+
+### The Tier Atmosphere Rule
+
+排位每一段有自己的背景、边框光、徽章和强调色；九段主题不得换掉段名、分数、徽章或门槛。段位装饰只从该段色彩里取色。
+
+### The Eyebrow Rule
+
+全大写英文眉标（DRAGON BALL · ESF、CURRENT TIER、SEASON 1）只做定位，字距拉开，用最小一级字号；它后面必须接一句真正的大标题或一个真实读数，不能只当装饰。
+
+### The 11px Floor & No-Half-Pixel Rule
+
+中文界面不小于 11px；字号只用 11 / 12 / 14 / 16 / 20 / 28 / 36 / 44 / clamp(48px,5vw,76px) 这九档，不写半像素字号。check:fonts 是守门员。
+
+### The Single-Focus Funnel Rule
+
+每个舞台只留一个视觉主焦点：先看清现在能不能打，再给次要入口。竞技数据与装饰排在开赛之后，不能把 CTA 压成第四个等权按钮。
+
+### The Compress-Don’t-Clip Rule
+
+窄窗先压缩列宽、间距和卡片尺寸，再降列数；仍放不下就让整页滚动并保留可达性。禁止用裁切换一屏：11px 的字也要读完。
+
+### The Two-Generation Radius Rule
+
+标签、状态与工具条用 999px 胶囊；表面卡沿 6 / 10 / 16 / 999（P0）或 8 / 12 / 18（v2）的世代取整；大圆角玻璃是外壳，不把表单和表格一起圆成气泡。
+
+### The Glass-with-a-Ledge Rule
+
+玻璃层只出现在有层次的控件上：深色透明底 + 1px 发丝线 + 顶部白高光 + 底部 3px 阴影脚；静止就是键帽，按下时下沉。不要给扁平列表标题套同样的凸起。
+
+### The Press-Release Rule
+
+所有可点按钮都有实体按压正反馈（hover translateY(1px)、active translateY(2px) scale(.975) brightness(.94)）；文字按钮和版本记录也做成贴合环境的圆角透明玻璃胶囊；禁用、菜单项和纯链接例外。
+
+### The Motion-Fade Rule
+
+过渡只在 120–360ms 区间：交互态 120ms，面板 220/240ms，进入 360ms，缓动用 cubic-bezier(.2,.7,.2,1) 系；减少动效开关或 prefers-reduced-motion 下关闭所有位移、旋转、呼吸与粒子。
