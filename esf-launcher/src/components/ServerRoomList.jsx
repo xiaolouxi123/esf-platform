@@ -21,6 +21,12 @@ const flagOf = (server) => {
 import Avatar from './Avatar';
 import { formatClock, pingTone } from '../lib/format';
 import { canSpectateServer, spectateSeatsFull } from '../lib/spectate';
+import {
+  isArenaParticipant,
+  isArenaSpectating,
+  isArenaQueued,
+  arenaSpectateOpen,
+} from '../lib/spectate';
 
 /** 三格信号条：延迟越低亮得越多 */
 function PingBars({ ping, online }) {
@@ -140,8 +146,12 @@ export default function ServerRoomList({
         const ranked = server.ranked || null;
         const challenge = server.challenge || null;
         const arena = server.arena || null;
-        const arenaLive = arena?.phase === 'live';
-        const arenaLocked = Boolean(arenaLive && !arena.participant && arena.joinMode !== 'spectate');
+        const arenaActive = Boolean(arena && arena.phase !== 'idle');
+        // 观战票 / 排队票永远不算参赛者，只有真实参赛者才显示「进入比赛」
+        const arenaParticipant = isArenaParticipant(server);
+        const arenaSpectating = isArenaSpectating(server);
+        const arenaQueued = isArenaQueued(server);
+        const arenaOpen = arenaSpectateOpen(server);
         const rankedPlayers = ranked
           ? ranked.players || [...(ranked.teams?.a || []), ...(ranked.teams?.b || [])]
           : [];
@@ -149,11 +159,75 @@ export default function ServerRoomList({
           (player) => Number(player.id) === Number(currentUserId)
         );
         const challengeParticipant = Boolean(challenge?.participant);
-        const participant = Boolean(rankedParticipant || challengeParticipant || arena?.participant);
-        // 比赛服有人在对打就算开局：后来的人只能排队或观战，不能直接加入被分边
-        const inPlay = Boolean(ranked || challenge || (server.isMatch && Number(server.players) >= 2));
+        const participant = Boolean(rankedParticipant || challengeParticipant || arenaParticipant);
+        const rankedLocked = Boolean(ranked && !rankedParticipant);
+        const challengeLocked = Boolean(challenge && !challengeParticipant);
+        const arenaUnavailable = Boolean(arenaActive && !arenaParticipant);
+        const arenaLocked = Boolean(
+          arenaUnavailable && !arenaOpen && !arenaSpectating && !arenaQueued
+        );
+        // 比赛服有人在对打就算开局：后来的人只能观战，不能直接加入被分边
+        const inPlay = Boolean(
+          ranked || challenge || (server.isMatch && Number(server.players) >= 2) || arenaUnavailable
+        );
         const lockedForMe = Boolean((inPlay && !participant) || arenaLocked);
-        const waitingForMe = inPlay && !participant;
+
+        let action = '加入';
+        let actionTitle = '';
+        let actionClick = () => onJoin && onJoin(server);
+        if (!server.online) {
+          action = '离线';
+          actionClick = null;
+        } else if (rankedLocked) {
+          action = '查看排位';
+          actionTitle = '排位锁服：只有本场参赛玩家可以进入；点此查看排位详情';
+          actionClick = () => onOpenRanked?.();
+        } else if (challengeLocked) {
+          action = '查看约战';
+          actionTitle = '约战锁服：只有本场参赛玩家可以进入；点此查看约战详情';
+          actionClick = () => onOpenChallenge?.();
+        } else if (arenaUnavailable) {
+          if (arenaQueued) {
+            action = '已排队';
+            actionTitle = '已排队，等待下一场开赛';
+            actionClick = null;
+          } else if (arenaSpectating) {
+            action = '观战中';
+            actionTitle = '正在观战本场擂台';
+            actionClick = null;
+          } else if (arenaOpen) {
+            action = '观战';
+            actionTitle = '观战当前擂台（不占参赛席位）';
+            actionClick = onSpectate ? () => onSpectate(server) : null;
+          } else if (arena.joinMode === 'queue') {
+            action = '擂台满员';
+            actionTitle = '擂台满员：观战席已满，等这一场结束再来';
+            actionClick = null;
+          } else if (arena.joinMode === 'locked') {
+            action = '擂台锁服';
+            actionTitle = '擂台锁服：观战席与排队都已满，等这一场结束再来';
+            actionClick = null;
+          } else {
+            action = '已锁服';
+            actionTitle = '当前不可加入，稍后再试或选择观战';
+            actionClick = null;
+          }
+        } else if (ranked) {
+          action = '进入比赛';
+        } else if (challenge) {
+          action = '进入约战';
+        } else if (arenaParticipant) {
+          if (arena?.phase === 'waiting') {
+            action = '等待开赛';
+            actionClick = null;
+          } else {
+            action = '进入比赛';
+          }
+        } else if (server.isMatch && Number(server.players) >= 2) {
+          action = '已开赛';
+          actionTitle = '已开赛，排队等下一场或选择观战';
+          actionClick = null;
+        }
         const roomTone = tone === 'offline' ? 'offline' : challenge ? 'muted' : tone;
 
         return (
@@ -191,14 +265,18 @@ export default function ServerRoomList({
                     {KIND_LABEL[kind]}
                   </span>
                   <span className="room-mode-tag">{server.mode || '混战'}</span>
-                  {ranked && <span className="room-ranked-tag">排位 {ranked.mode} · 比赛中</span>}
+                  {ranked && (
+                    <span className="room-ranked-tag">
+                      排位 {ranked.mode} · {ranked.status === 'live' ? '比赛中' : '等待准备'}
+                    </span>
+                  )}
                   {challenge && (
                     <span className="room-challenge-tag">
                       约战 {challenge.mode} · BO{Number(challenge.bestOf) === 1 ? 1 : 3}
                     </span>
                   )}
-                  {arena && arena.phase !== 'idle' && (
-                    <span className="room-ranked-tag">
+                  {arenaActive && (
+                    <span className="room-arena-tag">
                       擂台 {arena.phase === 'live' ? '进行中' : '等待开赛'} · 观战 {arena.spectatorCount}/{arena.spectatorLimit}
                     </span>
                   )}
@@ -233,53 +311,11 @@ export default function ServerRoomList({
                 <button
                   type="button"
                   className={`btn btn-sm room-join room-join--${kind}${lockedForMe ? ' is-locked' : server.online ? ' is-active' : ' is-offline'}`}
-                  disabled={!server.online || busy || (lockedForMe && !ranked && !challenge)}
-                  title={
-                    ranked && !rankedParticipant
-                      ? '排位赛进行中，只有本场参赛玩家可以进入；点此查看排位详情'
-                      : challenge && !challengeParticipant
-                        ? '约战进行中，只有参赛玩家可以进入；点此查看约战房间，或使用观战/排队'
-                        : waitingForMe
-                          ? '已开赛，后来的人排队等下一场或观战'
-                          : undefined
-                  }
-                  onClick={stop(() => {
-                    if (ranked && !rankedParticipant) {
-                      onOpenRanked?.();
-                      return;
-                    }
-                    if (challenge && !challengeParticipant) {
-                      onOpenChallenge?.();
-                      return;
-                    }
-                    if (waitingForMe) {
-                      onQueue?.(server);
-                      return;
-                    }
-                    if (arenaLive && !arena.participant) {
-                      if (arena.joinMode === 'spectate') onSpectate?.(server);
-                      return;
-                    }
-                    onJoin && onJoin(server);
-                  })}
+                  disabled={!server.online || busy || !actionClick}
+                  title={actionTitle || undefined}
+                  onClick={stop(() => actionClick?.())}
                 >
-                  {busy ? (
-                    <span className="spinner" />
-                  ) : ranked ? (
-                    rankedParticipant ? '进入比赛' : '查看排位'
-                  ) : challenge ? (
-                    challengeParticipant ? '进入约战' : '查看约战'
-                  ) : arena && arena.participant ? (
-                    '进入比赛'
-                  ) : arenaLive ? (
-                    arena.joinMode === 'spectate' ? '观战' : '已满'
-                  ) : waitingForMe ? (
-                    '排队'
-                  ) : server.online ? (
-                    '加入'
-                  ) : (
-                    '离线'
-                  )}
+                  {busy ? <span className="spinner" /> : action}
                 </button>
 
                 {onSpectate && canSpectateServer(server, currentUserId) && (
@@ -305,12 +341,12 @@ export default function ServerRoomList({
                     </button>
                   )}
 
-                {lockedForMe && server.online && onQueue && (
+                {(rankedLocked || challengeLocked) && server.online && onQueue && (
                   <button
                     type="button"
                     className={`btn btn-sm btn-ghost room-queue-btn${ranked ? ' is-ranked' : ' is-challenge'}`}
                     disabled={busy}
-                    title={ranked ? '排位赛锁服：排位匹配玩家优先' : '约战锁服：可排队等下一场'}
+                    title={ranked ? '排位锁服：排位匹配玩家优先' : '约战锁服：可排队等下一场'}
                     onClick={stop(() => onQueue(server))}
                   >
                     <Icon name="clock" size={13} /> 排队

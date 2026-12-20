@@ -35,7 +35,11 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
   const challenge = await challengeAccess(userId, serverKey);
   const arena = Number(server.is_match) ? await getArenaState(userId, serverKey) : null;
   const arenaBusy = Boolean(arena && arena.phase !== 'idle');
-  if (arenaBusy && !arena.participant && arena.joinMode === 'spectate') purpose = 'spectate';
+  const rankedAccess = Number(server.is_match)
+    ? await canEnterServer(userId, serverKey)
+    : { allowed: true, matchId: null };
+  const rankedBusy = Boolean(rankedAccess.matchId);
+  const rankedAllowed = Boolean(rankedAccess.allowed);
 
   // 比赛服上已经有人在对打（平台没有比赛记录时也算）：后来的人只能排队或观战
   const live = await one(
@@ -43,7 +47,7 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
     [server.id]
   );
   const playing = Number(server.is_match) && Number(live?.players || 0) >= 2;
-  const inPlayWithoutRecord = playing && !challenge.active && !arenaBusy;
+  const inPlayWithoutRecord = playing && !challenge.active && !arenaBusy && !rankedBusy;
   if (inPlayWithoutRecord && purpose !== 'spectate') {
     throw new ApiError(409, 'ARENA_IN_PROGRESS', '该房间比赛进行中，请排队等下一场，或选择观战');
   }
@@ -52,12 +56,16 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
     if (challenge.active) {
       if (challenge.participant) throw badRequest('参赛玩家不能以观战身份进入');
       // 统一走 joinSpectate：它用 FOR UPDATE 校验 4 人上限。
-      // 过去这里裸 INSERT IGNORE，会绕过上限（正常客户端先调 /challenges/:id/spectate 所以没暴露，
-      // 但直接调 /api/launch-token 就能突破）。
       await joinSpectate(userId, challenge.room.id);
     } else if (arenaBusy) {
       if (arena.participant) throw badRequest('参赛玩家不能以观战身份进入');
-      if (arena.joinMode === 'locked') {
+      if (arena.spectating) {
+        // 自己已经占着观战席：重新签票时 ensureTicket 会在事务内先关闭旧票再计数
+      } else if (arena.joinMode === 'spectate') {
+        // 有观战席位；ensureTicket 仍会在事务内复核 4 人上限
+      } else if (arena.joinMode === 'queue') {
+        throw new ApiError(409, 'ARENA_SPECTATE_FULL', '观战席已满（最多 4 人），等这一场结束再来');
+      } else {
         throw new ApiError(409, 'ARENA_LOCKED', '观战席与排队都已满，等这一场结束再来');
       }
     } else if (playing) {
@@ -69,15 +77,25 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
     if (!challenge.participant) {
       throw new ApiError(409, 'CHALLENGE_LOCKED', '该服务器正在进行约战，只有参赛玩家或观战者可以进入');
     }
-  } else if (arenaBusy && !arena.participant) {
-    if (arena.joinMode === 'locked') {
+  } else if (arenaBusy) {
+    // 擂台分支只认真实参赛者（ranked_match_players 或参赛票），
+    // 观战/排队票不会被当作 participant。
+    if (arena.participant) {
+      // 本场参赛者：签 join 票进服
+    } else if (arena.joinMode === 'spectate') {
+      // 观战席有空位：沿用既有语义，把非参赛者的加入意图转为观战
+      purpose = 'spectate';
+    } else if (arena.joinMode === 'queue') {
+      // 观战席已满：拒绝签发 join token（否则进服后会被插件当作路人踢出）
+      throw new ApiError(409, 'ARENA_LOCKED', '观战席已满，等这一场结束再来');
+    } else {
       throw new ApiError(409, 'ARENA_LOCKED', '观战席与排队都已满，等这一场结束再来');
     }
-  } else {
-    const access = await canEnterServer(userId, serverKey);
-    if (!access.allowed) {
-      throw new ApiError(400, 'RANKED_LOCKED', '该服务器正在进行排位赛，只有本场参赛玩家可以进入');
-    }
+  } else if (rankedBusy && !rankedAllowed) {
+    // 只有存在有效排位局（match_type='queue'、未过期、确有参赛者）且当前用户不在名单里才返回
+    throw new ApiError(400, 'RANKED_LOCKED', '该服务器正在进行排位赛，只有本场参赛玩家可以进入');
+  } else if (!rankedAllowed) {
+    throw new ApiError(400, 'RANKED_LOCKED', '该服务器正在进行排位赛，只有本场参赛玩家可以进入');
   }
 
   if (server.mode === '新手') {

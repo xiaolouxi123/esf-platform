@@ -3,6 +3,12 @@
 const { q, one, getConnection } = require('../db');
 const { getWallet } = require('./economy');
 const { bumpRoomState } = require('./roomState');
+const {
+  platformWaitTimeoutSeconds,
+  ingameForfeitSeconds,
+  ingameForfeitEnabled,
+  ingamePracticeGraceSeconds,
+} = require('./matchPolicy');
 
 const MODE_SIZE = { '1v1': 2, '2v2': 4 };
 const MODES = Object.keys(MODE_SIZE);
@@ -877,16 +883,29 @@ async function playerRowsByMatch(matchIds) {
   return map;
 }
 
-/** 服务器列表用：server_key -> 当前比赛摘要 */
+/** 有效排位局（match_type='queue'）：排除擂台局、过期 waiting 与无选手的空行 */
+function validRankedMatchWhere(alias = 'm') {
+  return `${alias}.match_type = 'queue'
+        AND (
+          ${alias}.status = 'live'
+          OR (${alias}.status = 'waiting'
+              AND ${alias}.created_at > DATE_SUB(NOW(), INTERVAL ? SECOND))
+        )
+        AND EXISTS (SELECT 1 FROM ranked_match_players p WHERE p.match_id = ${alias}.id)`;
+}
+
+/** 服务器列表用：server_key -> 当前排位比赛摘要（只含真实排位队列局，不含擂台） */
 async function activeMatchesByServer() {
+  const waitSec = platformWaitTimeoutSeconds();
   const rows = await q(
     `SELECT m.id, m.mode, m.status, m.server_key, m.created_at,
             s.name AS server_name, s.ip, s.port, st.map AS live_map
        FROM ranked_matches m
        JOIN servers s ON s.server_key = m.server_key
        LEFT JOIN server_status st ON st.server_id = s.id
-      WHERE m.status IN ('waiting','live')
-      ORDER BY m.id DESC`
+      WHERE ${validRankedMatchWhere('m')}
+      ORDER BY m.id DESC`,
+    [waitSec]
   );
   // 每台服只取最新的一局（ORDER BY m.id DESC 后先遇到的即最新）
   const targets = [];
@@ -921,10 +940,12 @@ async function activeMatchesByServer() {
 }
 
 async function canEnterServer(userId, serverKey) {
+  const waitSec = platformWaitTimeoutSeconds();
   const active = await one(
-    `SELECT id FROM ranked_matches
-      WHERE server_key = ? AND status IN ('waiting','live') LIMIT 1`,
-    [serverKey]
+    `SELECT m.id FROM ranked_matches m
+      WHERE m.server_key = ? AND ${validRankedMatchWhere('m')}
+      ORDER BY m.id DESC LIMIT 1`,
+    [serverKey, waitSec]
   );
   if (!active) return { allowed: true };
   const player = await one(
@@ -932,6 +953,213 @@ async function canEnterServer(userId, serverKey) {
     [active.id, userId]
   );
   return { allowed: Boolean(player), matchId: Number(active.id) };
+}
+
+/**
+ * 平台侧等待 1 分钟回收（queue 排位等待局）：
+ * waiting 超过阈值仍未全员准备/开赛 → cancelled，退未结算竞猜、清理对应 ranked_queue。
+ */
+async function expireStaleRankedMatches(options = {}) {
+  const waitSec = normalizeWaitSeconds(options.waitTimeoutSec);
+  const scopeKey = options.serverKey ? String(options.serverKey) : null;
+  const conn = await getConnection();
+  let cancelledMatches = 0;
+  try {
+    await conn.beginTransaction();
+    const staleParams = [waitSec];
+    let staleScope = '';
+    if (scopeKey) {
+      staleScope = ' AND m.server_key = ?';
+      staleParams.push(scopeKey);
+    }
+    const [stale] = await conn.query(
+      `SELECT m.id
+         FROM ranked_matches m
+        WHERE m.match_type = 'queue'
+          AND m.status = 'waiting'
+          AND (
+            m.created_at < DATE_SUB(NOW(), INTERVAL ? SECOND)
+            OR NOT EXISTS (SELECT 1 FROM ranked_match_players p WHERE p.match_id = m.id)
+          )${staleScope}
+        ORDER BY m.id
+        FOR UPDATE`,
+      staleParams
+    );
+    for (const row of stale) {
+      const matchId = Number(row.id);
+      const [upd] = await conn.query(
+        "UPDATE ranked_matches SET status = 'cancelled', finished_at = NOW() WHERE id = ? AND status = 'waiting'",
+        [matchId]
+      );
+      if (!upd.affectedRows) continue;
+      cancelledMatches += 1;
+
+      // 与 cancelMatch 的 waiting 分支同口径：退还竞猜金币
+      const [bets] = await conn.query(
+        'SELECT id, user_id, amount FROM ranked_bets WHERE match_id = ? AND settled = 0',
+        [matchId]
+      );
+      for (const bet of bets) {
+        await conn.query('UPDATE wallets SET coins = coins + ? WHERE user_id = ?', [
+          Number(bet.amount),
+          bet.user_id,
+        ]);
+        await conn.query('UPDATE ranked_bets SET settled = 1, payout = ? WHERE id = ?', [
+          Number(bet.amount),
+          bet.id,
+        ]);
+        await conn.query(
+          'INSERT INTO coin_transactions (user_id, amount, reason) VALUES (?, ?, ?)',
+          [bet.user_id, Number(bet.amount), 'ranked_refund']
+        );
+      }
+
+      const [players] = await conn.query(
+        'SELECT user_id FROM ranked_match_players WHERE match_id = ?',
+        [matchId]
+      );
+      if (players.length > 0) {
+        await conn.query(
+          `DELETE FROM ranked_queue WHERE user_id IN (${players.map(() => '?').join(',')})`,
+          players.map((player) => player.user_id)
+        );
+      }
+    }
+    await conn.commit();
+  } catch (err) {
+    try { await conn.rollback(); } catch { /* ignore */ }
+    throw err;
+  } finally {
+    conn.release();
+  }
+  if (cancelledMatches) bumpRoomState();
+  return { cancelledMatches, waitTimeoutSec: waitSec };
+}
+
+function normalizeWaitSeconds(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : platformWaitTimeoutSeconds();
+}
+
+/**
+ * 进游戏后 3 分钟未进入比赛状态 → 视为弃权并结束比赛（2026-12-21 用户拍板）。
+ *
+ * 关键约束：
+ *  - 默认关闭（INGAME_FORFEIT_ENABLED=0）；
+ *  - 即使打开，没有接入插件信号提供器（options.signalProvider）时直接跳过；
+ *    绝不根据 A2S 人数 / server_status / 单纯超时单方面把正常对局判弃权；
+ *  - 计时起点必须晚于插件练习窗口：以插件上报的 practiceEndedAtMs（练习窗口结束、
+ *    进入比赛状态窗口开始）为起点；收到 matchStartedAtMs 则整场不再触发；
+ *  - 只有同时满足「已收到 practiceEndedAtMs」「未收到 matchStartedAtMs」「超时
+ *    grace + forfeit 秒」「插件确认 forfeitedUserIds 未进入比赛状态」才结算。
+ *
+ * signalProvider 是将来接入插件信号的适配层，字段名由协调侧统一后对接
+ * （不在平台库里猜字段）：
+ *   async collectLiveSignals({ matchIds, nowMs }) ->
+ *     [{ matchId, practiceEndedAtMs, matchStartedAtMs, forfeitedUserIds }]
+ */
+async function expireStaleLiveMatches(options = {}) {
+  const enabled = options.enabled !== undefined ? Boolean(options.enabled) : ingameForfeitEnabled();
+  if (!enabled) return { skipped: true, reason: 'disabled', settled: 0, cancelled: 0 };
+  const provider = options.signalProvider;
+  if (!provider || typeof provider.collectLiveSignals !== 'function') {
+    return { skipped: true, reason: 'plugin_signal_not_connected', settled: 0, cancelled: 0 };
+  }
+  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+  const forfeitSec = Number.isFinite(Number(options.forfeitSec)) && Number(options.forfeitSec) > 0
+    ? Math.floor(Number(options.forfeitSec))
+    : ingameForfeitSeconds();
+  const graceSec = Number.isFinite(Number(options.practiceGraceSec)) && Number(options.practiceGraceSec) >= 0
+    ? Math.floor(Number(options.practiceGraceSec))
+    : ingamePracticeGraceSeconds();
+  const minWaitMs = (forfeitSec + graceSec) * 1000;
+
+  const scopeKey = options.serverKey ? String(options.serverKey) : null;
+  const liveRows = scopeKey
+    ? await q("SELECT id FROM ranked_matches WHERE status = 'live' AND server_key = ?", [scopeKey])
+    : await q("SELECT id FROM ranked_matches WHERE status = 'live'");
+  if (!liveRows.length) return { skipped: false, settled: 0, cancelled: 0, checked: 0 };
+  const liveIds = new Set(liveRows.map((row) => Number(row.id)));
+  const signals = await provider.collectLiveSignals({
+    matchIds: Array.from(liveIds),
+    nowMs,
+    forfeitSec,
+    graceSec,
+  });
+
+  let settled = 0;
+  let cancelled = 0;
+  for (const signal of Array.isArray(signals) ? signals : []) {
+    const matchId = Number(signal?.matchId);
+    if (!liveIds.has(matchId)) continue;
+    if (signal.matchStartedAtMs) continue;
+    const practiceEndedAtMs = Number(signal.practiceEndedAtMs);
+    if (!Number.isFinite(practiceEndedAtMs)) continue;
+    if (nowMs - practiceEndedAtMs < minWaitMs) continue;
+    const forfeited = Array.from(
+      new Set(
+        (Array.isArray(signal.forfeitedUserIds) ? signal.forfeitedUserIds : [])
+          .map(Number)
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+    if (!forfeited.length) continue;
+
+    const conn = await getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[match]] = await conn.query(
+        'SELECT id, status FROM ranked_matches WHERE id = ? FOR UPDATE',
+        [matchId]
+      );
+      if (!match || match.status !== 'live') {
+        await conn.rollback();
+        continue;
+      }
+      const [players] = await conn.query(
+        'SELECT user_id, team FROM ranked_match_players WHERE match_id = ?',
+        [matchId]
+      );
+      const validForfeit = new Set(
+        forfeited.filter((uid) => players.some((p) => Number(p.user_id) === uid))
+      );
+      if (!validForfeit.size) {
+        await conn.rollback();
+        continue;
+      }
+      const remainingA = players.some((p) => p.team === 'a' && !validForfeit.has(Number(p.user_id)));
+      const remainingB = players.some((p) => p.team === 'b' && !validForfeit.has(Number(p.user_id)));
+      if (!remainingA && !remainingB) {
+        await conn.query(
+          "UPDATE ranked_matches SET status = 'cancelled', finished_at = NOW() WHERE id = ? AND status = 'live'",
+          [matchId]
+        );
+        cancelled += 1;
+      } else if (!remainingA || !remainingB) {
+        const winner = remainingA ? 'a' : 'b';
+        for (const uid of validForfeit) {
+          await conn.query(
+            'UPDATE ranked_match_players SET afk = 1 WHERE match_id = ? AND user_id = ?',
+            [matchId, uid]
+          );
+        }
+        await conn.query('CALL settle_ranked_match(?, ?)', [matchId, winner]);
+        settled += 1;
+      } else {
+        // 双方仍有人在：平台不替插件做部分判负（插件另有 1 分钟未复活/AFK 规则）
+        await conn.rollback();
+        continue;
+      }
+      await conn.commit();
+    } catch (err) {
+      try { await conn.rollback(); } catch { /* ignore */ }
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+  if (settled || cancelled) bumpRoomState();
+  return { skipped: false, settled, cancelled, checked: liveRows.length };
 }
 
 module.exports = {
@@ -954,4 +1182,6 @@ module.exports = {
   activeMatchesByServer,
   canEnterServer,
   getMatch,
+  expireStaleRankedMatches,
+  expireStaleLiveMatches,
 };
