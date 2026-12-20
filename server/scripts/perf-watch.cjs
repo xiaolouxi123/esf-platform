@@ -2,7 +2,13 @@
 /**
  * ESF perf-watch: 5s samples while players are online, 60s when idle.
  * Logs per-server players/FPS plus host CPU/free memory/NIC throughput.
- * Output: C:\esf\logs\perf-watch.csv
+ *
+ * Output is split per day so the file never grows without bound:
+ *   C:\esf\logs\perf-watch-YYYY-MM-DD.csv
+ * Env overrides:
+ *   ESF_PERF_DIR        output directory (default C:/esf/logs)
+ *   ESF_PERF_LOG        pin to one fixed file (disables day splitting)
+ *   ESF_PERF_MAX_BYTES  per-file cap in bytes (default 8 MiB, then .1/.2 ...)
  */
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +19,10 @@ let Query;
 try { ({ Query } = require('goldsrc-query')); }
 catch { ({ Query } = require('C:/esf/server/node_modules/goldsrc-query')); }
 
-const OUT = process.env.ESF_PERF_LOG || 'C:/esf/logs/perf-watch.csv';
+const OUT_DIR = process.env.ESF_PERF_DIR || 'C:/esf/logs';
+const OUT_FIXED = process.env.ESF_PERF_LOG || '';
+const MAX_BYTES = Number(process.env.ESF_PERF_MAX_BYTES || 8 * 1024 * 1024);
+const HEADER = 'time,total_players,evm27015_players,evm27016_players,fcx27017_players,evm27015_fps,evm27016_fps,fcx27017_fps,cpu_pct,free_mb,tx_kbps,rx_kbps\n';
 const SERVERS = [
   { key: 'evm-27015', port: 27015 },
   { key: 'evm-27016', port: 27016 },
@@ -35,13 +44,43 @@ function cpuTimes() {
 function netBytes() {
   try {
     const text = execFileSync('netstat', ['-e'], { encoding: 'utf8', windowsHide: true });
-    const lines = text.split(/\r?\n/);
-    for (const line of lines) {
-      const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/.exec(line);
-      if (m) return { rx: Number(m[2]), tx: Number(m[3]) };
+    // First data row is the byte totals; label text may be GBK mojibake, numbers are intact.
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^\s*\S+\s+(\d{4,})\s+(\d{4,})\s*$/.exec(line);
+      if (m) return { rx: Number(m[1]), tx: Number(m[2]) };
     }
   } catch { /* ignore */ }
   return null;
+}
+
+const PID_FILE = 'C:/esf/logs/perf-watch.pid';
+
+function alreadyRunning() {
+  try {
+    const pid = Number(fs.readFileSync(PID_FILE, 'utf8').trim());
+    if (!pid || pid === process.pid) return false;
+    process.kill(pid, 0);
+    return true;
+  } catch { return false; }
+}
+
+// Resolve the output file for one sample. One file per day; when a single day
+// file passes MAX_BYTES the sample rolls over to perf-watch-<day>.1.csv, .2 ...
+function resolveOut(stamp) {
+  if (OUT_FIXED) return OUT_FIXED;
+  const day = stamp.slice(0, 10);
+  const base = path.join(OUT_DIR, `perf-watch-${day}.csv`);
+  const sizeOf = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
+  if (!fs.existsSync(base) || sizeOf(base) <= MAX_BYTES) return base;
+  for (let i = 1; i <= 99; i += 1) {
+    const cand = path.join(OUT_DIR, `perf-watch-${day}.${i}.csv`);
+    if (!fs.existsSync(cand) || sizeOf(cand) <= MAX_BYTES) return cand;
+  }
+  return base;
+}
+
+function ensureHeader(file) {
+  if (!fs.existsSync(file)) fs.writeFileSync(file, HEADER);
 }
 
 async function queryServer(server) {
@@ -52,8 +91,8 @@ async function queryServer(server) {
     let fps = null;
     try {
       await q.connectRcon(RCON);
-      // 单次 stats 的 FPS 是瞬时值，换图/进人时会抖到 40-80；取 3 次中位数，
-      // 避免监控日志把正常波动误记成故障。
+      // One stats sample is jittery (40-80 right after a map change); take the
+      // median of 3 so normal movement is not logged as a fault.
       const samples = [];
       for (let i = 0; i < 3; i += 1) {
         const r = await q.sendRcon('stats');
@@ -75,10 +114,14 @@ async function queryServer(server) {
 }
 
 async function main() {
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  if (!fs.existsSync(OUT)) {
-    fs.writeFileSync(OUT, 'time,total_players,evm27015_players,evm27016_players,fcx27017_players,evm27015_fps,evm27016_fps,fcx27017_fps,cpu_pct,free_mb,tx_kbps,rx_kbps\n');
-  }
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  if (alreadyRunning()) { console.log('perf-watch already running'); process.exit(0); }
+  fs.writeFileSync(PID_FILE, String(process.pid));
+  process.on('exit', () => {
+    try {
+      if (Number(fs.readFileSync(PID_FILE, 'utf8').trim()) === process.pid) fs.unlinkSync(PID_FILE);
+    } catch { /* ignore */ }
+  });
   let prevCpu = cpuTimes();
   let prevNet = netBytes();
   let prevNetAt = Date.now();
@@ -126,7 +169,9 @@ async function main() {
         txKbps,
         rxKbps,
       ].join(',');
-      fs.appendFileSync(OUT, row + '\n');
+      const file = resolveOut(stamp);
+      ensureHeader(file);
+      fs.appendFileSync(file, row + '\n');
       lastLog = now;
     }
 
@@ -136,7 +181,12 @@ async function main() {
 }
 
 main().catch((err) => {
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.appendFileSync(OUT, '# fatal ' + new Date().toISOString() + ' ' + err.stack + '\n');
+  try {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
+    const file = resolveOut(stamp);
+    ensureHeader(file);
+    fs.appendFileSync(file, '# fatal ' + new Date().toISOString() + ' ' + err.stack + '\n');
+  } catch { /* ignore */ }
   process.exit(1);
 });
