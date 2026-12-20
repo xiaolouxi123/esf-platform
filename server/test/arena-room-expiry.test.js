@@ -28,7 +28,8 @@ const rankedKey = `t_rm_rank_${stamp}`;
 const publicKey = `t_rm_pub_${stamp}`;
 const newbieKey = `t_rm_new_${stamp}`;
 const challengeKey = `t_rm_chal_${stamp}`;
-const testServerKeys = [arenaKey, rankedKey, publicKey, newbieKey, challengeKey];
+const unknownKey = `t_rm_unk_${stamp}`;
+const testServerKeys = [arenaKey, rankedKey, publicKey, newbieKey, challengeKey, unknownKey];
 
 let httpServer;
 let base;
@@ -59,6 +60,27 @@ async function insertServer(key, { isMatch = 0, isChallenge = 0, mode = '混战'
     [created.insertId, `测试服_${key}`, players]
   );
   return created.insertId;
+}
+
+async function setServerStatus(serverKey, { players = 0, online = 1, updatedAgoSec = 0 } = {}) {
+  await q(
+    `UPDATE server_status st JOIN servers s ON s.id = st.server_id
+        SET st.players = ?, st.online = ?, st.updated_at = DATE_SUB(NOW(), INTERVAL ? SECOND)
+      WHERE s.server_key = ?`,
+    [players, online, updatedAgoSec, serverKey]
+  );
+}
+
+async function clearLaunchTokens(serverKey) {
+  await q('DELETE FROM launch_tokens WHERE server_key = ? AND user_id IN (?)', [serverKey, ids]);
+}
+
+async function ticketStateOf(userId, serverKey) {
+  const row = await one(
+    'SELECT state FROM arena_tickets WHERE user_id = ? AND server_key = ? ORDER BY id DESC LIMIT 1',
+    [userId, serverKey]
+  );
+  return row ? row.state : null;
 }
 
 async function resetMatches(serverKey) {
@@ -141,6 +163,11 @@ before(async () => {
   await insertServer(publicKey, { isMatch: 0, mode: '混战' });
   await insertServer(newbieKey, { isMatch: 0, mode: '新手' });
   await insertServer(challengeKey, { isMatch: 0, isChallenge: 1, mode: '单挑' });
+  await insertServer(unknownKey, { isMatch: 1, mode: '单挑' });
+  await q(
+    'DELETE st FROM server_status st JOIN servers s ON s.id = st.server_id WHERE s.server_key = ?',
+    [unknownKey]
+  );
 
   httpServer = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => httpServer.once('listening', resolve));
@@ -223,6 +250,22 @@ test('matchPolicy：平台等待 60 秒 / 进游戏 180 秒 / 弃权开关默认
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  }
+});
+
+test('matchPolicy：擂台有人进服兜底等待默认 900 秒，可用 ARENA_OCCUPIED_WAIT_TIMEOUT_SEC 覆盖', () => {
+  const saved = process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC;
+  delete process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC;
+  try {
+    assert.equal(policy.DEFAULT_ARENA_OCCUPIED_WAIT_SECONDS, 900);
+    assert.equal(policy.arenaOccupiedWaitTimeoutSeconds(), 900);
+    process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC = '1200';
+    assert.equal(policy.arenaOccupiedWaitTimeoutSeconds(), 1200);
+    process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC = '0';
+    assert.equal(policy.arenaOccupiedWaitTimeoutSeconds(), 900, '非法值回落默认 900');
+  } finally {
+    if (saved === undefined) delete process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC;
+    else process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC = saved;
   }
 });
 
@@ -483,6 +526,8 @@ test('GET /api/servers：擂台不再冒充排位，锁字段与观战门控分�
 
 test('expireStaleArena：等待超 60 秒取消擂台局并关票；live 参赛票不被误关', async () => {
   await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
   const staleId = await insertMatch(arenaKey, ids[0], ids[1], {
     matchType: 'arena',
     status: 'waiting',
@@ -595,6 +640,320 @@ test('expireStaleArena：等待超 60 秒取消擂台局并关票；live 参赛�
     );
     assert.equal(row.state, 'closed', `用户 ${userId} 的票据应已关闭`);
   }
+});
+
+test('expireStaleArena：waiting 仅确认无人在服才按 60 秒取消；状态未知保守保留', async () => {
+  // a) A2S 新鲜且明确 0 人、无参赛票/进服 token 证据 → 超过 60 秒取消并关票
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
+  const emptyId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 120,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: emptyId });
+  await insertTicket({ userId: ids[1], purpose: 'join', state: 'matched', matchId: emptyId });
+  await insertTicket({ userId: ids[2], purpose: 'spectate', state: 'spectating', matchId: emptyId });
+  const expired = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.ok(expired.cancelledMatches >= 1, JSON.stringify(expired));
+  assert.equal(expired.keptOccupiedMatches, 0);
+  const emptyRow = await one('SELECT status, finished_at FROM ranked_matches WHERE id = ?', [emptyId]);
+  assert.equal(emptyRow.status, 'cancelled');
+  assert.ok(emptyRow.finished_at);
+  for (const userId of [ids[0], ids[1], ids[2]]) {
+    assert.equal(await ticketStateOf(userId, arenaKey), 'closed');
+  }
+
+  // b) A2S 样本超过 60 秒（无法确认）→ 不按 60 秒误杀
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 120 });
+  const staleA2sId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 120,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: staleA2sId });
+  let kept = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept.cancelledMatches, 0, JSON.stringify(kept));
+  assert.equal(kept.keptOccupiedMatches, 1);
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [staleA2sId])).status, 'waiting');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'matched', '保留局的参赛票不得回收');
+
+  // c) A2S 离线（online=0）→ 同样无法确认，保守保留
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 0, updatedAgoSec: 0 });
+  const offlineId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 120,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: offlineId });
+  kept = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept.cancelledMatches, 0, JSON.stringify(kept));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [offlineId])).status, 'waiting');
+
+  // d) 完全没有 server_status 记录 → 同样按可能有人保留
+  await resetMatches(unknownKey);
+  await clearLaunchTokens(unknownKey);
+  const noStatusId = await insertMatch(unknownKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 120,
+  });
+  await insertTicket({
+    userId: ids[0],
+    serverKey: unknownKey,
+    purpose: 'join',
+    state: 'matched',
+    matchId: noStatusId,
+  });
+  kept = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: unknownKey,
+  });
+  assert.equal(kept.cancelledMatches, 0, JSON.stringify(kept));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [noStatusId])).status, 'waiting');
+
+  // e) 旧 token（早于本局开局 180 秒窗口）与 authorized_until 都不算本次进服证据 → 仍按 60 秒取消
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
+  const oldTokenMatchId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 120,
+  });
+  await q(
+    `INSERT INTO launch_tokens (token, user_id, server_key, purpose, expires_at, used_at, authorized_until)
+     VALUES (?, ?, ?, 'join', DATE_SUB(NOW(), INTERVAL 700 SECOND), DATE_SUB(NOW(), INTERVAL 720 SECOND), DATE_ADD(NOW(), INTERVAL 12 HOUR))`,
+    [token(), ids[0], arenaKey]
+  );
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: oldTokenMatchId });
+  const expiredOldToken = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.ok(expiredOldToken.cancelledMatches >= 1, JSON.stringify(expiredOldToken));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [oldTokenMatchId])).status, 'cancelled');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'closed');
+});
+
+test('expireStaleArena：waiting 有人进服未超 15 分钟保留，matched/in_server 参赛票不回收', async () => {
+  // a) A2S 有人在服，局已创建 840 秒（14 分钟）：覆盖插件 WAIT + 3 分钟练习 + 5 秒倒数整段，仍未到 15 分钟兜底
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 2, online: 1, updatedAgoSec: 0 });
+  const occupiedId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 840,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: occupiedId });
+  await insertTicket({ userId: ids[1], purpose: 'join', state: 'in_server', matchId: occupiedId });
+  await insertTicket({ userId: ids[2], purpose: 'spectate', state: 'spectating', matchId: null });
+  await insertTicket({ userId: ids[3], purpose: 'join', state: 'queued', ready: 0, matchId: null });
+  const kept = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept.cancelledMatches, 0, JSON.stringify(kept));
+  assert.ok(kept.keptOccupiedMatches >= 1);
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [occupiedId])).status, 'waiting');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'matched', '当前局参赛票不得回收');
+  assert.equal(await ticketStateOf(ids[1], arenaKey), 'in_server', '当前局 in_server 参赛票不得回收');
+  assert.equal(await ticketStateOf(ids[2], arenaKey), 'spectating', '当前局观战票保留');
+  assert.equal(await ticketStateOf(ids[3], arenaKey), 'queued', '当前局排队票保留');
+
+  // b) A2S 明确 0 人，但本局选手在开局窗口内消费过 launch_token → 判定有人进服，保留
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
+  const tokenId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 300,
+  });
+  await q(
+    `INSERT INTO launch_tokens (token, user_id, server_key, purpose, expires_at, used_at)
+     VALUES (?, ?, ?, 'join', DATE_ADD(NOW(), INTERVAL 120 SECOND), DATE_SUB(NOW(), INTERVAL 5 SECOND))`,
+    [token(), ids[0], arenaKey]
+  );
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: tokenId });
+  const kept2 = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept2.cancelledMatches, 0, JSON.stringify(kept2));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [tokenId])).status, 'waiting');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'matched');
+
+  // c) A2S 明确 0 人，但存在绑定当前局的 in_server 参赛票 → 同样判定有人进服，保留
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
+  const inServerId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 300,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'in_server', matchId: inServerId });
+  const kept3 = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept3.cancelledMatches, 0, JSON.stringify(kept3));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [inServerId])).status, 'waiting');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'in_server');
+});
+
+test('expireStaleArena：waiting 有人进服超过 15 分钟兜底取消并关票，阈值可由环境变量覆盖', async () => {
+  // a) 默认 900 秒：A2S 有人且已超 15 分钟 → 兜底取消并关闭所有绑定票据
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 2, online: 1, updatedAgoSec: 0 });
+  const overId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 920,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: overId });
+  await insertTicket({ userId: ids[1], purpose: 'join', state: 'in_server', matchId: overId });
+  await insertTicket({ userId: ids[2], purpose: 'spectate', state: 'spectating', matchId: overId });
+  await insertTicket({ userId: ids[3], purpose: 'join', state: 'queued', matchId: overId });
+  const expired = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.ok(expired.cancelledMatches >= 1, JSON.stringify(expired));
+  assert.equal(expired.keptOccupiedMatches, 0);
+  const overRow = await one('SELECT status, finished_at FROM ranked_matches WHERE id = ?', [overId]);
+  assert.equal(overRow.status, 'cancelled');
+  assert.ok(overRow.finished_at);
+  for (const userId of [ids[0], ids[1], ids[2], ids[3]]) {
+    assert.equal(await ticketStateOf(userId, arenaKey), 'closed');
+  }
+
+  // b) ARENA_OCCUPIED_WAIT_TIMEOUT_SEC=1200：950 秒仍保留；恢复默认后同样数据被取消
+  const saved = process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC;
+  process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC = '1200';
+  try {
+    await resetMatches(arenaKey);
+    await clearLaunchTokens(arenaKey);
+    await setServerStatus(arenaKey, { players: 2, online: 1, updatedAgoSec: 0 });
+    const delayedId = await insertMatch(arenaKey, ids[0], ids[1], {
+      matchType: 'arena',
+      status: 'waiting',
+      createdAgoSec: 950,
+    });
+    await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: delayedId });
+    const keptEnv = await arena.expireStaleArena({ waitTimeoutSec: 60, serverKey: arenaKey });
+    assert.equal(keptEnv.occupiedWaitTimeoutSec, 1200);
+    assert.equal(keptEnv.cancelledMatches, 0, JSON.stringify(keptEnv));
+    assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [delayedId])).status, 'waiting');
+  } finally {
+    if (saved === undefined) delete process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC;
+    else process.env.ARENA_OCCUPIED_WAIT_TIMEOUT_SEC = saved;
+  }
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 2, online: 1, updatedAgoSec: 0 });
+  const defaultId = await insertMatch(arenaKey, ids[0], ids[1], {
+    matchType: 'arena',
+    status: 'waiting',
+    createdAgoSec: 950,
+  });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'matched', matchId: defaultId });
+  const expiredDefault = await arena.expireStaleArena({ waitTimeoutSec: 60, serverKey: arenaKey });
+  assert.equal(expiredDefault.occupiedWaitTimeoutSec, 900);
+  assert.ok(expiredDefault.cancelledMatches >= 1, JSON.stringify(expiredDefault));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [defaultId])).status, 'cancelled');
+  assert.equal(await ticketStateOf(ids[0], arenaKey), 'closed');
+});
+
+test('maybeCreateArenaMatch 不重复开局；/api/servers 不把“有人在服等待开赛”显示成异常', async () => {
+  await resetMatches(arenaKey);
+  await clearLaunchTokens(arenaKey);
+  await setServerStatus(arenaKey, { players: 0, online: 1, updatedAgoSec: 0 });
+  await insertTicket({ userId: ids[0], purpose: 'join', state: 'waiting' });
+  await insertTicket({ userId: ids[1], purpose: 'join', state: 'waiting' });
+  const createdId = await arena.maybeCreateArenaMatch(arenaKey);
+  assert.ok(Number(createdId) > 0, '两张 waiting 票应生成等待局');
+  const activeCount = async () => {
+    const row = await one(
+      "SELECT COUNT(*) AS n FROM ranked_matches WHERE server_key = ? AND match_type = 'arena' AND status IN ('waiting','live')",
+      [arenaKey]
+    );
+    return Number(row.n);
+  };
+  assert.equal(await activeCount(), 1);
+
+  // 模拟有人在服且已超过 60 秒：回收保留该局（不取消）
+  await q('UPDATE ranked_matches SET created_at = DATE_SUB(NOW(), INTERVAL 300 SECOND) WHERE id = ?', [
+    createdId,
+  ]);
+  await setServerStatus(arenaKey, { players: 2, online: 1, updatedAgoSec: 0 });
+  const kept = await arena.expireStaleArena({
+    waitTimeoutSec: 60,
+    occupiedWaitTimeoutSec: 900,
+    serverKey: arenaKey,
+  });
+  assert.equal(kept.cancelledMatches, 0, JSON.stringify(kept));
+  assert.equal((await one('SELECT status FROM ranked_matches WHERE id = ?', [createdId])).status, 'waiting');
+
+  // 保留期间再次调用 maybeCreateArenaMatch / 签票：仍返回同一局，不会给同服再开一局
+  const againId = await arena.maybeCreateArenaMatch(arenaKey);
+  assert.equal(Number(againId), Number(createdId), '已有活跃 waiting 局时必须复用，不得新建');
+  const participant = await issue(ids[0], arenaKey);
+  assert.equal(participant.ok, true, JSON.stringify(participant));
+  const thirdId = await arena.maybeCreateArenaMatch(arenaKey);
+  assert.equal(Number(thirdId), Number(createdId));
+  assert.equal(await activeCount(), 1, '同服活跃擂台局必须始终只有 1 个');
+
+  // 房间列表展示：参赛者看到「等待开赛」语义，非参赛者按观战席处理，都不是异常锁服
+  await setServerStatus(arenaKey, { players: 1, online: 1, updatedAgoSec: 0 });
+  bumpRoomState();
+  const participantList = await api('GET', '/api/servers', { accessToken: accessTokens[0] });
+  assert.equal(participantList.status, 200);
+  const participantRow = participantList.body.data.servers.find((row) => row.serverKey === arenaKey);
+  assert.equal(participantRow.arena.phase, 'waiting');
+  assert.equal(participantRow.arena.participant, true);
+  assert.equal(participantRow.arenaLocked, false);
+  assert.equal(participantRow.locked, false);
+  assert.equal(participantRow.lockType, null);
+  assert.equal(participantRow.canJoin, true);
+  assert.equal(participantRow.canSpectate, false);
+
+  const outsiderList = await api('GET', '/api/servers', { accessToken: accessTokens[4] });
+  assert.equal(outsiderList.status, 200);
+  const outsiderRow = outsiderList.body.data.servers.find((row) => row.serverKey === arenaKey);
+  assert.equal(outsiderRow.arena.phase, 'waiting');
+  assert.equal(outsiderRow.arena.participant, false);
+  assert.equal(outsiderRow.arena.joinMode, 'spectate');
+  assert.equal(outsiderRow.arenaLocked, false);
+  assert.equal(outsiderRow.locked, false);
+  assert.equal(outsiderRow.canJoin, true);
+  assert.equal(outsiderRow.canSpectate, true);
 });
 
 test('expireStaleRankedMatches：取消超时/无选手 waiting 排位局，退竞猜并清排队', async () => {

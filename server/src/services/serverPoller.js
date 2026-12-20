@@ -79,7 +79,8 @@ async function expireChallenges() {
 
 /**
  * 对局/票据过期回收（2026-12-21）：
- *  - 平台侧等待 1 分钟：回收超时的擂台局/排位等待局与票据；
+ *  - 平台侧等待 1 分钟：回收超时的排位等待局与票据；擂台 waiting 局仅在确认没人在服时按 1 分钟取消，
+ *    有人在服/无法确认时保留给插件，最长 15 分钟兜底（ARENA_OCCUPIED_WAIT_TIMEOUT_SEC）；
  *  - 进游戏 3 分钟：只在插件信号接入且 INGAME_FORFEIT_ENABLED=1 时生效，
  *    默认/未接入信号时 expireStaleLiveMatches 直接跳过，不误杀正常对局。
  */

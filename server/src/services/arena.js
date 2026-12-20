@@ -3,16 +3,30 @@
 const { q, one, getConnection } = require('../db');
 const { bumpRoomState } = require('./roomState');
 const { ApiError } = require('../lib/errors');
-const { platformWaitTimeoutSeconds } = require('./matchPolicy');
+const {
+  platformWaitTimeoutSeconds,
+  arenaOccupiedWaitTimeoutSeconds,
+} = require('./matchPolicy');
 
 const ARENA_SERVER_KEY = 'fcx-1v1-1';
 const SPECTATOR_LIMIT = 4;
 const QUEUE_LIMIT = 6;
 const ACTIVE_TICKET_STATES = ['waiting', 'in_server', 'queued', 'spectating', 'matched'];
+// A2S 轮询 15 秒一次；60 秒内没有新样本就视为状态未知（保守按可能有人处理）
+const A2S_FRESH_SECONDS = 60;
+// 判定「有人进服」时，选手 launch_token 消费时间的回看窗口（覆盖进服早于开局）
+const ENTRY_TOKEN_LOOKBACK_SECONDS = 180;
 
 function normalizeWaitSeconds(value) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : platformWaitTimeoutSeconds();
+}
+
+function normalizeOccupiedWaitSeconds(value, waitSec) {
+  const n = Number(value);
+  const configured =
+    Number.isFinite(n) && n > 0 ? Math.floor(n) : arenaOccupiedWaitTimeoutSeconds();
+  return Math.max(waitSec, configured);
 }
 
 async function isMatchParticipant(userId, matchId, conn = null) {
@@ -394,44 +408,122 @@ async function activeArenaByServer() {
 }
 
 /**
+ * waiting 擂台局「有人进服」判定（2026-12-21 用户拍板）。
+ *
+ * 只有同时满足以下条件才算「确认没人在服」，才允许按平台等待 60 秒取消：
+ *  1) A2S 最新样本新鲜（updated_at 在 60 秒内）且在线、明确 0 名玩家；
+ *  2) 本局没有 purpose='join' 且 state='in_server' 的参赛票；
+ *  3) 本局任一选手在开赛前 180 秒内没有在本服消费过 launch_token（used_at）。
+ *
+ * 任一「有人」证据命中，或 A2S 离线/无记录/样本超过 60 秒（无法确认），
+ * 都按「可能有人」保守处理，保留对局直到 15 分钟兜底（宁可多留，不误杀练习）。
+ * 注意：authorized_until 是插件 12 小时重连窗口，不能当作本次进服证据。
+ */
+async function matchOccupancy(conn, match) {
+  const [statusRows] = await conn.query(
+    `SELECT st.online, st.players,
+            (st.updated_at >= DATE_SUB(NOW(), INTERVAL ? SECOND)) AS fresh
+       FROM servers s
+       JOIN server_status st ON st.server_id = s.id
+      WHERE s.server_key = ?
+      LIMIT 1`,
+    [A2S_FRESH_SECONDS, match.server_key]
+  );
+  const status = statusRows[0] || null;
+  const fresh = Boolean(status && Number(status.fresh) === 1);
+  const online = Boolean(status && Number(status.online) === 1);
+  const players = status ? Number(status.players || 0) : 0;
+
+  if (fresh && online && players > 0) {
+    return { occupied: true, reason: 'a2s_players' };
+  }
+
+  const [inServerRows] = await conn.query(
+    `SELECT 1 AS ok FROM arena_tickets
+      WHERE purpose = 'join' AND state = 'in_server' AND match_id = ?
+      LIMIT 1`,
+    [match.id]
+  );
+  if (inServerRows.length) return { occupied: true, reason: 'ticket_in_server' };
+
+  const [tokenRows] = await conn.query(
+    `SELECT 1 AS ok
+       FROM ranked_match_players p
+       JOIN ranked_matches m ON m.id = p.match_id
+       JOIN launch_tokens lt ON lt.user_id = p.user_id AND lt.server_key = m.server_key
+      WHERE p.match_id = ?
+        AND lt.used_at IS NOT NULL
+        AND lt.used_at >= DATE_SUB(m.created_at, INTERVAL ? SECOND)
+      LIMIT 1`,
+    [match.id, ENTRY_TOKEN_LOOKBACK_SECONDS]
+  );
+  if (tokenRows.length) return { occupied: true, reason: 'launch_token_used' };
+
+  if (fresh && online && players === 0) {
+    return { occupied: false, reason: 'confirmed_empty' };
+  }
+  return { occupied: true, reason: 'status_unknown' };
+}
+
+/**
  * 擂台对局与票据过期回收（由 serverPoller 每 15s 调用，也可测试直接调用）。
  *
  * 规则（2026-12-21 用户拍板）：
- *  - 平台侧等待 1 分钟：waiting 的擂台局超过阈值仍未开赛 → cancelled，关闭绑定票据；
+ *  - 平台侧等待 1 分钟：仅取消「确认没人在服」的 waiting 擂台局并关闭绑定票据；
+ *  - waiting 擂台局已有人进服/无法确认没人：保留给插件（WAIT → 练习 3 分钟 → 5 秒倒数 → 开赛），
+ *    直到 15 分钟兜底（ARENA_OCCUPIED_WAIT_TIMEOUT_SEC，默认 900 秒）才取消并关票；
  *  - 没有活跃擂台局时，观战票关闭、排队/等待票超过阈值关闭（不再历史累计）；
  *  - 活跃擂台局期间，仅当前局的观战/排队票有效；旧局观战票与超时等待票回收；
- *  - 绑定已结束/不存在对局的参赛票关闭。
+ *  - 绑定已结束/不存在对局的参赛票关闭（保留当前活跃局的 matched/in_server 参赛票）。
  */
 async function expireStaleArena(options = {}) {
   const waitSec = normalizeWaitSeconds(options.waitTimeoutSec);
+  const occupiedWaitSec = normalizeOccupiedWaitSeconds(options.occupiedWaitTimeoutSec, waitSec);
   const scopeKey = options.serverKey ? String(options.serverKey) : null;
   const conn = await getConnection();
   let cancelledMatches = 0;
   let closedTickets = 0;
+  let keptOccupiedMatches = 0;
   try {
     await conn.beginTransaction();
 
-    // 1) 平台侧等待超时的擂台等待局：取消并关闭绑定该局的票据
-    const staleParams = [waitSec];
+    // 1) waiting 擂台局分流：
+    //    - 超过 15 分钟兜底 → 无论有没有人都取消；
+    //    - 只超过 60 秒 → 仅「确认没人在服」才取消，有人/无法确认则保留到兜底。
+    const staleParams = [occupiedWaitSec, waitSec];
     let staleScope = '';
     if (scopeKey) {
       staleScope = ' AND server_key = ?';
       staleParams.push(scopeKey);
     }
-    const [stale] = await conn.query(
-      `SELECT id FROM ranked_matches
+    const [candidates] = await conn.query(
+      `SELECT id, server_key, created_at,
+              (created_at < DATE_SUB(NOW(), INTERVAL ? SECOND)) AS past_occupied_wait
+         FROM ranked_matches
         WHERE match_type = 'arena' AND status = 'waiting'
           AND created_at < DATE_SUB(NOW(), INTERVAL ? SECOND)${staleScope}
         FOR UPDATE`,
       staleParams
     );
-    if (stale.length) {
-      const ids = stale.map((row) => Number(row.id));
+    const staleIds = [];
+    for (const row of candidates) {
+      if (Number(row.past_occupied_wait) === 1) {
+        staleIds.push(Number(row.id));
+        continue;
+      }
+      const occupancy = await matchOccupancy(conn, row);
+      if (occupancy.occupied) {
+        keptOccupiedMatches += 1;
+      } else {
+        staleIds.push(Number(row.id));
+      }
+    }
+    if (staleIds.length) {
       const [r1] = await conn.query(
         `UPDATE ranked_matches
             SET status = 'cancelled', finished_at = NOW()
           WHERE id IN (?) AND status = 'waiting'`,
-        [ids]
+        [staleIds]
       );
       cancelledMatches += r1.affectedRows;
       const [r2] = await conn.query(
@@ -439,7 +531,7 @@ async function expireStaleArena(options = {}) {
             SET state = 'closed'
           WHERE match_id IN (?)
             AND state IN ('waiting','in_server','queued','spectating','matched')`,
-        [ids]
+        [staleIds]
       );
       closedTickets += r2.affectedRows;
     }
@@ -558,7 +650,13 @@ async function expireStaleArena(options = {}) {
     conn.release();
   }
   if (cancelledMatches || closedTickets) bumpRoomState();
-  return { cancelledMatches, closedTickets, waitTimeoutSec: waitSec };
+  return {
+    cancelledMatches,
+    closedTickets,
+    waitTimeoutSec: waitSec,
+    occupiedWaitTimeoutSec: occupiedWaitSec,
+    keptOccupiedMatches,
+  };
 }
 
 module.exports = {

@@ -2,12 +2,12 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-21T03:25:00+08:00
+updated: 2026-12-21T03:55:00+08:00
 ---
 
 # 线上现状（2026-12-05）
 
-> 2026-12-21 03:25 · **房间状态异常修复候选（本地未发版；线上仍 0.6.73，修复代码未部署 217）**：工作树分支 `feat/auto-20261221-61d46357`（HEAD `62ea53b` + 未提交改动）完成服务端 arena/tokenService/ranked/servers/ranked 路由与客户端门控、toast 去重修复；新增 `server/src/services/matchPolicy.js`（平台等待 60s、进游戏弃权 180s 且 `INGAME_FORFEIT_ENABLED` 默认关闭并需插件信号，未接入不误杀）；擂台/排位按 `match_type` 隔离、观战/排队票不写 match_id、4 人观战席事务校验、/api/servers 顶层锁只来自排位/约战。门禁：server 214/214、client 63/63、lint/build 通过（check:fonts 既有失败）。**217 无人残留已清理**（仅 A2S=0 且 players=0 时：cancelled 1 局 / closed 29 票；备份 `C:\\esf\\backups\\residue-20261221-024330\\`，sql sha256 `57a2e816…`，本地留痕 `.run/217-*`）。本地验证组合（本地 3000 + 审核版显式 `--api-base`）18/18 通过；审核版在 `C:\\Users\\Administrator\\ESF审核版\\ESF平台-审核版-房间状态修复-20261221`（独立新目录，未动既有审核版/归档、不建桌面快捷方式）。详见 [[decision/arena-room-state-fix-2026-12-21]]。
+> 2026-12-21 03:55 · **房间状态修复本地已提交（未合并 main/未发版/未部署 217；线上仍 0.6.73）**：分支 `feat/auto-20261221-61d46357`（房间状态修复提交 `e60451f`；waiting 双阈值见分支最新提交）完成服务端 arena/tokenService/ranked/servers/ranked 路由与客户端门控、toast 去重修复；新增 `server/src/services/matchPolicy.js`（平台等待 60s、擂台有人进服兜底 900s 可由 `ARENA_OCCUPIED_WAIT_TIMEOUT_SEC` 配置、进游戏弃权 180s 且 `INGAME_FORFEIT_ENABLED` 默认关闭并需插件信号，未接入不误杀）；擂台 waiting 60 秒仅取消确认无人在服的对局，有人进服/无法确认保留给插件至 15 分钟兜底；擂台/排位按 `match_type` 隔离、观战/排队票不写 match_id、4 人观战席事务校验、/api/servers 顶层锁只来自排位/约战。门禁：server 219/219、client 63/63、lint/build 通过（check:fonts 既有失败）。**217 无人残留已清理**（仅 A2S=0 且 players=0 时：cancelled 1 局 / closed 29 票；备份 `C:\\esf\\backups\\residue-20261221-024330\\`，sql sha256 `57a2e816…`，本地留痕 `.run/217-*`）。本地验证组合（本地 3000 + 审核版显式 `--api-base`）18/18 通过；审核版在 `C:\\Users\\Administrator\\ESF审核版\\ESF平台-审核版-房间状态修复-20261221`（独立新目录，未动既有审核版/归档、不建桌面快捷方式）。详见 [[decision/arena-room-state-fix-2026-12-21]]。
 
 > 2026-12-20 03:35 · **0.6.73 已发布（commit `c993bb4`，tag `v0.6.73`）**：资源库补全（`AssetCover` 真实封面优先 + 分类兜底海报、统一 `ResourceGallery` 画廊、详情评论分页/评分/举报、作者发布新版本/编辑/下架/删除）；服务端 `server/src/routes/assets.js` 列表统计排除已下架资源，封面/文件/下载/下载计数对 hidden 非管理员 404。门禁：client 55/55、server 204/204（本地 3307 开发库副本）、lint/build/check-versions 12 PASS；正式安装包 133,306,563 B、sha512 `HvvbPW/iioZCZRSO5puZunjWwfsJMnF6cEV3BOS1o5vxzonYzzVdcrY45zNid2R4coZ9ch6/KHCEV8fypCXydQ==`（与 latest.yml 一致），app.asar 验真 version=0.6.73 / review=false、含 `game-window-probe.cjs`、无 design-viewer/scripts；差量 0.6.72→0.6.73 需下 11.14 MB，拼装 sha512 一致；公网 latest.yml 0.6.73、exe HEAD 200、Range 206/100、`/api/config` latest=0.6.73 公告 230 字与本地一致；服务端 bundle 231,613 B / sha256 `dadeb43e…` 已部署并 migrate（58 表/4 服），备份容错加固 465a0dd 首次真实发布验证通过（备份退出码 0）；API 停服 9s + 客户端重启 2s；发布记录 `r-20261220-032823-0.6.73-7bb`。详见 [[decision/release-0-6-73-asset-library-2026-12-20]]。
 
