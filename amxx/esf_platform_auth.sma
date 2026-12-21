@@ -35,8 +35,14 @@
 // token 是凭证，日志里最多出现前 6 个字符。
 #define TOKEN_LOG_PREFIX 6
 
+// AMXX sqlx 的 SQL_ThreadQuery(tuple, ...) 每次查询都会新建并关闭一条连接
+// （见 sqlx.inc：a new connection/disconnection is made for each query）。
+// 改为 SQL_Connect 建立一条持久连接，所有查询同步复用它；
+// g_dbTuple 只缓存连接参数，g_db 是真正的持久连接句柄。
+new Handle:g_dbTuple = Empty_Handle;
 new Handle:g_db = Empty_Handle;
 new bool:g_dbReady = false;
+new bool:g_inEnsure = false;
 new bool:g_warnedNoConfig = false;
 
 // 数据库状态：区分"没配置"和"连不上"，前者绝不能容灾放行
@@ -97,7 +103,10 @@ public taskWarmDatabase() {
 stock scheduleHeartbeat() {
     new interval = get_pcvar_num(g_pcHeartbeatSec);
     if (interval < 10) interval = 60;
-    set_task(interval, "taskHeartbeat");
+    // set_task 的时间参数是 Float:，直接传 int 不会做数值转换（编译器只报
+    // warning 213 tag mismatch），60 的整数位模式会被当成 ~8e-44 秒，
+    // 心跳退化成按服务器帧频触发——0.71 线上每秒 40 次重连+REPLACE 就来自这里。
+    set_task(float(interval), "taskHeartbeat");
 }
 
 public taskHeartbeat() {
@@ -115,7 +124,8 @@ public taskHeartbeat() {
  * 抢先连入的玩家就能绕过校验 —— 这是一个真实存在的绕过口子。
  */
 DbStatus:ensureDatabase() {
-    if (g_dbReady) return DbReady;
+    if (g_dbReady && g_db != Empty_Handle) return DbReady;
+    if (g_inEnsure) return DbUnavailable;
 
     new host[64], user[32], pass[64], db[32];
     get_pcvar_string(g_pcHost, host, charsmax(host));
@@ -131,26 +141,87 @@ DbStatus:ensureDatabase() {
         return DbNotConfigured;
     }
 
-    if (g_db == Empty_Handle) {
-        g_db = SQL_MakeDbTuple(host, user, pass, db, 5);
-        if (g_db == Empty_Handle) {
+    if (g_dbTuple == Empty_Handle) {
+        g_dbTuple = SQL_MakeDbTuple(host, user, pass, db, 5);
+        if (g_dbTuple == Empty_Handle) {
             log_amx("[Platform] SQL_MakeDbTuple failed (invalid params)");
             return DbUnavailable;
         }
     }
 
+    g_inEnsure = true;
+
+    // 中文昵称必须 utf8mb4，否则读出来是乱码。
+    // 文档要求：对 tuple 设置字符集要放在 SQL_Connect 之前，连接会沿用该设置。
+    SQL_SetCharset(g_dbTuple, "utf8mb4");
+
     new errcode = 0, error[128];
-    if (!SQL_Connect(g_db, errcode, error, charsmax(error))) {
+    g_db = SQL_Connect(g_dbTuple, errcode, error, charsmax(error));
+    if (g_db == Empty_Handle) {
         log_amx("[Platform] database connection failed code=%d msg=%s", errcode, error);
+        g_inEnsure = false;
         return DbUnavailable;
     }
 
-    // 中文昵称必须 utf8mb4，否则读出来是乱码
     SQL_SetCharset(g_db, "utf8mb4");
     g_dbReady = true;
     log_amx("[Platform] database connected (%s) build %s", host, BUILD);
     recordBuildHeartbeat();
+    g_inEnsure = false;
+
+    if (!g_dbReady || g_db == Empty_Handle) return DbUnavailable;
     return DbReady;
+}
+
+/**
+ * 丢弃当前持久连接；下次查询会经 ensureDatabase() 重新 SQL_Connect。
+ * 用于 MySQL 空闲断线或连接失效后的自动重连。
+ */
+stock dropDatabaseConnection() {
+    if (g_db != Empty_Handle) {
+        SQL_FreeHandle(g_db);
+        g_db = Empty_Handle;
+    }
+    g_dbReady = false;
+}
+
+/**
+ * 在持久连接上同步执行一条查询；成功返回已执行完的 query handle（调用方负责
+ * SQL_FreeHandle），失败返回 Empty_Handle 并把错误写进 error。
+ *
+ * 连接失效（MySQL wait_timeout / 网络闪断）时丢弃旧连接并重连重试一次。
+ * 注意：这是阻塞调用，只在主线程执行；单条索引查询的往返延迟通常在几十毫秒内。
+ */
+stock Handle:dbQuery(const sql[], error[], errLen) {
+    for (new attempt = 0; attempt < 2; attempt++) {
+        if (ensureDatabase() != DbReady) {
+            if (error[0] == 0) copy(error, errLen, "database unavailable");
+            return Empty_Handle;
+        }
+
+        new Handle:q = SQL_PrepareQuery(g_db, "%s", sql);
+        if (q == Empty_Handle) {
+            copy(error, errLen, "SQL_PrepareQuery failed");
+            dropDatabaseConnection();
+            continue;
+        }
+
+        if (!SQL_Execute(q)) {
+            SQL_QueryError(q, error, errLen);
+            SQL_FreeHandle(q);
+            dropDatabaseConnection();
+            continue;
+        }
+        return q;
+    }
+    return Empty_Handle;
+}
+
+stock bool:dbExecute(const sql[], error[], errLen) {
+    new Handle:q = dbQuery(sql, error, errLen);
+    if (q == Empty_Handle) return false;
+    SQL_FreeHandle(q);
+    return true;
 }
 
 /**
@@ -158,17 +229,13 @@ DbStatus:ensureDatabase() {
  * （尤其 RDP 不通时，数据库就是唯一可信的观测通道）。
  */
 recordBuildHeartbeat() {
-    new serverKey[34], query[256];
+    new serverKey[34], query[256], error[128];
     get_pcvar_string(g_pcServerKey, serverKey, charsmax(serverKey));
     if (serverKey[0] == 0) return;
     formatex(query, charsmax(query),
         "REPLACE INTO amxx_builds (server_key, plugin, build) VALUES ('%s', 'platform_auth', '%s')",
         serverKey, BUILD);
-    SQL_ThreadQuery(g_db, "OnBuildHeartbeatDone", query);
-}
-
-public OnBuildHeartbeatDone(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    if (failstate != TQUERY_SUCCESS) {
+    if (!dbExecute(query, error, charsmax(error))) {
         log_amx("[Platform] build heartbeat failed err=%s", error);
     }
 }
@@ -301,8 +368,8 @@ public taskVerify(taskid) {
 
     // 账号状态放到应用层判定：SQL 仍然只认 active，但把「账号被停用」
     // 和「token 过期/已用」区分成两个可对账的错误码。
-    new query[704];
-    formatex(query, charsmax(query),
+    new sql[704];
+    formatex(sql, charsmax(sql),
         "SELECT t.id, u.id, u.game_name, u.role, t.purpose, u.status, u.username \
            FROM launch_tokens t \
            JOIN v_platform_users u ON u.id = t.user_id \
@@ -318,24 +385,23 @@ public taskVerify(taskid) {
         log_amx("[Platform] verifying id=%d user=%s token_prefix=%s...", id, name, prefix);
     }
 
-    new data[2];
-    data[0] = id;
-    data[1] = 0;
-    SQL_ThreadQuery(g_db, "OnTokenChecked", query, data, 2);
-}
-
-public OnTokenChecked(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    new id = data[0];
-
-    if (failstate != TQUERY_SUCCESS) {
-        log_amx("[Platform] query failed failstate=%d err=%s", failstate, error);
+    // 在持久连接上同步查询（不再每次 SQL_ThreadQuery 新建一条连接）。
+    new error[128];
+    new Handle:query = dbQuery(sql, error, charsmax(error));
+    if (query == Empty_Handle) {
+        log_amx("[Platform] query failed failstate=%d err=%s", TQUERY_QUERY_FAILED, error);
         handlePlatformDown(id, "平台数据库暂时不可用", "PLATFORM_DB_UNAVAILABLE");
         return;
     }
 
-    if (!is_user_connected(id)) return;
+    // 阻塞查询期间玩家可能已经断开。
+    if (!is_user_connected(id)) {
+        SQL_FreeHandle(query);
+        return;
+    }
 
     if (SQL_NumResults(query) == 0) {
+        SQL_FreeHandle(query);
         // 测试期放行：旧 token / 过期 token 不让玩家卡在门外，
         // 但同样不写平台会话或战绩。
         if (get_pcvar_num(g_pcAllowGuest)) {
@@ -354,6 +420,7 @@ public OnTokenChecked(failstate, Handle:query, error[], errnum, data[], dataSize
     SQL_ReadResult(query, 4, purpose, charsmax(purpose));
     SQL_ReadResult(query, 5, status, charsmax(status));
     SQL_ReadResult(query, 6, username, charsmax(username));
+    SQL_FreeHandle(query);
 
     // 账号被停用：SQL 不再用 status 过滤（否则和"token 过期"无法区分），
     // 改为这里判定。放行/拒绝结果不变，只是错误码和文案更准确。
@@ -414,16 +481,18 @@ public OnTokenChecked(failstate, Handle:query, error[], errnum, data[], dataSize
             SET used_at = IFNULL(used_at, NOW()), \
                 authorized_until = NOW() + INTERVAL 12 HOUR \
           WHERE id = %d", tokenId);
-    SQL_ThreadQuery(g_db, "OnAuxQuery", consume);
+    if (!dbExecute(consume, error, charsmax(error))) {
+        log_amx("[Platform] extra write failed failstate=%d err=%s", TQUERY_QUERY_FAILED, error);
+    }
 
     // 记一条在线时长
-    new serverKey[34];
-    get_pcvar_string(g_pcServerKey, serverKey, charsmax(serverKey));
     new session[256];
     formatex(session, charsmax(session),
         "INSERT INTO play_sessions (user_id, server_key, token_id, started_at) \
          VALUES (%d, '%s', %d, NOW())", userId, serverKey, tokenId);
-    SQL_ThreadQuery(g_db, "OnAuxQuery", session);
+    if (!dbExecute(session, error, charsmax(error))) {
+        log_amx("[Platform] extra write failed failstate=%d err=%s", TQUERY_QUERY_FAILED, error);
+    }
 
     log_amx("[Platform] verified id=%d user=%s role=%s", id, safeName, role);
 
@@ -431,19 +500,23 @@ public OnTokenChecked(failstate, Handle:query, error[], errnum, data[], dataSize
     show_hudmessage(id, "平台验证成功^n欢迎你，%s", safeName);
     client_print(id, print_chat, "[平台] 身份验证成功：%s", safeName);
 }
-
-public OnAuxQuery(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    if (failstate != TQUERY_SUCCESS) {
-        log_amx("[Platform] extra write failed failstate=%d err=%s", failstate, error);
+/**
+ * 插件卸载/换图时释放持久连接与 tuple；AMXX 也会回收，但显式释放更干净。
+ */
+public plugin_end() {
+    dropDatabaseConnection();
+    if (g_dbTuple != Empty_Handle) {
+        SQL_FreeHandle(g_dbTuple);
+        g_dbTuple = Empty_Handle;
     }
 }
 
 public client_disconnected(id, bool:drop) {
-    if (g_userId[id] > 0 && g_db != Empty_Handle) {
+    if (g_userId[id] > 0 && g_dbTuple != Empty_Handle) {
         new serverKey[34];
         get_pcvar_string(g_pcServerKey, serverKey, charsmax(serverKey));
 
-        new query[256];
+        new query[256], error[128];
         formatex(query, charsmax(query),
             "UPDATE play_sessions \
                 SET ended_at = NOW(), \
@@ -451,7 +524,9 @@ public client_disconnected(id, bool:drop) {
               WHERE user_id = %d AND server_key = '%s' AND ended_at IS NULL \
               ORDER BY id DESC LIMIT 1",
             g_userId[id], serverKey);
-        SQL_ThreadQuery(g_db, "OnAuxQuery", query);
+        if (!dbExecute(query, error, charsmax(error))) {
+            log_amx("[Platform] extra write failed failstate=%d err=%s", TQUERY_QUERY_FAILED, error);
+        }
     }
 
     g_authed[id] = false;

@@ -280,7 +280,10 @@ test('插件心跳必须是周期任务，不能只在初始化写一次', () =>
   // 于是每次重启后插件中心必然误报「心跳停摆」。
   for (const [src, label] of [[source, 'auth'], [lockSource, 'lock']]) {
     assert.match(src, /public taskHeartbeat\(\)/, label + ' 必须有 taskHeartbeat 周期任务');
-    assert.match(src, /set_task\(interval, "taskHeartbeat"\)/, label + ' 必须自我重排心跳任务');
+    // set_task 的时间参数是 Float:，必须显式 float(interval) 转换；
+    // 直接传 int 只会得到 tag mismatch 与 ~8e-44 秒的位模式，心跳会退化成每帧触发。
+    assert.match(src, /set_task\(float\(interval\), "taskHeartbeat"\)/, label + ' 必须自我重排心跳任务并使用 Float 时间');
+    assert.doesNotMatch(src, /set_task\(interval, "taskHeartbeat"\)/, label + ' 不得把 int 直接传给 set_task');
     assert.match(src, /recordBuildHeartbeat\(\);/, label + ' 必须在心跳任务里刷新心跳');
     assert.match(
       src,
