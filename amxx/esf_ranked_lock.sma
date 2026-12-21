@@ -24,7 +24,7 @@
 
 #define PLUGIN  "ESF Ranked Lock"
 #define VERSION "1.4.0"
-#define BUILD "0.71"
+#define BUILD "0.72"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_CHECK 3100
