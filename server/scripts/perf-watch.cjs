@@ -9,6 +9,8 @@
  *   ESF_PERF_DIR        output directory (default C:/esf/logs)
  *   ESF_PERF_LOG        pin to one fixed file (disables day splitting)
  *   ESF_PERF_MAX_BYTES  per-file cap in bytes (default 8 MiB, then .1/.2 ...)
+ *   ESF_PERF_MAX_KBPS   sanity ceiling per sample (default 1000000 kbps)
+ *   ESF_PERF_PID_FILE   pid file location (default C:/esf/logs/perf-watch.pid)
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +24,9 @@ catch { ({ Query } = require('C:/esf/server/node_modules/goldsrc-query')); }
 const OUT_DIR = process.env.ESF_PERF_DIR || 'C:/esf/logs';
 const OUT_FIXED = process.env.ESF_PERF_LOG || '';
 const MAX_BYTES = Number(process.env.ESF_PERF_MAX_BYTES || 8 * 1024 * 1024);
+// Sanity ceiling for a single sample; anything above this is a counter jump,
+// not traffic. 1 Gbps is far above anything this host has ever shown.
+const MAX_KBPS = Number(process.env.ESF_PERF_MAX_KBPS || 1000000);
 const HEADER = 'time,total_players,evm27015_players,evm27016_players,fcx27017_players,evm27015_fps,evm27016_fps,fcx27017_fps,cpu_pct,free_mb,tx_kbps,rx_kbps\n';
 const SERVERS = [
   { key: 'evm-27015', port: 27015 },
@@ -41,19 +46,54 @@ function cpuTimes() {
   return { idle, total };
 }
 
+// netstat -e prints a fixed table whose labels are localised (on a Chinese
+// Windows the label bytes are GBK and decode as mojibake):
+//
+//   <label>  <received>  <sent>   <- row 0: byte totals
+//   <label>  <received>  <sent>   <- row 1: unicast packets
+//   <label>  <received>  <sent>   <- row 2: non-unicast packets
+//   ...
+//
+// The old regex (/^\s*\S+\s+(\d{4,})\s+(\d{4,})\s*$/) matched the byte row
+// AND both packet rows - the localised labels carry no space, so every one of
+// them looked like "<one token> <n> <n>" - and the code then relied on "first
+// match wins". Parse by position instead and cross-check the byte row against
+// the unicast-packet row: byte totals can never be smaller than the packet
+// count, so a swapped, truncated or otherwise broken table is rejected.
 function netBytes() {
   try {
     const text = execFileSync('netstat', ['-e'], { encoding: 'utf8', windowsHide: true });
-    // First data row is the byte totals; label text may be GBK mojibake, numbers are intact.
+    const rows = [];
     for (const line of text.split(/\r?\n/)) {
-      const m = /^\s*\S+\s+(\d{4,})\s+(\d{4,})\s*$/.exec(line);
-      if (m) return { rx: Number(m[1]), tx: Number(m[2]) };
+      const m = /^\s*(\D[^\d]*?)\s+([\d,]+)\s+([\d,]+)\s*$/.exec(line);
+      if (!m) continue;
+      const rx = Number(m[2].replace(/,/g, ''));
+      const tx = Number(m[3].replace(/,/g, ''));
+      if (!Number.isSafeInteger(rx) || !Number.isSafeInteger(tx)) continue;
+      rows.push({ rx, tx });
     }
+    if (rows.length < 2) return null;
+    const bytes = rows[0];
+    const packets = rows[1];
+    if (bytes.rx < packets.rx || bytes.tx < packets.tx) return null;
+    return bytes;
   } catch { /* ignore */ }
   return null;
 }
 
-const PID_FILE = 'C:/esf/logs/perf-watch.pid';
+// Turn two counter samples into kbps.
+// sane=false when a counter went backwards (adapter reset / link flap) or the
+// derived rate is beyond MAX_KBPS - the caller then leaves the cell empty and
+// re-baselines instead of writing a negative or absurd rate.
+function netRates(prev, cur, sec) {
+  const rxKbpsNum = ((cur.rx - prev.rx) * 8) / sec / 1000;
+  const txKbpsNum = ((cur.tx - prev.tx) * 8) / sec / 1000;
+  const sane = cur.rx >= prev.rx && cur.tx >= prev.tx
+    && rxKbpsNum <= MAX_KBPS && txKbpsNum <= MAX_KBPS;
+  return { sane, tx: txKbpsNum.toFixed(1), rx: rxKbpsNum.toFixed(1) };
+}
+
+const PID_FILE = process.env.ESF_PERF_PID_FILE || 'C:/esf/logs/perf-watch.pid';
 
 function alreadyRunning() {
   try {
@@ -125,6 +165,9 @@ async function main() {
   let prevCpu = cpuTimes();
   let prevNet = netBytes();
   let prevNetAt = Date.now();
+  // Set when the interface counters moved backwards; the following sample is
+  // dropped as well, because the counter can jump back up on re-register.
+  let netResync = false;
   let lastLog = 0;
 
   for (;;) {
@@ -143,8 +186,12 @@ async function main() {
     let txKbps = '', rxKbps = '';
     if (net && prevNet) {
       const sec = Math.max(1, (now - prevNetAt) / 1000);
-      txKbps = ((net.tx - prevNet.tx) * 8 / sec / 1000).toFixed(1);
-      rxKbps = ((net.rx - prevNet.rx) * 8 / sec / 1000).toFixed(1);
+      const r = netRates(prevNet, net, sec);
+      if (r.sane && !netResync) {
+        txKbps = r.tx;
+        rxKbps = r.rx;
+      }
+      netResync = !r.sane;
       prevNet = net;
       prevNetAt = now;
     } else {
