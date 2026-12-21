@@ -2,14 +2,14 @@
 title: ESF 平台知识库索引
 category: index
 tags: [index, rules]
-updated: 2026-12-20T03:35:00+08:00
+updated: 2026-12-22T04:56:00+08:00
 ---
 
 # ESF 平台知识库
 
 本目录是 ESF 平台（启动器 / 服务端 / AMXX 插件 / 线上环境）的**唯一权威背景库**。
 ## 最近
-- [[decision/amxx-sql-connection-reuse-2026-12-21|AMXX 连接复用与心跳根因修复（2026-12-21）]] — SQL_ThreadQuery 每次重连 + set_task tag mismatch 导致每分钟心跳变每秒 40 次；持久连接 + float(interval) 根治；本地实测 18.9→0 连接/秒、REPLACE 0.033/秒；待排期上 114。
+- [[release/ops-20261222-114-072|AMXX 0.72 上线 114：SQL 连接复用 + 60 秒心跳（2026-12-22）]] — 04:49:02 更新器应用 0.72（停服约 15 秒）；217 60 秒窗口 Connections 0/s、Com_replace 0.067/s、Queries 0.72/s（部署前约 39.5/s）；amxx_builds 四行 0.72 每分钟推进；回滚点 20261222-044902 与 `.env`/manifest 备份。根因与本地验证见 [[decision/amxx-sql-connection-reuse-2026-12-21]]。
 - [[decision/release-0-6-73-asset-library-2026-12-20|0.6.73 发布：资源库封面与详情补全、hidden 过滤（2026-12-20）]] — 发布证据、正式版验真、差量与备份容错首次验证。
 - [[decision/wrap-up-0-6-69-2026-12-20|0.6.69 与四条线收口归档（2026-12-20）]] — 线上 0.6.72；0.6.69 已被取代不再发；四条线与架构线均已并入 main；审核版归档位置。
 - [[decision/release-0-6-72-match-flow-2026-12-17|0.6.72 发布：匹配自动入场、059 结算、错误反馈]] — 发布证据、安装包/接口核验、备份锁文件告警。

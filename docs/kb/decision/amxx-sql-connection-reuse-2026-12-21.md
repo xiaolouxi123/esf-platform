@@ -2,12 +2,12 @@
 title: AMXX 连接复用与心跳根因修复（2026-12-21，待排期上 114）
 category: decision
 tags: [amxx, mysql, heartbeat, perf, 114, binlog]
-updated: 2026-12-21T04:40:00+08:00
+updated: 2026-12-22T04:56:00+08:00
 ---
 
 # AMXX 连接复用与心跳根因修复（2026-12-21）
 
-> 状态：**代码与本地验证完成，未部署 114、未重启 114、未改 114 配置、未改表结构与业务数据、未合并 main、未推送、未打 tag、未改版本号（BUILD 保持 0.71）。** 上 114 的时间由用户另行拍板。
+> 状态：**已作为 BUILD 0.72 上线 114（2026-12-22 04:49:02，提交 e244029 + 5fc92e2；未合并 main、未推送、未打 tag、客户端 0.6.73 未动）。** 上线实测、指标对比与回滚点见 [[release/ops-20261222-114-072]]。
 
 ## 背景与根因
 
@@ -70,7 +70,8 @@ updated: 2026-12-21T04:40:00+08:00
 
 ## 编译产物与哈希（amxxpc 1.10.0.5392, `-d1`, UTF-8 无 BOM）
 
-修改后（`dist/perf-fixed/`）：
+修改后（`dist/perf-fixed/`，本地验证产物，BUILD 仍 0.71）：
+> 最终 0.72 发版产物（BUILD 字符串变化导致字节略增）：`esf_platform_auth.amxx` 6,384 B / `6abe71c7…`、`esf_ranked_lock.amxx` 5,210 B / `b30ecf1c…`；见 [[release/ops-20261222-114-072]]。
 - `esf_platform_auth.amxx` — 6,382 B — SHA256 `73b2b2ddfdb52657ca5ef446902d03871136c6892c5438e4e96d88d989035ed8`
 - `esf_ranked_lock.amxx` — 5,207 B — SHA256 `2f7150989e03026625cb0036fb2f51c97f6f42df2a63cb7cf69bc1d617d52f7f`
 - `esf_gamemode.amxx` — 620 B — `c878f71d...`（未改，与基线相同）
@@ -111,3 +112,7 @@ updated: 2026-12-21T04:40:00+08:00
 1. 确认问题后先停掉更新通道（避免再次自动替换）或记录当前时间点。
 2. 用部署前备份把两台房的 `esf_platform_auth.amxx`（SHA256 `878a0caa…`）与 `esf_ranked_lock.amxx`（SHA256 `1cd7ba0b…`）覆盖回 `esf\\addons\\amxmodx\\plugins\\`；若走方案 A，把 `C:\\esf-agent\\amxx-version.txt` 写回 `0.71` 及对应 sha256（旧包与 manifest 需保留在 217 `C:\\esf\\updates\\amxx`）。
 3. 重启两台房 rehlds（hlsm 自动拉起），`amxx plugins` 确认两插件 running，`amxx.log` 出现 `database connected ... build 0.71`；平台插件中心两房恢复预期状态；关注 217 binlog 是否又加速以确认已完全回滚。
+
+## 实际部署记录（2026-12-22）
+
+已按方案 A 执行：BUILD 升 0.72，提交 `e244029` + `5fc92e2`；2026-12-22 04:49:02 114 更新器应用 `0.71 -> 0.72`（`applied=4 unchanged=4`，停服约 15 秒，当时四服在线 0）；04:51:43–04:52:43 60 秒采样 `Connections` 0/s、`Com_replace` 0.067/s、`Queries` 0.72/s（部署前约 39.5/s、39.5/s、119/s）。实际回滚点：114 `C:\esf-agent\backups\20261222-044902` 与 `amxx-version.txt` 旧值 `0.71|e48b759c…`；217 `C:\esf\backups\amxx-manifest-pre-072-20261222-044735.json` 与 `C:\esf\backups\env-pre-072-20261222-044759.bak`。详见 [[release/ops-20261222-114-072]]。

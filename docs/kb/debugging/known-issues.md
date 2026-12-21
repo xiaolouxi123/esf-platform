@@ -330,10 +330,10 @@ updated: 2026-12-15T04:15:00+08:00
 - 修复（2026-12-12，用户拍板）：生产 `.env` 加 `LAUNCH_TOKEN_TTL_SECONDS=300`（改前备份 `C:\\esf\\backups\\env-pre-ttl300-20261212-004831.bak`），重启 `ESFAPI` 生效；仓库侧 `server/src/env.js` 默认值同步改成 300、`deploy/deploy-esf-server.ps1` 的 `.env` 模板补上该键（两份部署脚本都只备份/保留既有 `.env`，不会把这行冲掉）。实测：签出的 token `created_at`→`expires_at` 恰好 300 秒，真实客户端带凭证进服正常。
   与 C2「回滚不回滚数据库」会碰到同一片迁移代码。
 
-## 20. 心跳退化成每秒 40 次重连 + REPLACE，217 binlog 暴涨（2026-12-21 定位并本地修复，**待排期上 114**）
+## 20. 心跳退化成每秒 40 次重连 + REPLACE，217 binlog 暴涨（2026-12-21 定位修复，2026-12-22 作为 0.72 上线 114）
 
 - 现象：114 每房每秒约 40 条新 MySQL 连接、40 次 `REPLACE INTO amxx_builds`（`Com_set_option`/`Com_replace` 1:1），217 binlog 每天 139.8 MB，C 盘仅剩 432 MB。
 - 根因：① `scheduleHeartbeat()` 把 int 直接传给 `set_task(Float:time)`（warning 213 tag mismatch），60 的位模式被当 ~8e-44 秒，心跳按帧频触发；② SQLx 的 `SQL_ThreadQuery(tuple)` 每次查询新建并关闭连接，原代码丢弃了 `SQL_Connect` 返回的持久连接 handle。
-- 修复：两个插件改为 `SQL_Connect` 持久连接 + 同步 `SQL_PrepareQuery`/`SQL_Execute`（失效自动重连一次），`set_task(float(interval), "taskHeartbeat")` 严格 60 秒。本地独立测试服实测：修改前约 18.9 连接/秒、18.9 REPLACE/秒；修改后启动 2 条常驻连接，68 秒内 0 新连接，REPLACE 仅 04:32:03、04:33:03 各 1 次/插件（60 秒整）。BUILD 仍为 0.71（未改版本号）。详见 [[decision/amxx-sql-connection-reuse-2026-12-21]]。
-- 未做：未部署/重启 114、未改 114 配置、未改表结构与业务数据、未合并 main、未推送、未打 tag；上 114 步骤/风险/回滚见决策页，需用户单独排期。
+- 修复：两个插件改为 `SQL_Connect` 持久连接 + 同步 `SQL_PrepareQuery`/`SQL_Execute`（失效自动重连一次），`set_task(float(interval), "taskHeartbeat")` 严格 60 秒。本地独立测试服实测：修改前约 18.9 连接/秒、18.9 REPLACE/秒；修改后启动 2 条常驻连接，68 秒内 0 新连接，REPLACE 仅 04:32:03、04:33:03 各 1 次/插件（60 秒整）。上线后 114 实测（2026-12-22，60 秒窗口）：`Connections` 0/s、`Com_replace` 4 次/60s（0.067/s）、`Queries` 0.72/s（部署前约 39.5/s、39.5/s、119/s），`amxx_builds` 四行 0.72 每分钟推进。详见 [[decision/amxx-sql-connection-reuse-2026-12-21]] 与 [[release/ops-20261222-114-072]]。
+- 上线：2026-12-22 04:49:02 114 更新器应用 0.72（`applied=4 unchanged=4`，停服约 15 秒，当时四服在线 0），`amxx-version.txt` = `0.72|0b4ceba9…`；217 `.env` expected 两行同步 0.72（备份 `C:\esf\backups\env-pre-072-20261222-044759.bak`）；未合并 main、未推送、未打 tag；回滚点 `20261222-044902`、`amxx-manifest-pre-072-20261222-044735.json`，详见 [[release/ops-20261222-114-072]]。
 
