@@ -12755,6 +12755,22 @@ select:focus {
 
 /* ---- 管理台：折叠栏目（0.5.2） ---- */
 .admin-stack { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---- 管理台：值班台入口（网页端）与按能力隐藏的栏目 ---- */
+.admin-section[hidden] { display: none; }
+.admin-console-callout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.admin-console-callout-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-console-callout-text span { color: var(--tx-3); font-size: var(--fs-caption); }
+.admin-console-callout .btn { flex: none; }
 .admin-stack .admin-section-head { cursor: pointer; user-select: none; }
 .admin-stack .admin-section-head::after {
   content: '▾';

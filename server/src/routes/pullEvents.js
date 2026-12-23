@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { q } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { requireAtLeast } = require('../middleware/roles');
+const { requireCapability } = require('../services/permissions');
 
 const router = express.Router();
 
@@ -48,7 +48,7 @@ router.post('/ops/pull-events', async (req, res, next) => {
 });
 
 /** 管理台：最近的协作者动态。 */
-router.get('/admin/pull-events', requireAuth, requireAtLeast('ops'), async (req, res, next) => {
+router.get('/admin/pull-events', requireAuth, requireCapability('logs.view'), async (req, res, next) => {
   try {
     const rows = await q(
       'SELECT id, kind, repo, ref_name, title, url, actor, action, created_at ' +

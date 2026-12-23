@@ -97,14 +97,32 @@ function acquireConnection() {
   });
 }
 
+/**
+ * 单条语句遇到死锁 / 锁等待超时时有上限地重放。
+ * 这类错误发生时 InnoDB 已经把这条语句回滚（自动提交下它就是整个事务），原样重放是安全的；
+ * 只重试 2 次，超过就把原始错误抛出去。显式事务（withTransaction）由调用方自己决定重试。
+ */
+const RETRYABLE_STATEMENT_ERRORS = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+const STATEMENT_RETRIES = 2;
+
 /** 执行查询，返回行数组 */
 async function q(sql, params = []) {
-  const conn = await acquireConnection();
-  try {
-    const [rows] = await conn.query(sql, params);
-    return rows;
-  } finally {
-    conn.release();
+  let attempt = 0;
+  for (;;) {
+    const conn = await acquireConnection();
+    try {
+      const [rows] = await conn.query(sql, params);
+      return rows;
+    } catch (err) {
+      if (RETRYABLE_STATEMENT_ERRORS.has(err && err.code) && attempt < STATEMENT_RETRIES) {
+        attempt += 1;
+        await new Promise((resolve) => setTimeout(resolve, 15 * attempt));
+        continue;
+      }
+      throw err;
+    } finally {
+      conn.release();
+    }
   }
 }
 

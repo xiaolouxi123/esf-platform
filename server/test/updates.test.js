@@ -18,6 +18,8 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'esf-updates-'));
 process.env.UPDATE_DIR = tempDir;
 
 const app = require('../src/app');
+// 上传接口现在对旧令牌入口也写审计，会用到数据库连接池；用完要关，否则进程不会退出。
+const { close } = require('../src/db');
 
 let server;
 let base;
@@ -31,6 +33,7 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
+  await close();
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -82,12 +85,16 @@ test('更新包上传成功', async () => {
       'content-type': 'application/octet-stream',
       'x-update-token': 'test-update-token',
     },
-    body: 'version: 1.0.0\n',
+    // 上传接口会校验内容：latest.yml 必须有 version / path / sha512。
+    body: 'version: 1.0.0\npath: ESF-Setup-1.0.0.exe\nsha512: test\n',
   });
   assert.equal(res.status, 200);
   const json = await res.json();
   assert.equal(json.data.name, 'latest.yml');
-  assert.equal(fs.readFileSync(path.join(tempDir, 'latest.yml'), 'utf8'), 'version: 1.0.0\n');
+  assert.equal(
+    fs.readFileSync(path.join(tempDir, 'latest.yml'), 'utf8'),
+    'version: 1.0.0\npath: ESF-Setup-1.0.0.exe\nsha512: test\n'
+  );
 });
 
 test('拒绝上传非更新文件', async () => {

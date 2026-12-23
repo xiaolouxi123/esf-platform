@@ -141,10 +141,13 @@ before(async () => {
 
 after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
-  await q(
-    `DELETE FROM users WHERE username IN (${createdUsernames.map(() => '?').join(', ')})`,
-    createdUsernames
-  ).catch(() => {});
+  // 先查主键、再按主键分批删：一次 DELETE 521 个用户名会走全表扫描并锁住整张 users 表
+  // （外键还要给 dm_participants / chat_messages 等子表加间隙锁），并行跑的其他测试文件会被死锁。
+  const rows = await q('SELECT id FROM users WHERE username IN (?)', [createdUsernames]).catch(() => []);
+  const ids = rows.map((row) => Number(row.id));
+  for (let i = 0; i < ids.length; i += 50) {
+    await q('DELETE FROM users WHERE id IN (?)', [ids.slice(i, i + 50)]).catch(() => {});
+  }
   await q('DELETE FROM login_logs WHERE username IN (?)', [loginUsername]).catch(() => {});
   await close();
 });

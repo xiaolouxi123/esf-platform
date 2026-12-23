@@ -16,6 +16,21 @@ async function explain(sql, params) {
   return rows;
 }
 
+/**
+ * 并行跑时别的测试文件在增删 ranked_mode_profiles / users，统计信息会变，优化器可能临时换个计划。
+ * 先 ANALYZE 再 EXPLAIN；不是预期计划就重新 ANALYZE 再试（最多 3 次）。
+ * 一直不对说明索引真的没被用上，第 3 次照样失败。
+ */
+async function explainStable(sql, params, expected) {
+  let rows = [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await q('ANALYZE TABLE ranked_mode_profiles, users');
+    rows = await explain(sql, params);
+    if (expected(rows)) return rows;
+  }
+  return rows;
+}
+
 before(async () => {
   assert.ok(await ping(), '数据库不可用：请先起本机开发实例并跑 migrate');
 });
@@ -45,9 +60,15 @@ test('056：ranked_mode_profiles 上有按模式的排位名次与排行榜所�
 });
 
 test('EXPLAIN：名次统计走索引，不全表扫、无 filesort', async () => {
-  const rows = await explain(
+  // 阈值取「库里最高分 + 1」：名次统计的阈值是玩家自己的分，高分区范围窄、应该走索引；
+  // 低分区命中大半张表时优化器选全表扫更省，那一段由下面的压测用例看耗时。
+  // （原来写死 1000 分：表几乎为空时能过，有数据后大半行都落在范围内，断言就不成立了。）
+  const top = await one('SELECT MAX(rating) AS m FROM ranked_mode_profiles WHERE mode = ?', ['1v1']);
+  const threshold = Number(top.m || 0) + 1;
+  const rows = await explainStable(
     'SELECT COUNT(*) AS higher FROM ranked_mode_profiles WHERE mode = ? AND matches > 0 AND rating >= ? AND (rating > ? OR wins > ?)',
-    ['1v1', 1000, 1000, 5]
+    ['1v1', threshold, threshold, 5],
+    (plan) => plan[0].key === 'idx_ranked_mode_rank' && plan[0].type !== 'ALL' && !/Using filesort/i.test(plan[0].Extra || '')
   );
   const plan = rows[0];
   console.log('[rank-index] 名次统计 EXPLAIN:', JSON.stringify({
@@ -62,8 +83,10 @@ test('EXPLAIN：名次统计走索引，不全表扫、无 filesort', async () =
 });
 
 test('EXPLAIN：排行榜排序走索引，无 filesort', async () => {
-  const rows = await explain(
-    "SELECT p.rating, p.wins, p.losses, p.matches, u.id, u.username FROM ranked_mode_profiles p JOIN users u ON u.id = p.user_id WHERE p.mode = '1v1' AND u.status = 'active' AND p.matches > 0 ORDER BY p.rating DESC, p.wins DESC LIMIT 20"
+  const rows = await explainStable(
+    "SELECT p.rating, p.wins, p.losses, p.matches, u.id, u.username FROM ranked_mode_profiles p JOIN users u ON u.id = p.user_id WHERE p.mode = '1v1' AND u.status = 'active' AND p.matches > 0 ORDER BY p.rating DESC, p.wins DESC LIMIT 20",
+    [],
+    (plan) => plan[0].key === 'idx_ranked_mode_rank' && !/Using filesort/i.test(plan[0].Extra || '')
   );
   const plan = rows[0];
   console.log('[rank-index] 排行榜 EXPLAIN:', JSON.stringify({

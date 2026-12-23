@@ -11,7 +11,10 @@ const { z } = require('zod');
 const env = require('../env');
 const { pool, q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { requireRole, isStaff } = require('../middleware/roles');
+const { requireCapability, hasCapability } = require('../services/permissions');
+
+/** staff = 具备「审核资源」能力的角色（ops / admin / owner）。名单只在能力矩阵里定义一次。 */
+const isStaff = (user) => Boolean(user && hasCapability(user.role, 'assets.review'));
 const { logAction } = require('../services/audit');
 const { badRequest, notFound, forbidden } = require('../lib/errors');
 
@@ -1124,7 +1127,7 @@ router.delete('/assets/:id', requireAuth, async (req, res, next) => {
   }
 });
 
-router.patch('/assets/:id/status', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.patch('/assets/:id/status', requireAuth, requireCapability('assets.review'), async (req, res, next) => {
   try {
     const schema = z.object({
       status: z.enum(['pending', 'approved', 'rejected']),
@@ -1150,7 +1153,7 @@ router.patch('/assets/:id/status', requireAuth, requireRole('ops', 'admin', 'own
   }
 });
 
-router.patch('/assets/:id/featured', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.patch('/assets/:id/featured', requireAuth, requireCapability('assets.featured'), async (req, res, next) => {
   try {
     const schema = z.object({ featured: z.boolean() });
     const body = schema.parse(req.body);
@@ -1167,7 +1170,7 @@ router.patch('/assets/:id/featured', requireAuth, requireRole('ops', 'admin', 'o
 router.patch(
   '/assets/:id/versions/:version/status',
   requireAuth,
-  requireRole('ops', 'admin', 'owner'),
+  requireCapability('assets.review'),
   async (req, res, next) => {
     try {
       const schema = z.object({
@@ -1227,7 +1230,7 @@ router.patch(
   }
 );
 
-router.get('/admin/assets', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.get('/admin/assets', requireAuth, requireCapability('assets.review'), async (req, res, next) => {
   try {
     const status = String(req.query.status || 'pending');
     if (!['pending', 'approved', 'rejected', 'hidden', 'all'].includes(status)) throw badRequest('status 不合法');
@@ -1249,7 +1252,7 @@ router.get('/admin/assets', requireAuth, requireRole('ops', 'admin', 'owner'), a
   }
 });
 
-router.get('/admin/asset-versions', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.get('/admin/asset-versions', requireAuth, requireCapability('assets.review'), async (req, res, next) => {
   try {
     const status = String(req.query.status || 'pending');
     if (!['pending', 'approved', 'rejected'].includes(status)) throw badRequest('status 不合法');
@@ -1422,7 +1425,7 @@ router.post('/assets/:id/reports', requireAuth, async (req, res, next) => {
   }
 });
 
-router.get('/admin/asset-reports', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.get('/admin/asset-reports', requireAuth, requireCapability('assets.review'), async (req, res, next) => {
   try {
     const status = String(req.query.status || 'open');
     if (!['open', 'resolved', 'dismissed', 'all'].includes(status)) throw badRequest('status 不合法');
@@ -1457,7 +1460,7 @@ router.get('/admin/asset-reports', requireAuth, requireRole('ops', 'admin', 'own
 router.patch(
   '/admin/asset-reports/:id',
   requireAuth,
-  requireRole('ops', 'admin', 'owner'),
+  requireCapability('assets.review'),
   async (req, res, next) => {
     try {
       const schema = z.object({ status: z.enum(['resolved', 'dismissed']) });
@@ -1488,7 +1491,7 @@ const collectionSchema = z.object({
   featured: z.boolean().optional(),
 });
 
-router.get('/admin/asset-collections', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.get('/admin/asset-collections', requireAuth, requireCapability('assets.collections'), async (req, res, next) => {
   try {
     const rows = await q(
       'SELECT c.*, COUNT(ci.asset_id) AS asset_count FROM asset_collections c ' +
@@ -1514,7 +1517,7 @@ router.get('/admin/asset-collections', requireAuth, requireRole('ops', 'admin', 
   }
 });
 
-router.post('/admin/asset-collections', requireAuth, requireRole('ops', 'admin', 'owner'), async (req, res, next) => {
+router.post('/admin/asset-collections', requireAuth, requireCapability('assets.collections'), async (req, res, next) => {
   try {
     const body = collectionSchema.parse(req.body);
     const exists = await one('SELECT id FROM asset_collections WHERE slug = ? LIMIT 1', [body.slug]);
@@ -1532,7 +1535,7 @@ router.post('/admin/asset-collections', requireAuth, requireRole('ops', 'admin',
 router.patch(
   '/admin/asset-collections/:id',
   requireAuth,
-  requireRole('ops', 'admin', 'owner'),
+  requireCapability('assets.collections'),
   async (req, res, next) => {
     try {
       const body = collectionSchema.partial().parse(req.body);
@@ -1559,7 +1562,7 @@ router.patch(
 router.delete(
   '/admin/asset-collections/:id',
   requireAuth,
-  requireRole('admin', 'owner'),
+  requireCapability('assets.collections.delete'),
   async (req, res, next) => {
     try {
       const collection = await one('SELECT id FROM asset_collections WHERE id = ? LIMIT 1', [req.params.id]);
@@ -1575,7 +1578,7 @@ router.delete(
 router.post(
   '/admin/asset-collections/:id/items',
   requireAuth,
-  requireRole('ops', 'admin', 'owner'),
+  requireCapability('assets.collections'),
   async (req, res, next) => {
     try {
       const schema = z.object({
@@ -1602,7 +1605,7 @@ router.post(
 router.delete(
   '/admin/asset-collections/:id/items/:assetId',
   requireAuth,
-  requireRole('ops', 'admin', 'owner'),
+  requireCapability('assets.collections'),
   async (req, res, next) => {
     try {
       await q('DELETE FROM asset_collection_items WHERE collection_id = ? AND asset_id = ?', [

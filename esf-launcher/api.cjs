@@ -74,6 +74,8 @@ async function request(settings, { method = 'GET', path, body, token } = {}) {
 
 const health = (settings) => request(settings, { path: '/api/health' });
 const config = (settings) => request(settings, { path: '/api/config' });
+/** 版本记录：服务端有 releases 表就用服务端的，没有就回空列表，客户端回落到打包的那份 */
+const releasesList = (settings) => request(settings, { path: '/api/releases' });
 
 const register = (settings, payload) =>
   request(settings, { method: 'POST', path: '/api/auth/register', body: payload });
@@ -597,6 +599,8 @@ const adminRemoveCollectionItem = (settings, token, id, assetId) =>
 /* ---------------- 管理台 ---------------- */
 
 const adminOverview = (settings, token) => request(settings, { path: '/api/admin/overview', token });
+/** 能力矩阵：界面按能力显示，不按角色猜。老服务端没有这个接口，调用方自己回落。 */
+const adminCapabilities = (settings, token) => request(settings, { path: '/api/admin/capabilities', token });
 const adminOccupancy = (settings, token) => request(settings, { path: '/api/admin/occupancy', token });
 const adminInvites = (settings, token) => request(settings, { path: '/api/admin/invites', token });
 const adminCreateInvites = (settings, token, count) =>
@@ -863,6 +867,7 @@ module.exports = {
   normalizeBase,
   health,
   config,
+  releasesList,
   register,
   login,
   logout,
@@ -927,6 +932,7 @@ module.exports = {
   adminAddCollectionItem,
   adminRemoveCollectionItem,
   adminOverview,
+  adminCapabilities,
   adminOccupancy,
   adminInvites,
   adminCreateInvites,

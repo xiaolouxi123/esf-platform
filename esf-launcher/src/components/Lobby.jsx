@@ -120,6 +120,7 @@ export default function Lobby({
     noticeUpdatedAt: null,
     maintenance: Boolean(backend?.maintenance),
     maintenanceText: '',
+    adminConsoleUrl: null,
   });
 
   const hasGameDir = Boolean(settings?.hlPath && settings?.esfModDir);
@@ -535,6 +536,7 @@ export default function Lobby({
             noticeUpdatedAt: config.noticeUpdatedAt || null,
             maintenance: Boolean(config.maintenance),
             maintenanceText: config.maintenanceText || '',
+            adminConsoleUrl: config.adminConsoleUrl || null,
           });
         })
         .catch(() => {});
@@ -1393,6 +1395,7 @@ export default function Lobby({
               onRanksChanged={loadRanks}
               onOpenSettings={openSettings}
               onLogout={onLogout}
+              consoleUrl={platformState.adminConsoleUrl}
             />
           ) : (
             <>

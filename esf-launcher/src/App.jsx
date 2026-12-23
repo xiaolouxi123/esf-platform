@@ -48,7 +48,12 @@ export default function App() {
   const [forcePwd, setForcePwd] = useState(null);
 
   const toastSeq = useRef(0);
+  // 强制改密弹窗打开期间，服务端会把其它接口都拒掉（请先修改密码）。
+  // 这时后台轮询的报错不该弹出来刷屏：弹窗自己会把错误显示在表单里。
+  const forcePwdOpen = useRef(false);
+  forcePwdOpen.current = Boolean(forcePwd);
   const showToast = useCallback((message, tone = 'ok') => {
+    if (tone === 'error' && forcePwdOpen.current) return;
     if (tone === 'error') playSfx('error');
     toastSeq.current += 1;
     const id = `${Date.now()}-${toastSeq.current}`;
@@ -201,21 +206,22 @@ export default function App() {
   const submitForcePwd = async (event) => {
     event.preventDefault();
     if (!forcePwd || forcePwd.busy) return;
-    if (forcePwd.next.length < 8) return showToast('新密码至少 8 位', 'error');
-    if (forcePwd.next !== forcePwd.confirm) return showToast('两次输入的新密码不一致', 'error');
+    // 与服务端口径一致：至少 10 位（服务端还会查弱密码）
+    if (forcePwd.next.length < 10) return setForcePwd({ ...forcePwd, error: '新密码至少 10 位' });
+    if (forcePwd.next !== forcePwd.confirm) return setForcePwd({ ...forcePwd, error: '两次输入的新密码不一致' });
 
-    setForcePwd({ ...forcePwd, busy: true });
+    setForcePwd({ ...forcePwd, busy: true, error: '' });
     try {
       await window.electronAPI.auth.updateProfile({
         oldPassword: forcePwd.oldPassword,
         newPassword: forcePwd.next,
       });
+      // 主进程已经清掉本地登录态（旧令牌全部失效）：直接回登录页，不再弹「退出登录？」确认。
       setForcePwd(null);
+      setUser(null);
       showToast('密码已更新，请用新密码重新登录', 'ok');
-      await handleLogout();
     } catch (err) {
-      setForcePwd({ ...forcePwd, busy: false });
-      showToast(errorText(err, '修改没成功，请稍后再试'), 'error');
+      setForcePwd({ ...forcePwd, busy: false, error: errorText(err, '修改没成功，请稍后再试') });
     }
   };
 
@@ -341,7 +347,7 @@ export default function App() {
                   type="password"
                   autoFocus
                   value={forcePwd.next}
-                  placeholder="至少 8 位"
+                  placeholder="至少 10 位"
                   onChange={(e) => setForcePwd({ ...forcePwd, next: e.target.value })}
                 />
               </div>
@@ -357,6 +363,11 @@ export default function App() {
                 />
               </div>
             </label>
+            {forcePwd.error ? (
+              <p className="form-error" role="alert" aria-atomic="true">
+                {forcePwd.error}
+              </p>
+            ) : null}
             <button type="submit" className="btn btn-primary btn-block" disabled={forcePwd.busy}>
               {forcePwd.busy ? '保存中…' : '保存并重新登录'}
             </button>

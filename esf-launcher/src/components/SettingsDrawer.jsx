@@ -428,7 +428,8 @@ export default function SettingsDrawer({
       await window.electronAPI.auth.updateProfile({ oldPassword: pwd.old, newPassword: pwd.next });
       setPwd({ old: '', next: '', confirm: '' });
       toast?.('密码已修改，请重新登录', 'ok');
-      onLogout?.();
+      // 改密后旧令牌全部失效，主进程已清掉本地登录态：刷新一下直接回登录页。
+      window.location.reload();
     } catch (err) {
       toast?.(errorText(err, '修改没成功，请稍后再试'), 'error');
     } finally {

@@ -112,6 +112,7 @@ async function listReports({ status = 'open', kind, limit = 50, before } = {}) {
 }
 
 async function getReport(id) {
+  if (!Number.isInteger(Number(id)) || Number(id) <= 0) throw badRequest('举报 id 不合法');
   const row = await one(
     `SELECT r.*, t.game_name AS target_name, t.username AS target_username, t.role AS target_role,
             p.game_name AS reporter_name, p.username AS reporter_username, h.game_name AS handler_name
@@ -132,7 +133,7 @@ function daysToExpiry(days) {
   return new Date(Date.now() + Math.min(3650, n) * 24 * 3600 * 1000);
 }
 
-async function sanctionUser({ userId, kind, reason, days, reportId, actor }) {
+async function sanctionUser({ userId, kind, reason, days, reportId, actor, req }) {
   if (!['warn', 'mute', 'ban'].includes(kind)) throw badRequest('未知的处罚类型');
   const target = await one('SELECT id, username, game_name FROM users WHERE id = ? LIMIT 1', [Number(userId)]);
   if (!target) throw notFound('用户不存在');
@@ -159,18 +160,25 @@ async function sanctionUser({ userId, kind, reason, days, reportId, actor }) {
   }
 
   cache.delete(Number(target.id));
-  await audit(actor, `moderation.${kind}`, target.id, {
-    reason: cleanText(reason, 500),
-    days: days || null,
-    permanent,
-    sanctionId: Number(result.insertId),
-    reportId: reportId || null,
-  });
+  await audit(
+    actor,
+    `moderation.${kind}`,
+    target.id,
+    {
+      reason: cleanText(reason, 500),
+      days: days || null,
+      permanent,
+      sanctionId: Number(result.insertId),
+      reportId: reportId || null,
+    },
+    req
+  );
 
   return { ok: true, id: Number(result.insertId), permanent };
 }
 
-async function resolveReport({ id, action, note, days, actor }) {
+async function resolveReport({ id, action, note, days, actor, req }) {
+  if (!Number.isInteger(Number(id)) || Number(id) <= 0) throw badRequest('举报 id 不合法');
   const row = await one('SELECT * FROM moderation_reports WHERE id = ? LIMIT 1', [Number(id)]);
   if (!row) throw notFound('举报不存在');
   if (row.status !== 'open') throw badRequest('该举报已处理');
@@ -180,7 +188,7 @@ async function resolveReport({ id, action, note, days, actor }) {
       `UPDATE moderation_reports SET status = 'dismissed', note = ?, handled_by = ?, handled_at = NOW() WHERE id = ?`,
       [cleanText(note, 500), actor ? actor.id : null, row.id]
     );
-    await audit(actor, 'moderation.dismiss', row.target_user_id, { reportId: Number(row.id), note: cleanText(note, 500) });
+    await audit(actor, 'moderation.dismiss', row.target_user_id, { reportId: Number(row.id), note: cleanText(note, 500) }, req);
     return { ok: true, status: 'dismissed' };
   }
 
@@ -193,6 +201,7 @@ async function resolveReport({ id, action, note, days, actor }) {
     days,
     reportId: row.id,
     actor,
+    req,
   });
 
   await q(
@@ -247,7 +256,8 @@ async function requireNotMuted(userId) {
   throw err;
 }
 
-async function revokeSanction({ id, actor }) {
+async function revokeSanction({ id, actor, req }) {
+  if (!Number.isInteger(Number(id)) || Number(id) <= 0) throw badRequest('处罚 id 不合法');
   const row = await one('SELECT * FROM moderation_sanctions WHERE id = ? LIMIT 1', [Number(id)]);
   if (!row) throw notFound('处罚记录不存在');
   if (row.revoked_at) throw badRequest('该处罚已撤销');
@@ -263,7 +273,7 @@ async function revokeSanction({ id, actor }) {
   }
 
   cache.delete(Number(row.user_id));
-  await audit(actor, `moderation.revoke.${row.kind}`, row.user_id, { sanctionId: Number(row.id) });
+  await audit(actor, `moderation.revoke.${row.kind}`, row.user_id, { sanctionId: Number(row.id) }, req);
   return { ok: true };
 }
 
@@ -311,8 +321,8 @@ async function pendingCount() {
   return Number(rows[0] ? rows[0].c : 0);
 }
 
-async function audit(actor, action, targetId, detail) {
-  await logAction({ user: actor || null, headers: {}, socket: {} }, {
+async function audit(actor, action, targetId, detail, req) {
+  await logAction(req || { user: actor || null, headers: {}, socket: {} }, {
     action,
     targetType: 'user',
     targetId,

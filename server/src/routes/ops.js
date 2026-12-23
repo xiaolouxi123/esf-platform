@@ -18,7 +18,7 @@ const express = require('express');
 const env = require('../env');
 const { q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { requireAtLeast } = require('../middleware/roles');
+const { requireCapability } = require('../services/permissions');
 const { badRequest, unauthorized, notFound, ApiError } = require('../lib/errors');
 
 const router = express.Router();
@@ -126,7 +126,7 @@ router.post('/ops/:id/result', requireAgentKey, async (req, res, next) => {
 });
 
 /** 平台侧：排一条命令（仅 admin/owner） */
-router.post('/ops', requireAuth, requireAtLeast('admin'), async (req, res, next) => {
+router.post('/ops', requireAuth, requireCapability('ops.channel'), async (req, res, next) => {
   try {
     const cmd = String(req.body?.cmd || '').trim();
     if (!cmd) throw badRequest('cmd 不能为空');
@@ -148,7 +148,7 @@ router.post('/ops', requireAuth, requireAtLeast('admin'), async (req, res, next)
 });
 
 /** 平台侧：看最近任务与 agent 心跳 */
-router.get('/ops', requireAuth, requireAtLeast('admin'), async (req, res, next) => {
+router.get('/ops', requireAuth, requireCapability('ops.channel'), async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
     const jobs = await q(
@@ -165,7 +165,7 @@ router.get('/ops', requireAuth, requireAtLeast('admin'), async (req, res, next) 
 });
 
 /** 平台侧：看单条任务的完整输出 */
-router.get('/ops/:id', requireAuth, requireAtLeast('admin'), async (req, res, next) => {
+router.get('/ops/:id', requireAuth, requireCapability('ops.channel'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) throw badRequest('任务 id 不合法');

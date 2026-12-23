@@ -1284,6 +1284,9 @@ handle('app:export-diagnosis', async () => {
 
 handle('config:get', async () => api.config(getSettings()));
 
+// 版本记录：公开接口，不带令牌；读不到由渲染层回落到打包的那份
+handle('releases:list', async () => apiCall(api.releasesList, getSettings()));
+
 // ---- 设置 ----
 handle('settings:get', async () => getSettings());
 
@@ -1499,6 +1502,13 @@ handle('auth:revoke-others', async () =>
 
 handle('auth:update-profile', async (patch = {}) => {
   await apiCall(api.updateProfile, getSettings(), requireToken(), patch);
+  if (patch && patch.newPassword) {
+    // 改密后服务端让所有旧令牌失效：不能再拿旧令牌读 /api/me，本地登录态直接清掉，让界面回登录页。
+    store.clearSession();
+    session = null;
+    log('👤 密码已修改，本地登录态已清除');
+    return { user: null, passwordChanged: true };
+  }
   const data = await apiCall(api.me, getSettings(), requireToken());
   session = { ...getSession(), user: data.user };
   store.saveSession(session);
@@ -2710,6 +2720,12 @@ handle('admin:collection-remove', async ({ id, assetId } = {}) => {
 handle('admin:overview', async () => {
   requireStaff();
   return apiCall(api.adminOverview, getSettings(), requireToken());
+});
+
+// 能力矩阵：管理台按能力显示按钮；老服务端没有这个接口，渲染层会回落到按角色判断
+handle('admin:capabilities', async () => {
+  requireStaff();
+  return apiCall(api.adminCapabilities, getSettings(), requireToken());
 });
 
 handle('admin:occupancy', async () => {

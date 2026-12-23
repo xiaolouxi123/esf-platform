@@ -83,9 +83,31 @@ export default function AdminPanel({
   onRanksChanged,
   onOpenSettings,
   onLogout,
+  consoleUrl,
 }) {
   const staff = isStaff(user?.role);
-  const canAssign = isAdminRole(user?.role);
+
+  // 能力矩阵：服务端有就按能力显示；连的是老服务端（没有这个接口）就按角色判断，行为和以前一样
+  const [caps, setCaps] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    window.electronAPI.admin
+      .capabilities?.()
+      .then((data) => {
+        if (alive && data && Array.isArray(data.capabilities)) setCaps(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const can = (capability, fallback) => (caps ? caps.capabilities.includes(capability) : fallback);
+
+  const canAssign = can('users.role', isAdminRole(user?.role));
+  const canResetPassword = can('users.reset_password', isAdminRole(user?.role));
+  const canDeleteUser = can('users.delete', isOwner(user?.role));
+  const canManageInvites = can('invites.manage', isOwner(user?.role));
+  // 审计这一路主进程只放管理员（和值班台的 logs.view 口径不同），先不动
   const canSeeAudit = isAdminRole(user?.role);
   const owner = isOwner(user?.role);
   const titleById = new Map(titles.map((item) => [Number(item.id), item]));
@@ -255,7 +277,7 @@ export default function AdminPanel({
   }, [openSection, loadOccupancy]);
 
   const loadInvites = useCallback(async () => {
-    if (!staff) return;
+    if (!staff || !canManageInvites) return;
     setInvitesLoading(true);
     try {
       const data = await window.electronAPI.admin.invites();
@@ -265,7 +287,7 @@ export default function AdminPanel({
     } finally {
       setInvitesLoading(false);
     }
-  }, [staff, toast]);
+  }, [staff, canManageInvites, toast]);
 
   useEffect(() => {
     if (openSection !== 'invites') return undefined;
@@ -748,6 +770,22 @@ export default function AdminPanel({
         </div>
       </header>
 
+      {consoleUrl ? (
+        <div className="admin-console-callout">
+          <div className="admin-console-callout-text">
+            <b>新版值班台已上线</b>
+            <span>房间对账、批量审核、公告历史、更新包上传、事件视图都在网页端；这里保留作过渡。</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => window.electronAPI.shell.openExternal(consoleUrl).catch(() => {})}
+          >
+            <Icon name="external" size={14} /> 打开值班台
+          </button>
+        </div>
+      ) : null}
+
       <div className="admin-stack" onClick={onStackClick}>
       <div ref={serversRef} className="admin-servers-block admin-collapse" data-key="servers" data-open={openSection === 'servers'}>
         <AdminServers toast={toast} />
@@ -760,7 +798,7 @@ export default function AdminPanel({
             {overview?.reports?.open ? <span className="pill is-warn">{overview.reports.open}</span> : null}
           </h3>
         </div>
-        <AdminReports toast={toast} user={user} onChanged={refresh} />
+        <AdminReports toast={toast} user={user} caps={caps} onChanged={refresh} />
       </section>
 
       <section className="admin-section" data-key="ops" data-open={openSection === 'ops'}>
@@ -973,7 +1011,7 @@ export default function AdminPanel({
                             >
                               下线
                             </button>
-                            {canAssign ? (
+                            {canResetPassword ? (
                               <button
                                 type="button"
                                 className="btn btn-sm btn-ghost"
@@ -983,7 +1021,7 @@ export default function AdminPanel({
                                 重置密码
                               </button>
                             ) : null}
-                            {owner ? (
+                            {canDeleteUser ? (
                               <button
                                 type="button"
                                 className="btn btn-sm btn-danger-ghost"
@@ -1145,7 +1183,7 @@ export default function AdminPanel({
         </div>
       </section>
 
-      <section className="admin-section" data-key="invites" data-open={openSection === 'invites'}>
+      <section className="admin-section" data-key="invites" data-open={openSection === 'invites'} hidden={!canManageInvites}>
         <div className="admin-section-head">
           <h3>
             <Icon name="shield" size={15} /> 注册与邀请
