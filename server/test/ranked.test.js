@@ -105,9 +105,9 @@ test('四人快速匹配生成 2v2 对局并锁定服务器', async () => {
     token: tokens[4],
     body: { serverKey },
   });
-  // 比赛服对非参赛者锁定加入，但允许转成观战 token
-  assert.equal(denied.status, 200);
-  assert.equal(denied.body.data.purpose, 'spectate');
+  // 真实排位对局（match_type='queue'）只允许本场参赛者加入；观战需显式 purpose=spectate
+  assert.equal(denied.status, 400);
+  assert.equal(denied.body.code, 'RANKED_LOCKED');
 
   const allowed = await api('POST', '/api/launch-token', {
     token: tokens[0],

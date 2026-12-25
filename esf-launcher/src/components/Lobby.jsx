@@ -40,6 +40,7 @@ import {
   saveFavoriteSet,
 } from '../lib/format';
 import { errorText } from '../lib/errorText';
+import { isDuplicateErrorToast } from '../lib/toastDedupe';
 import { readPresenceMode } from '../lib/presenceMode';
 import useRankedAutoEntry from '../lib/useRankedAutoEntry';
 import { claimRankedAutoEntry } from '../lib/rankedAutoEntry';
@@ -88,6 +89,7 @@ export default function Lobby({
   const [stats, setStats] = useState(null);
   const [localBusy, setLocalBusy] = useState(false);
   const [joinBusyKey, setJoinBusyKey] = useState('');
+  const lastErrorToastRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [releasesOpen, setReleasesOpen] = useState(false);
   const [favServers, setFavServers] = useState(() => loadFavoriteSet(FAV_SERVERS));
@@ -121,6 +123,18 @@ export default function Lobby({
     maintenance: Boolean(backend?.maintenance),
     maintenanceText: '',
   });
+
+  // 失败 toast 3 秒内同文案只弹一次，避免连点/重复请求刷屏
+  const toastErrorOnce = useCallback(
+    (message) => {
+      if (!message) return;
+      const now = Date.now();
+      if (isDuplicateErrorToast(lastErrorToastRef.current, message, now)) return;
+      lastErrorToastRef.current = { message, tone: 'error', at: now };
+      toast(message, 'error');
+    },
+    [toast]
+  );
 
   const hasGameDir = Boolean(settings?.hlPath && settings?.esfModDir);
   const staff = isStaff(user?.role);
@@ -820,7 +834,7 @@ export default function Lobby({
       setTimeout(() => refreshServers({ silent: true }), 4000);
       setTimeout(() => refreshServers({ silent: true }), 12000);
     } catch (err) {
-      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      toastErrorOnce(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setJoinBusyKey('');
     }
@@ -849,7 +863,7 @@ export default function Lobby({
       window.electronAPI.presence.ping({ presenceMode: readPresenceMode(user?.id) }).catch(() => {});
       setTimeout(() => refreshServers({ silent: true }), 5000);
     } catch (err) {
-      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      toastErrorOnce(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setJoinBusyKey('');
     }
@@ -868,7 +882,7 @@ export default function Lobby({
         'ok'
       );
     } catch (err) {
-      toast(errorText(err, '操作没成功，请稍后再试'), 'error');
+      toastErrorOnce(errorText(err, '操作没成功，请稍后再试'));
     } finally {
       setJoinBusyKey('');
     }
@@ -1004,7 +1018,7 @@ export default function Lobby({
       });
       toast('已进入排位比赛，平台已收进托盘', 'ok');
     } catch (err) {
-      toast?.(err?.message || errorText(err, '进入比赛失败，请稍后再试'), 'error');
+      toastErrorOnce(err?.message || errorText(err, '进入比赛失败，请稍后再试'));
     } finally {
       setQueueBusy('');
     }

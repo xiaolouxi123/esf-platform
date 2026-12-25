@@ -85,6 +85,11 @@ router.get('/servers', requireAuth, serversLimiter, async (req, res, next) => {
           };
         }
         const arena = Number(row.is_match) ? arenaStates.get(row.server_key) || null : null;
+        const arenaBusyForUser = Boolean(arena && arena.phase !== 'idle' && !arena.participant);
+        const arenaSpectateOpen = Boolean(
+          arenaBusyForUser && (arena.spectating || arena.joinMode === 'spectate')
+        );
+        const arenaLocked = Boolean(arenaBusyForUser && !arenaSpectateOpen);
         // 房间顶层观战位：约战房与擂台各有一套，这里并成一层；公开服与空闲比赛服没有平台观战位概念（limit 给 null）。
         // 排位对局的观战人数在 /api/ranked/state 的 ranked.match.spectatorCount，不在这里合并。
         const roomSpectators = challengeInfo
@@ -117,17 +122,20 @@ router.get('/servers', requireAuth, serversLimiter, async (req, res, next) => {
           ranked,
           challenge: challengeInfo,
           arena,
+          // 房间锁只来自真实排位（ranked 字段已过滤 match_type='queue'）与约战；
+          // 擂台锁用独立字段 arenaLocked，不再冒充「排位 1v1 进行中」。
           locked: Boolean(ranked || challenge),
           lockType: ranked ? 'ranked' : challenge ? 'challenge' : null,
           canJoin: !ranked && !challenge,
+          arenaLocked,
           spectatorCount: roomSpectators.count,
           spectatorLimit: roomSpectators.limit,
-          // 精确镜像 tokenService 的 spectate 放行条件：challenge.active / arenaBusy（未锁）/ playing。
-          // 故意不含 ranked：tokenService 的 spectate 分支不看排位行，只看「比赛服是否已有 2 人以上在打」。
-          // 留着 ranked 会在 A2S 人数滞后时给出「按钮能点、签发却被拒」的假阳性。
+          // 精确镜像 tokenService 的 spectate 放行条件：
+          // challenge.active / 擂台有真实观战席位（或本人在席）/ playing（A2S 已有 2 人）。
+          // 观战席满时仍返回 true，由客户端 spectateSeatsFull 禁用按钮；真正拒绝在 tokenService 返回 409 ARENA_SPECTATE_FULL。
           canSpectate: Boolean(
             challenge ||
-              (arena && arena.phase !== 'idle' && arena.joinMode !== 'locked') ||
+              arenaBusyForUser ||
               (Number(row.is_match) && Number(row.players) >= 2)
           ),
         };

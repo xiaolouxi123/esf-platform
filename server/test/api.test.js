@@ -567,7 +567,8 @@ test('连服 Token：比赛服已经开打时，后来的人不能签加入，�
   const playingRow = gateList.body.data.servers.find((item) => item.serverKey === 'fcx-1v1-1');
   assert.equal(playingRow.canSpectate, true, '比赛服已有 3 人在打，必须给出观战入口');
   for (const row of gateList.body.data.servers) {
-    const arenaBusy = Boolean(row.arena && row.arena.phase !== 'idle' && row.arena.joinMode !== 'locked');
+    // 比赛服对非参赛者视为“有局可看”：擂台活跃（即使席位已满也由客户端禁用并说明原因）或房内已有 2 人以上。
+    const arenaBusy = Boolean(row.arena && row.arena.phase !== 'idle' && !row.arena.participant);
     const playing = Boolean(row.isMatch && Number(row.players) >= 2);
     assert.equal(
       row.canSpectate,

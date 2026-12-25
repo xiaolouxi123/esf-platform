@@ -9,6 +9,8 @@ const { Query } = require('goldsrc-query');
 const env = require('../env');
 const { q } = require('../db');
 const { expireStaleRooms } = require('./challenges');
+const { expireStaleArena } = require('./arena');
+const { expireStaleRankedMatches, expireStaleLiveMatches } = require('./ranked');
 
 const POLL_INTERVAL_MS = 15_000;
 const QUERY_TIMEOUT_MS = 3_000;
@@ -75,6 +77,33 @@ async function expireChallenges() {
   }
 }
 
+/**
+ * 对局/票据过期回收（2026-12-21）：
+ *  - 平台侧等待 1 分钟：回收超时的排位等待局与票据；擂台 waiting 局仅在确认没人在服时按 1 分钟取消，
+ *    有人在服/无法确认时保留给插件，最长 15 分钟兜底（ARENA_OCCUPIED_WAIT_TIMEOUT_SEC）；
+ *  - 进游戏 3 分钟：只在插件信号接入且 INGAME_FORFEIT_ENABLED=1 时生效，
+ *    默认/未接入信号时 expireStaleLiveMatches 直接跳过，不误杀正常对局。
+ */
+async function expireRankedAndArena(options = {}) {
+  const result = { arena: null, ranked: null, live: null };
+  try {
+    result.arena = await expireStaleArena(options);
+  } catch (err) {
+    console.warn('[poller] 擂台对局/票据过期回收失败:', err.message);
+  }
+  try {
+    result.ranked = await expireStaleRankedMatches(options);
+  } catch (err) {
+    console.warn('[poller] 排位等待局过期回收失败:', err.message);
+  }
+  try {
+    result.live = await expireStaleLiveMatches(options);
+  } catch (err) {
+    console.warn('[poller] 进游戏超时弃权回收失败:', err.message);
+  }
+  return result;
+}
+
 async function pollOnce() {
   // 上一轮还没结束就跳过：服务器卡住时 15 秒定时器会不断叠加连接，
   // 反而把 A2S 查询和事件循环拖慢。
@@ -86,6 +115,8 @@ async function pollOnce() {
     await Promise.allSettled(servers.map((server) => pollServer(server)));
     // 约战房过期回收：跟 A2S 轮询同一个 15s 定时器，不新增第二套定时器
     await expireChallenges();
+    // 排位/擂台等待局与票据回收，同一 15s 定时器
+    await expireRankedAndArena();
   } finally {
     inFlight = false;
   }
@@ -122,4 +153,4 @@ function stopPoller() {
   timer = null;
 }
 
-module.exports = { startPoller, stopPoller, pollOnce, expireChallenges };
+module.exports = { startPoller, stopPoller, pollOnce, expireChallenges, expireRankedAndArena };

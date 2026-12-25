@@ -1,5 +1,11 @@
 import Icon from './Icon';
 import { canSpectateServer, spectateSeatsFull } from '../lib/spectate';
+import {
+  isArenaParticipant,
+  isArenaSpectating,
+  isArenaQueued,
+  arenaSpectateOpen,
+} from '../lib/spectate';
 import { mapMeta } from '../lib/maps';
 
 /**
@@ -36,51 +42,78 @@ export default function LobbyRooms({
           : [];
         const rankedParticipant = rankedPlayers.some((player) => Number(player.id) === Number(currentUserId));
         const challengeParticipant = Boolean(challenge?.participant);
-        const participant = Boolean(
-          rankedParticipant || challengeParticipant || arena?.participant
+        // 观战票 / 排队票永远不算参赛者，只有真实参赛者才显示「进入比赛」
+        const arenaParticipant = isArenaParticipant(server);
+        const arenaSpectating = isArenaSpectating(server);
+        const arenaQueued = isArenaQueued(server);
+        const arenaOpen = arenaSpectateOpen(server);
+        const participant = Boolean(rankedParticipant || challengeParticipant || arenaParticipant);
+        const rankedLocked = Boolean(ranked && !rankedParticipant);
+        const challengeLocked = Boolean(challenge && !challengeParticipant);
+        const arenaActive = Boolean(arena && arena.phase !== 'idle');
+        const arenaUnavailable = Boolean(arenaActive && !arenaParticipant);
+        const arenaLocked = Boolean(
+          arenaUnavailable && !arenaOpen && !arenaSpectating && !arenaQueued
         );
-        // 比赛服只要有两人就视为在打：后来的人只能排队或观战，点「加入」会被插件分边
-        const inPlay = Boolean(ranked || challenge || (server.isMatch && Number(server.players) >= 2));
-        const arenaLive = arena?.phase === 'live';
-        const arenaLocked = Boolean(arenaLive && !arena.participant && arena.joinMode !== 'spectate');
-        const locked = Boolean(inPlay && !participant) || arenaLocked;
+        // 比赛服只要有人在对打就算开局：后来的人只能观战，点「加入」会被插件分边
+        const inPlay = Boolean(
+          ranked || challenge || (server.isMatch && Number(server.players) >= 2) || arenaUnavailable
+        );
+        const locked = Boolean((inPlay && !participant) || arenaLocked);
 
         let action = '加入';
+        let lockLabel = '';
         let onAction = () => onJoin && onJoin(server);
         if (!server.online) {
           action = '离线';
           onAction = null;
-        } else if (inPlay && !participant) {
-          if (ranked) {
-            action = '查看排位';
-            onAction = () => onOpenRanked && onOpenRanked();
-          } else if (challenge) {
-            action = '查看约战';
-            onAction = () => onOpenChallenge && onOpenChallenge();
-          } else if (onQueue) {
-            action = '排队';
-            onAction = () => onQueue(server);
+        } else if (rankedLocked) {
+          action = '查看排位';
+          lockLabel = '排位锁服';
+          onAction = () => onOpenRanked && onOpenRanked();
+        } else if (challengeLocked) {
+          action = '查看约战';
+          lockLabel = '约战锁服';
+          onAction = () => onOpenChallenge && onOpenChallenge();
+        } else if (arenaUnavailable) {
+          if (arenaQueued) {
+            action = '已排队';
+            lockLabel = '擂台排队中';
+            onAction = null;
+          } else if (arenaSpectating) {
+            action = '观战中';
+            lockLabel = '擂台观战';
+            onAction = null;
+          } else if (arenaOpen) {
+            action = `观战 ${arena.spectatorCount}/${arena.spectatorLimit}`;
+            onAction = onSpectate ? () => onSpectate(server) : null;
+          } else if (arena.joinMode === 'queue') {
+            action = '擂台满员';
+            lockLabel = '擂台满员';
+            onAction = null;
+          } else if (arena.joinMode === 'locked') {
+            action = '擂台锁服';
+            lockLabel = '擂台锁服';
+            onAction = null;
           } else {
-            action = '已开赛';
+            action = '已锁服';
+            lockLabel = '已锁服';
             onAction = null;
           }
         } else if (ranked) {
           action = '进入比赛';
         } else if (challenge) {
           action = '进入约战';
-        } else if (arena && arena.participant) {
-          action = '进入比赛';
-        } else if (arenaLive && arena.joinMode === 'spectate') {
-          action = `观战 ${arena.spectatorCount}/${arena.spectatorLimit}`;
-          onAction = () => onSpectate && onSpectate(server);
-        } else if (arenaLive && arena.joinMode === 'queue') {
-          action = '满员等待';
-          onAction = null;
-        } else if (arenaLocked) {
-          action = '已锁服';
-          onAction = null;
-        } else if (arena?.phase === 'waiting' && arena.participant) {
-          action = '等待开赛';
+        } else if (arenaParticipant) {
+          if (arena?.phase === 'waiting') {
+            action = '等待开赛';
+            onAction = null;
+          } else {
+            action = '进入比赛';
+          }
+        } else if (inPlay) {
+          action = '已开赛';
+          lockLabel = '已锁服';
           onAction = null;
         }
 
@@ -89,6 +122,7 @@ export default function LobbyRooms({
         const canQueue = Boolean(
           inPlay &&
             !participant &&
+            !arenaActive &&
             server.online &&
             onQueue &&
             action !== '排队'
@@ -120,7 +154,11 @@ export default function LobbyRooms({
               {server.map ? mapMeta(server.map).name : '未知地图'}
               <i>·</i>
               {server.mode || '混战'}
-              {ranked && <em className="is-ranked">排位 {ranked.mode} 进行中</em>}
+              {ranked && (
+                <em className="is-ranked">
+                  排位 {ranked.mode} · {ranked.status === 'live' ? '比赛中' : '等待准备'}
+                </em>
+              )}
               {challenge && (
                 <em className="is-challenge">
                   约战 {challenge.mode} · BO{Number(challenge.bestOf) === 1 ? 1 : 3} ·{' '}
@@ -186,9 +224,13 @@ export default function LobbyRooms({
                     ? '服务器当前离线'
                     : busy
                       ? '正在进入…'
-                      : !onAction
-                        ? '当前不可加入，稍后再试'
-                        : action
+                      : lockLabel && onAction
+                        ? `${lockLabel}：只有本场参赛玩家可以进入，点此查看详情`
+                        : lockLabel
+                          ? `${lockLabel}，当前不可加入`
+                          : !onAction
+                            ? '当前不可加入，稍后再试'
+                            : action
                 }
                 onClick={onAction || undefined}
               >
