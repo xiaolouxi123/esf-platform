@@ -2,7 +2,7 @@
 title: 插件包发布手册
 category: pattern
 tags: [release, amxx, checklist]
-updated: 2026-12-05T12:00:00+08:00
+updated: 2026-12-22T04:56:00+08:00
 ---
 
 # 插件包发布
@@ -48,6 +48,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish-amxx.ps1 `
 
 - `C:\esf-agent\backups\<时间戳>\<服务器名>\` 下有上一版 .amxx；
   复制回 `esf\addons\amxmodx\plugins`，删 `amxx-version.txt`（或写回旧版本号）并让任务重跑即可。
+
+## 0.72 实操路径（2026-12-22）
+
+- 版本号：`amxx/esf_platform_auth.sma` / `amxx/esf_ranked_lock.sma` 的 `BUILD` 0.71→0.72，`server/src/env.js` 默认值、`deploy/deploy-esf-server.ps1` 的 `$ExpectedPluginBuild`、`server/test/amxx-auth.test.js` 断言同步 0.72；提交 `e244029`（SQL 连接复用 + 心跳修复）+ `5fc92e2`（升版本号）。
+- 打包：`scripts\publish-amxx.ps1 -Version 0.72 -SourceDir dist\amxx-0.72 -OutDir dist\release-0.72 -SkipUpload`；zip 43,076 B / sha256 `0b4ceba964de58ea81c0f18742d9a87f890f3e8f980c81654a010180d57b5445`，manifest 1,375 B / `2314687f…` 无 BOM；`esf_platform_auth.amxx` 6384 B / `6abe71c7…`、`esf_ranked_lock.amxx` 5210 B / `b30ecf1c…`，`esf_gamemode.amxx`/`test_ranked.amxx` 沿用 0.71 同哈希（更新器日志 `applied=4 unchanged=4`，未带入 HUD 新构建）。
+- 上传与切换：先备份 217 旧 manifest（`C:\esf\backups\amxx-manifest-pre-072-20261222-044735.json`），用 WinRM 上传 zip + manifest；备份并改 217 `.env` 两行 expected 为 0.72（`C:\esf\backups\env-pre-072-20261222-044759.bak`），重启 ESFAPI 并确认 `/api/health`；ops job 122 执行 `schtasks /run /tn ESFAmxxUpdate`。04:49:02 应用、04:49:17 两房 `database connected ... build 0.72`；217 60 秒窗口 `Connections` 0/s、`Com_replace` 0.067/s、`Queries` 0.72/s（部署前约 39.5/s）。留档与回滚见 [[release/ops-20261222-114-072]]。
 
 ## 0.71 实操路径（2026-12-12）
 

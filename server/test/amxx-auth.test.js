@@ -280,7 +280,10 @@ test('插件心跳必须是周期任务，不能只在初始化写一次', () =>
   // 于是每次重启后插件中心必然误报「心跳停摆」。
   for (const [src, label] of [[source, 'auth'], [lockSource, 'lock']]) {
     assert.match(src, /public taskHeartbeat\(\)/, label + ' 必须有 taskHeartbeat 周期任务');
-    assert.match(src, /set_task\(interval, "taskHeartbeat"\)/, label + ' 必须自我重排心跳任务');
+    // set_task 的时间参数是 Float:，必须显式 float(interval) 转换；
+    // 直接传 int 只会得到 tag mismatch 与 ~8e-44 秒的位模式，心跳会退化成每帧触发。
+    assert.match(src, /set_task\(float\(interval\), "taskHeartbeat"\)/, label + ' 必须自我重排心跳任务并使用 Float 时间');
+    assert.doesNotMatch(src, /set_task\(interval, "taskHeartbeat"\)/, label + ' 不得把 int 直接传给 set_task');
     assert.match(src, /recordBuildHeartbeat\(\);/, label + ' 必须在心跳任务里刷新心跳');
     assert.match(
       src,
@@ -296,10 +299,10 @@ test('插件心跳必须是周期任务，不能只在初始化写一次', () =>
 });
 
 test('plugins report their running builds', () => {
-  // 包版本取自 esf_platform_auth.sma 的 BUILD（amxx/tools/build-current.ps1:45-51）；心跳改成周期任务 → 二进制变了 → 包版本必须一起递增到 0.71：114 的 ESFAmxxUpdate 先比对版本（docs/kb/pattern/release-amxx.md:29），沿用 0.70 重发不会生效；scripts/publish-amxx.ps1:83-88 对「同版本 + 内容不同」直接抛错。
-  // 部署时必须同步 AMXX_EXPECTED_PLATFORM_AUTH=0.71 与 AMXX_EXPECTED_RANKED_LOCK=0.71，否则插件中心会显示 drift（正确的告警，不是故障）。
-  assert.match(source, /#define BUILD "0\.71"/, 'auth 构建号必须是 0.71');
-  assert.match(lockSource, /#define BUILD "0\.71"/, 'lock 构建号必须是 0.71');
+  // 包版本取自 esf_platform_auth.sma 的 BUILD（amxx/tools/build-current.ps1:45-51）；心跳改成周期任务 → 二进制变了 → 包版本必须一起递增到 0.72：114 的 ESFAmxxUpdate 先比对版本（docs/kb/pattern/release-amxx.md:29），沿用 0.71 重发不会生效；scripts/publish-amxx.ps1:83-88 对「同版本 + 内容不同」直接抛错。
+  // 部署时必须同步 AMXX_EXPECTED_PLATFORM_AUTH=0.72 与 AMXX_EXPECTED_RANKED_LOCK=0.72，否则插件中心会显示 drift（正确的告警，不是故障）。
+  assert.match(source, /#define BUILD "0\.72"/, 'auth 构建号必须是 0.72');
+  assert.match(lockSource, /#define BUILD "0\.72"/, 'lock 构建号必须是 0.72');
   assert.match(source, /#define VERSION "1\.2\.0"/, 'auth 版本必须是 1.2.0');
   assert.match(lockSource, /#define VERSION "1\.4\.0"/, 'lock 版本必须是 1.4.0');
 });

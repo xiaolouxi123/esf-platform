@@ -24,14 +24,20 @@
 
 #define PLUGIN  "ESF Ranked Lock"
 #define VERSION "1.4.0"
-#define BUILD "0.71"
+#define BUILD "0.72"
 #define AUTHOR  "ESF Platform"
 
 #define TASK_CHECK 3100
 #define TASK_KICK  3200
 #define MAX_PLAYERS_ARRAY 33
 
+// AMXX sqlx 的 SQL_ThreadQuery(tuple, ...) 每次查询都会新建并关闭连接；
+// 这里用 SQL_Connect 建立一条持久连接，查询同步复用它。
+// g_dbTuple 只缓存连接参数，g_db 是真正的持久连接句柄。
+new Handle:g_dbTuple = Empty_Handle;
 new Handle:g_db = Empty_Handle;
+new bool:g_dbReady = false;
+new bool:g_inEnsure = false;
 new bool:g_checked[MAX_PLAYERS_ARRAY];
 new g_rejectReason[MAX_PLAYERS_ARRAY][64];
 new g_kickReason[MAX_PLAYERS_ARRAY][128];
@@ -85,7 +91,10 @@ public taskWarmDatabase() {
 stock scheduleHeartbeat() {
     new interval = get_pcvar_num(g_pcHeartbeatSec);
     if (interval < 10) interval = 60;
-    set_task(interval, "taskHeartbeat");
+    // set_task 的时间参数是 Float:，直接传 int 不会做数值转换（编译器只报
+    // warning 213 tag mismatch），60 的整数位模式会被当成 ~8e-44 秒，
+    // 心跳退化成按服务器帧频触发——0.71 线上每秒 40 次重连+REPLACE 就来自这里。
+    set_task(float(interval), "taskHeartbeat");
 }
 
 public taskHeartbeat() {
@@ -96,7 +105,8 @@ public taskHeartbeat() {
 }
 
 bool:ensureDatabase() {
-    if (g_db != Empty_Handle) return true;
+    if (g_dbReady && g_db != Empty_Handle) return true;
+    if (g_inEnsure) return false;
 
     new host[64], user[32], pass[64], db[32];
     get_pcvar_string(g_pcHost, host, charsmax(host));
@@ -109,23 +119,82 @@ bool:ensureDatabase() {
         return false;
     }
 
-    g_db = SQL_MakeDbTuple(host, user, pass, db, 5);
-    if (g_db == Empty_Handle) {
-        log_amx("[ranked] SQL_MakeDbTuple failed");
-        return false;
+    if (g_dbTuple == Empty_Handle) {
+        g_dbTuple = SQL_MakeDbTuple(host, user, pass, db, 5);
+        if (g_dbTuple == Empty_Handle) {
+            log_amx("[ranked] SQL_MakeDbTuple failed");
+            return false;
+        }
     }
 
+    g_inEnsure = true;
+
+    // 字符集设在 tuple 上，SQL_Connect 建立的连接会沿用。
+    SQL_SetCharset(g_dbTuple, "utf8mb4");
+
     new errcode = 0, error[128];
-    if (!SQL_Connect(g_db, errcode, error, charsmax(error))) {
+    g_db = SQL_Connect(g_dbTuple, errcode, error, charsmax(error));
+    if (g_db == Empty_Handle) {
         log_amx("[ranked] database connection failed code=%d msg=%s", errcode, error);
-        SQL_FreeHandle(g_db);
-        g_db = Empty_Handle;
+        g_inEnsure = false;
         return false;
     }
 
     SQL_SetCharset(g_db, "utf8mb4");
+    g_dbReady = true;
     log_amx("[ranked] database connected");
     recordBuildHeartbeat();
+    g_inEnsure = false;
+
+    if (!g_dbReady || g_db == Empty_Handle) return false;
+    return true;
+}
+
+/**
+ * 丢弃当前持久连接；下次查询经 ensureDatabase() 重新 SQL_Connect。
+ */
+stock dropDatabaseConnection() {
+    if (g_db != Empty_Handle) {
+        SQL_FreeHandle(g_db);
+        g_db = Empty_Handle;
+    }
+    g_dbReady = false;
+}
+
+/**
+ * 在持久连接上同步执行一条查询；成功返回已执行完的 query handle（调用方负责
+ * SQL_FreeHandle），失败返回 Empty_Handle 并把错误写进 error。
+ * 连接失效（MySQL wait_timeout / 网络闪断）时丢弃旧连接并重连重试一次。
+ */
+stock Handle:dbQuery(const sql[], error[], errLen) {
+    for (new attempt = 0; attempt < 2; attempt++) {
+        if (!ensureDatabase()) {
+            if (error[0] == 0) copy(error, errLen, "database unavailable");
+            return Empty_Handle;
+        }
+
+        new Handle:q = SQL_PrepareQuery(g_db, "%s", sql);
+        if (q == Empty_Handle) {
+            copy(error, errLen, "SQL_PrepareQuery failed");
+            dropDatabaseConnection();
+            continue;
+        }
+
+        if (!SQL_Execute(q)) {
+            SQL_QueryError(q, error, errLen);
+            SQL_FreeHandle(q);
+            dropDatabaseConnection();
+            continue;
+        }
+        return q;
+    }
+    return Empty_Handle;
+}
+
+stock bool:dbExecute(const sql[], error[], errLen) {
+    new Handle:q = dbQuery(sql, error, errLen);
+    if (q == Empty_Handle) return false;
+    SQL_FreeHandle(q);
     return true;
 }
 
@@ -134,18 +203,14 @@ bool:ensureDatabase() {
  * 用于在 RDP 不可达时从数据库确认线上插件版本。
  */
 recordBuildHeartbeat() {
-    new serverKey[34], query[256];
+    new serverKey[34], query[256], error[128];
     get_pcvar_string(g_pcServerKey, serverKey, charsmax(serverKey));
     if (serverKey[0] == 0) return;
     sanitizeKey(serverKey);
     formatex(query, charsmax(query),
         "REPLACE INTO amxx_builds (server_key, plugin, build) VALUES ('%s', 'ranked_lock', '%s')",
         serverKey, BUILD);
-    SQL_ThreadQuery(g_db, "OnBuildHeartbeatDone", query);
-}
-
-public OnBuildHeartbeatDone(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    if (failstate != TQUERY_SUCCESS) {
+    if (!dbExecute(query, error, charsmax(error))) {
         log_amx("[ranked] build heartbeat failed err=%s", error);
     }
 }
@@ -220,9 +285,60 @@ public taskCheckPlayer(taskid) {
          LIMIT 1",
         serverKey, serverKey, serverKey, serverKey, token, serverKey);
 
-    new data[1];
-    data[0] = id;
-    SQL_ThreadQuery(g_db, "OnLockChecked", query, data, 1);
+    // 在持久连接上同步查询（不再每次 SQL_ThreadQuery 新建连接）。
+    new error[128];
+    new Handle:hQuery = dbQuery(query, error, charsmax(error));
+    if (hQuery == Empty_Handle) {
+        log_amx("[ranked] query failed id=%d err=%s", id, error);
+        if (get_pcvar_num(g_pcFailOpen)) {
+            log_amx("[ESF-LOCK] verify_timeout=1 id=%d code=LOCK_DB_UNAVAILABLE", id);
+        } else {
+            rejectPlayer(id, "排位赛校验服务异常，请稍后再试", "LOCK_DB_UNAVAILABLE");
+        }
+        return;
+    }
+
+    if (!is_user_connected(id)) {
+        SQL_FreeHandle(hQuery);
+        return;
+    }
+    if (SQL_NumResults(hQuery) == 0) {
+        SQL_FreeHandle(hQuery);
+        return; // token 无效由身份插件处理
+    }
+
+    new hasMatch = SQL_ReadResult(hQuery, 0);
+    new isPlayer = SQL_ReadResult(hQuery, 1);
+    new hasChallenge = SQL_ReadResult(hQuery, 2);
+    new isChallengePlayer = SQL_ReadResult(hQuery, 3);
+    new purpose[16];
+    SQL_ReadResult(hQuery, 4, purpose, charsmax(purpose));
+    SQL_FreeHandle(hQuery);
+
+    if (hasChallenge > 0 && isChallengePlayer == 0) {
+        if (equal(purpose, "spectate")) {
+            set_user_info(id, "_platform_spectator", "1");
+            client_cmd(id, "spectate");
+            client_print(id, print_chat, "[约战] 你正在观战本场约战");
+            return;
+        }
+        rejectPlayer(id, "本服务器正在进行约战，只有参赛玩家和观战者可以进入", "CHALLENGE_LOCKED");
+        return;
+    }
+
+    if (hasMatch > 0 && isPlayer == 0) {
+        // 与约战分支对称：持 spectate 令牌的人放行并切到观战。
+        // 过去这里无条件踢人，而上面的 has_match 子查询又不区分 match_type
+        // （擂台局同样写在 ranked_matches 里），于是擂台与排位的观战者
+        // 进服约 1.5 秒后必然被 RANKED_LOCKED 踢掉。
+        if (equal(purpose, "spectate")) {
+            set_user_info(id, "_platform_spectator", "1");
+            client_cmd(id, "spectate");
+            client_print(id, print_chat, "[排位] 你正在观战本场排位赛");
+            return;
+        }
+        rejectPlayer(id, "本服务器正在进行排位赛，只有本场参赛玩家可以进入", "RANKED_LOCKED");
+    }
 }
 
 /**
@@ -252,23 +368,22 @@ checkGuestLock(id) {
              WHERE server_key = '%s' AND status = 'live') AS has_challenge",
         serverKey, serverKey);
 
-    new data[1];
-    data[0] = id;
-    SQL_ThreadQuery(g_db, "OnGuestLockChecked", query, data, 1);
-}
-
-public OnGuestLockChecked(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    new id = data[0];
-    if (failstate != TQUERY_SUCCESS) {
+    new error[128];
+    new Handle:hQuery = dbQuery(query, error, charsmax(error));
+    if (hQuery == Empty_Handle) {
         log_amx("[ranked] guest check failed id=%d err=%s", id, error);
         if (!get_pcvar_num(g_pcFailOpen)) rejectPlayer(id, "排位赛校验服务异常，请稍后再试", "LOCK_DB_UNAVAILABLE");
         else log_amx("[ESF-LOCK] verify_timeout=1 id=%d code=LOCK_DB_UNAVAILABLE", id);
         return;
     }
-    if (!is_user_connected(id)) return;
+    if (!is_user_connected(id)) {
+        SQL_FreeHandle(hQuery);
+        return;
+    }
 
-    new hasMatch = SQL_ReadResult(query, 0);
-    new hasChallenge = SQL_ReadResult(query, 1);
+    new hasMatch = SQL_ReadResult(hQuery, 0);
+    new hasChallenge = SQL_ReadResult(hQuery, 1);
+    SQL_FreeHandle(hQuery);
 
     if (hasChallenge > 0) {
         rejectPlayer(id, "本服务器正在进行约战，只有本场参赛平台玩家和观战者可以进入", "CHALLENGE_LOCKED");
@@ -309,25 +424,23 @@ checkGuestMatchBind(id) {
            AND t.used_at IS NULL AND t.created_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
         serverKey, safeName, serverKey);
 
-    new data[1];
-    data[0] = id;
-    SQL_ThreadQuery(g_db, "OnGuestBindChecked", query, data, 1);
-}
-
-public OnGuestBindChecked(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    new id = data[0];
-    if (failstate != TQUERY_SUCCESS) {
+    new error[128];
+    new Handle:hQuery = dbQuery(query, error, charsmax(error));
+    if (hQuery == Empty_Handle) {
         log_amx("[ranked] guest bind query failed id=%d err=%s", id, error);
         if (!get_pcvar_num(g_pcFailOpen)) {
             rejectPlayer(id, "排位赛校验服务异常，请稍后再试", "LOCK_DB_UNAVAILABLE");
         }
         return;
     }
-    if (!is_user_connected(id)) return;
+    if (!is_user_connected(id)) {
+        SQL_FreeHandle(hQuery);
+        return;
+    }
 
-    new hits = SQL_ReadResult(query, 0);
+    new hits = SQL_ReadResult(hQuery, 0);
+    SQL_FreeHandle(hQuery);
     if (hits > 0) {
-        new name[32];
         get_user_name(id, name, charsmax(name));
         log_amx("[ESF-LOCK] guest bound by fresh token id=%d name=%s", id, name);
         client_print(id, print_chat, "[排位赛] 已按本场参赛玩家放行");
@@ -337,53 +450,14 @@ public OnGuestBindChecked(failstate, Handle:query, error[], errnum, data[], data
     rejectPlayer(id, "排位赛进行中，只有本场参赛平台玩家可以进入", "RANKED_LOCKED");
 }
 
-
-public OnLockChecked(failstate, Handle:query, error[], errnum, data[], dataSize) {
-    new id = data[0];
-
-    if (failstate != TQUERY_SUCCESS) {
-        log_amx("[ranked] query failed id=%d err=%s", id, error);
-        if (get_pcvar_num(g_pcFailOpen)) {
-            log_amx("[ESF-LOCK] verify_timeout=1 id=%d code=LOCK_DB_UNAVAILABLE", id);
-        } else {
-            rejectPlayer(id, "排位赛校验服务异常，请稍后再试", "LOCK_DB_UNAVAILABLE");
-        }
-        return;
-    }
-
-    if (!is_user_connected(id)) return;
-    if (SQL_NumResults(query) == 0) return; // token 无效由身份插件处理
-
-    new hasMatch = SQL_ReadResult(query, 0);
-    new isPlayer = SQL_ReadResult(query, 1);
-    new hasChallenge = SQL_ReadResult(query, 2);
-    new isChallengePlayer = SQL_ReadResult(query, 3);
-    new purpose[16];
-    SQL_ReadResult(query, 4, purpose, charsmax(purpose));
-
-    if (hasChallenge > 0 && isChallengePlayer == 0) {
-        if (equal(purpose, "spectate")) {
-            set_user_info(id, "_platform_spectator", "1");
-            client_cmd(id, "spectate");
-            client_print(id, print_chat, "[约战] 你正在观战本场约战");
-            return;
-        }
-        rejectPlayer(id, "本服务器正在进行约战，只有参赛玩家和观战者可以进入", "CHALLENGE_LOCKED");
-        return;
-    }
-
-    if (hasMatch > 0 && isPlayer == 0) {
-        // 与约战分支对称：持 spectate 令牌的人放行并切到观战。
-        // 过去这里无条件踢人，而上面的 has_match 子查询又不区分 match_type
-        // （擂台局同样写在 ranked_matches 里），于是擂台与排位的观战者
-        // 进服约 1.5 秒后必然被 RANKED_LOCKED 踢掉。
-        if (equal(purpose, "spectate")) {
-            set_user_info(id, "_platform_spectator", "1");
-            client_cmd(id, "spectate");
-            client_print(id, print_chat, "[排位] 你正在观战本场排位赛");
-            return;
-        }
-        rejectPlayer(id, "本服务器正在进行排位赛，只有本场参赛玩家可以进入", "RANKED_LOCKED");
+/**
+ * 插件卸载/换图时释放持久连接与 tuple。
+ */
+public plugin_end() {
+    dropDatabaseConnection();
+    if (g_dbTuple != Empty_Handle) {
+        SQL_FreeHandle(g_dbTuple);
+        g_dbTuple = Empty_Handle;
     }
 }
 

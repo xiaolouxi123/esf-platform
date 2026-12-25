@@ -2,10 +2,12 @@
 title: 线上现状
 category: state
 tags: [state, versions, deployment]
-updated: 2026-12-21T03:55:00+08:00
+updated: 2026-12-22T04:56:00+08:00
 ---
 
 # 线上现状（2026-12-05）
+
+> 2026-12-22 04:49 · **114 游戏服 AMXX 插件 0.72 已上线**：`esf_platform_auth` / `esf_ranked_lock` 修复 SQL 连接复用与心跳间隔（commit `e244029` + `5fc92e2`）；114 两房 04:49:02 由 `ESFAmxxUpdate` 应用（停服约 15 秒，当时四服在线 0），日志 `build 0.72`，`amxx_builds` 四行 0.72 每分钟推进；217 60 秒窗口 `Connections` 0/s、`Com_replace` 0.067/s（部署前约 39.5/s）、`Queries` 0.72/s；217 `.env` 期望值已同步 0.72。回滚点与详情见 [[release/ops-20261222-114-072]]。
 
 > 2026-12-21 03:55 · **房间状态修复本地已提交（未合并 main/未发版/未部署 217；线上仍 0.6.73）**：分支 `feat/auto-20261221-61d46357`（房间状态修复提交 `e60451f`；waiting 双阈值见分支最新提交）完成服务端 arena/tokenService/ranked/servers/ranked 路由与客户端门控、toast 去重修复；新增 `server/src/services/matchPolicy.js`（平台等待 60s、擂台有人进服兜底 900s 可由 `ARENA_OCCUPIED_WAIT_TIMEOUT_SEC` 配置、进游戏弃权 180s 且 `INGAME_FORFEIT_ENABLED` 默认关闭并需插件信号，未接入不误杀）；擂台 waiting 60 秒仅取消确认无人在服的对局，有人进服/无法确认保留给插件至 15 分钟兜底；擂台/排位按 `match_type` 隔离、观战/排队票不写 match_id、4 人观战席事务校验、/api/servers 顶层锁只来自排位/约战。门禁：server 219/219、client 63/63、lint/build 通过（check:fonts 既有失败）。**217 无人残留已清理**（仅 A2S=0 且 players=0 时：cancelled 1 局 / closed 29 票；备份 `C:\\esf\\backups\\residue-20261221-024330\\`，sql sha256 `57a2e816…`，本地留痕 `.run/217-*`）。本地验证组合（本地 3000 + 审核版显式 `--api-base`）18/18 通过；审核版在 `C:\\Users\\Administrator\\ESF审核版\\ESF平台-审核版-房间状态修复-20261221`（独立新目录，未动既有审核版/归档、不建桌面快捷方式）。详见 [[decision/arena-room-state-fix-2026-12-21]]。
 
@@ -28,5 +30,6 @@ updated: 2026-12-21T03:55:00+08:00
 
 ## 版本
 - 线上客户端 / 更新源：0.6.73（tag `v0.6.73` → `c993bb4`）
+- 114 游戏服 AMXX 插件：0.72（auth/lock BUILD 0.72；`esf_gamemode`/`test_ranked` 二进制与 0.71 相同；客户端版本未动）
 - 历史：0.6.72=de2a5b5；0.6.71=d937daa；0.6.70=3d4fe8c（坏包，tag 保留，下架 latest）；0.6.69=9c03f0f
 - 2026-12-16 00:22 P1/P2：server 全量 **203/203 pass**（修 api.test.js server_status 种子）；client **44/44 pass**（新增 release-whitelist 回归）；docs/REVIEW-WORKFLOW.md + design/rank-system-2026-12/ 已归档。

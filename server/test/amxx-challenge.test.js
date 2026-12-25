@@ -213,7 +213,8 @@ test('ranked settlement waits for the async result before quitting', () => {
 
 test('ranked guests are rejected while a ranked match is active', () => {
   assert.match(lockSource, /checkGuestLock\(id\)/);
-  assert.match(lockSource, /public OnGuestLockChecked/);
+  // 连接复用后 guest 锁校验在 checkGuestLock 内同步执行（不再有异步回调）
+  assert.match(lockSource, /checkGuestLock\(id\)[\s\S]*?dbQuery\(query/);
   assert.match(lockSource, /只有本场参赛平台玩家可以进入/);
 });
 test('team_empty forfeit awards the remaining team regardless of score (AC-R8-6)', () => {
