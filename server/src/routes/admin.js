@@ -46,6 +46,7 @@ const { getPlatformSettings, updatePlatformSettings, listNoticeHistory, restoreN
 const releases = require('../services/releases');
 const roomOps = require('../services/roomOps');
 const userAdmin = require('../services/userAdmin');
+const serversCache = require('../services/serversCache');
 const { listEvents } = require('../services/events');
 const permissions = require('../services/permissions');
 const {
@@ -431,6 +432,7 @@ router.post('/admin/servers', requireCapability('servers.manage'), async (req, r
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [body.serverKey, body.name, body.ip, body.port, body.mode, body.sort, body.enabled ? 1 : 0]
     );
+    serversCache.clear();
     await logAction(req, {
       action: 'server.add',
       targetType: 'server',
@@ -459,6 +461,7 @@ router.patch('/admin/servers/:serverKey', requireCapability('servers.manage'), a
     const assignments = Object.keys(patch).map((key) => `${key} = ?`).join(', ');
     const values = Object.keys(patch).map((key) => (key === 'enabled' ? (patch[key] ? 1 : 0) : patch[key]));
     await q(`UPDATE servers SET ${assignments} WHERE server_key = ?`, [...values, serverKey]);
+    serversCache.clear();
 
     await logAction(req, {
       action: patch.enabled === false ? 'server.disable' : patch.enabled === true && !before.enabled ? 'server.enable' : 'server.update',

@@ -476,9 +476,9 @@ function PlayersTab() {
       {dialog && dialog.type === 'reset' ? (
         <ActionDialog
           open
-          title={'重置 ' + displayName(dialog.user) + ' 的密码'}
-          description="会生成一个临时密码，对方下次登录必须改密码；对方当前的登录会立刻失效。"
-          confirmLabel="重置密码"
+          title={'生成 ' + displayName(dialog.user) + ' 的一次性临时密码'}
+          description="未绑定邮箱的账号也可以使用此功能。会生成一个 24 小时内有效的临时密码，对方下次登录必须改密码；对方当前的登录会立刻失效。"
+          confirmLabel="生成临时密码"
           tone="danger"
           pending={pending}
           error={dialogError}
@@ -524,7 +524,7 @@ function PlayersTab() {
           }
         >
           <div className="col" style={{ gap: 14 }}>
-            <Banner tone="warn">这个密码只显示这一次。关掉后看不到，请先复制再发给对方。</Banner>
+            <Banner tone="warn">这个密码只显示这一次。关掉后看不到，请先复制，再通过已核验的私下渠道发给对方；不要发到群聊。</Banner>
             <div className="row" style={{ gap: 10 }}>
               <span className="mono" style={{ fontSize: 18 }}>
                 {temp.password}
