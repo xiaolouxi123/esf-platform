@@ -5,7 +5,7 @@
  *
  * 平台没有一张统一的事件表，这里按各表已有的时间戳拼出时间线：
  *   对局   ranked_matches.created_at / started_at / finished_at
- *   票据   arena_tickets.created_at（票据状态变化没有时间戳，只能显示签发与当前状态）
+ *   票据   arena_tickets.created_at（签发）/ arena_tickets.updated_at（最近更新；不保留中间状态变化历史）
  *   约战房 challenge_rooms.created_at / started_at / closed_at
  *   凭证   launch_tokens.created_at / used_at
  *   在服   play_sessions.started_at / ended_at
@@ -92,6 +92,17 @@ async function listEvents({ type, serverKey, days, limit, offset } = {}) {
          FROM arena_tickets t
          JOIN users u ON u.id = t.user_id
         WHERE t.created_at > (NOW() - INTERVAL ? DAY)`
+    );
+    push(windowDays);
+    if (key) { and(' AND t.server_key = ?'); push(key); }
+    add(
+      ` UNION ALL
+       SELECT 'ticket', t.server_key, t.id, 'updated', t.state,
+              CONCAT('票据 #', t.id, ' · ', t.purpose, ' · ', u.game_name), t.updated_at
+         FROM arena_tickets t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.updated_at > t.created_at
+          AND t.updated_at > (NOW() - INTERVAL ? DAY)`
     );
     push(windowDays);
     if (key) { and(' AND t.server_key = ?'); push(key); }
@@ -211,7 +222,7 @@ async function listEvents({ type, serverKey, days, limit, offset } = {}) {
     limit: size,
     offset: start,
     windowDays,
-    note: '票据只有签发时间，状态变化没有时间戳，所以票据事件只显示签发与当前状态。',
+    note: '票据事件显示签发时间与最近更新时间（arena_tickets.updated_at）；不保留中间状态变化历史。',
   };
 }
 

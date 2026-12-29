@@ -13,6 +13,7 @@ const { z } = require('zod');
 
 const { q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { adminWriteLimiter } = require('../middleware/rateLimit');
 const { badRequest, notFound } = require('../lib/errors');
 const { logAction, listAudit } = require('../services/audit');
 const { requireCapability } = require('../services/permissions');
@@ -214,7 +215,7 @@ const batchReviewSchema = z.object({
 });
 
 /** 批量审核资源：只动待审的，逐个返回结果 */
-router.post('/admin/assets/batch-review', requireAuth, requireCapability('assets.batch_review'), async (req, res, next) => {
+router.post('/admin/assets/batch-review', requireAuth, requireCapability('assets.batch_review'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = batchReviewSchema.parse(req.body || {});
     const note = body.note || null;
@@ -265,7 +266,7 @@ const batchVersionSchema = z.object({
 });
 
 /** 批量审核新版本：通过时把该版本的文件切成当前版本（与单条接口同一套写法） */
-router.post('/admin/asset-versions/batch-review', requireAuth, requireCapability('assets.batch_review'), async (req, res, next) => {
+router.post('/admin/asset-versions/batch-review', requireAuth, requireCapability('assets.batch_review'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = batchVersionSchema.parse(req.body || {});
     const note = body.note || null;
@@ -403,7 +404,7 @@ const batchFlagSchema = z.object({
 });
 
 /** 批量设精选 */
-router.post('/admin/assets/batch-featured', requireAuth, requireCapability('assets.featured'), async (req, res, next) => {
+router.post('/admin/assets/batch-featured', requireAuth, requireCapability('assets.featured'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = batchFlagSchema.parse(req.body || {});
     const result = await q('UPDATE assets SET featured = ? WHERE id IN (?)', [body.value ? 1 : 0, body.assetIds]);
@@ -420,7 +421,7 @@ router.post('/admin/assets/batch-featured', requireAuth, requireCapability('asse
 });
 
 /** 批量下架 / 恢复（与单条 /assets/:id/visibility 同一套列） */
-router.post('/admin/assets/batch-visibility', requireAuth, requireCapability('assets.review'), async (req, res, next) => {
+router.post('/admin/assets/batch-visibility', requireAuth, requireCapability('assets.review'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = batchFlagSchema.parse(req.body || {});
     const result = await q('UPDATE assets SET hidden_at = ?, hidden_by = ?, updated_at = NOW() WHERE id IN (?)', [

@@ -25,6 +25,7 @@ const bcrypt = require('bcryptjs');
 const app = require('../src/app');
 const { q, close } = require('../src/db');
 const { requireAuth } = require('../src/middleware/auth');
+const { adminWriteLimiter } = require('../src/middleware/rateLimit');
 const permissions = require('../src/services/permissions');
 
 const ROUTES_DIR = path.join(__dirname, '..', 'src', 'routes');
@@ -163,6 +164,10 @@ test('路由枚举：每条 /api/admin/* 都有 requireAuth + requireCapability�
     if (!permissions.CAPABILITIES[capability]) problems.push(route.path + ' 用了未定义的能力 ' + capability);
     if (route.handlers.some((handler) => handler && handler.guard === 'role')) {
       problems.push(route.path + ' 仍在用角色守卫');
+    }
+    const writeMethods = route.methods.filter((method) => method !== 'get' && method !== 'head');
+    if (writeMethods.length && !route.handlers.includes(adminWriteLimiter)) {
+      problems.push(writeMethods.join('/').toUpperCase() + ' ' + route.path + ' 写接口缺 adminWriteLimiter');
     }
   }
   assert.deepEqual(problems, [], problems.join('\n'));

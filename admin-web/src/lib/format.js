@@ -107,6 +107,7 @@ export const EVENT_NAMES = {
   started: '开始',
   finished: '结束',
   issued: '签发',
+  updated: '更新',
   used: '使用',
   joined: '进服',
   left: '离服',

@@ -122,10 +122,16 @@ check('部署包由当前源码重建（防止 0.1.0 旧后端事故）', () => 
   assert(m.sqlCount >= 16, `bundle 只有 ${m.sqlCount} 个 SQL`);
   assert(m.routeCount >= 19, `bundle 只有 ${m.routeCount} 个路由`);
   assert(m.envTemplateVars >= 50, `bundle 的 env 模板只有 ${m.envTemplateVars} 个变量`);
+  assert(/^[0-9a-f]{40}$/.test(m.sourceCommit || ''), 'manifest 缺源码提交号 sourceCommit');
+  assert(m.sourceDirty === false, 'bundle 由有未提交改动的树构建，需提交源码后重打');
+  assert(m.adminWeb && /^[0-9a-f]{64}$/.test(m.adminWeb.sha256 || ''), 'manifest 缺前端产物哈希 adminWeb.sha256');
+  assert(m.adminWeb.fileCount >= 1 && Array.isArray(m.adminWeb.files), 'manifest 缺前端产物清单');
+  const adminIndex = m.adminWeb.files.find((f) => f.path === 'index.html');
+  assert(adminIndex && /^[0-9a-f]{64}$/.test(adminIndex.sha256 || ''), 'manifest 前端清单缺 index.html 哈希');
   const digest = require('crypto').createHash('sha256')
     .update(fs.readFileSync(path.join(root, 'deploy', 'esf-server-bundle.zip')))
     .digest('hex');
-  assert(digest === m.sha256, 'bundle 的 sha256 与 manifest 不符，需重跑 scripts/build-server-bundle.py');
+  assert(digest === m.sha256, 'bundle 的 sha256 与 manifest 不符，需重跑 scripts/build-server-bundle.cjs');
 });
 
 // 发布产物：只在本地存在时提示，不纳入 CI 判定

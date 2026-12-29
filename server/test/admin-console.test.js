@@ -1306,6 +1306,18 @@ test('事件视图：对局 / 票据 / 凭证 / 管理台处置按时间线汇�
   const tickets = await api('GET', '/api/admin/events?type=ticket&limit=100', { token: U.ops.token });
   assert.ok(tickets.body.data.events.every((event) => event.type === 'ticket'));
   assert.ok(tickets.body.data.note);
+  assert.match(tickets.body.data.note, /updated_at|最近更新/);
+
+  const ticketRow = await one('SELECT id FROM arena_tickets WHERE server_key = ? ORDER BY id DESC LIMIT 1', [KEY_A]);
+  assert.ok(ticketRow, '应有票据样本');
+  await q('UPDATE arena_tickets SET updated_at = DATE_ADD(created_at, INTERVAL 1 SECOND) WHERE id = ?', [ticketRow.id]);
+  const updated = await api('GET', '/api/admin/events?type=ticket&limit=200', { token: U.ops.token });
+  assert.ok(
+    updated.body.data.events.some(
+      (event) => event.type === 'ticket' && event.event === 'updated' && event.refId === Number(ticketRow.id)
+    ),
+    '票据状态变化应使用 arena_tickets.updated_at 显示为 updated 事件'
+  );
 });
 
 /* ---------------- 概览与兼容接口 ---------------- */

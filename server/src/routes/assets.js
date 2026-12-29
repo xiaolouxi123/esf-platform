@@ -11,6 +11,7 @@ const { z } = require('zod');
 const env = require('../env');
 const { pool, q, one, getConnection } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { adminWriteLimiter } = require('../middleware/rateLimit');
 const { requireCapability, hasCapability } = require('../services/permissions');
 
 /** staff = 具备「审核资源」能力的角色（ops / admin / owner）。名单只在能力矩阵里定义一次。 */
@@ -1461,6 +1462,7 @@ router.patch(
   '/admin/asset-reports/:id',
   requireAuth,
   requireCapability('assets.review'),
+  adminWriteLimiter,
   async (req, res, next) => {
     try {
       const schema = z.object({ status: z.enum(['resolved', 'dismissed']) });
@@ -1517,7 +1519,7 @@ router.get('/admin/asset-collections', requireAuth, requireCapability('assets.co
   }
 });
 
-router.post('/admin/asset-collections', requireAuth, requireCapability('assets.collections'), async (req, res, next) => {
+router.post('/admin/asset-collections', requireAuth, requireCapability('assets.collections'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = collectionSchema.parse(req.body);
     const exists = await one('SELECT id FROM asset_collections WHERE slug = ? LIMIT 1', [body.slug]);
@@ -1536,6 +1538,7 @@ router.patch(
   '/admin/asset-collections/:id',
   requireAuth,
   requireCapability('assets.collections'),
+  adminWriteLimiter,
   async (req, res, next) => {
     try {
       const body = collectionSchema.partial().parse(req.body);
@@ -1563,6 +1566,7 @@ router.delete(
   '/admin/asset-collections/:id',
   requireAuth,
   requireCapability('assets.collections.delete'),
+  adminWriteLimiter,
   async (req, res, next) => {
     try {
       const collection = await one('SELECT id FROM asset_collections WHERE id = ? LIMIT 1', [req.params.id]);
@@ -1579,6 +1583,7 @@ router.post(
   '/admin/asset-collections/:id/items',
   requireAuth,
   requireCapability('assets.collections'),
+  adminWriteLimiter,
   async (req, res, next) => {
     try {
       const schema = z.object({
@@ -1606,6 +1611,7 @@ router.delete(
   '/admin/asset-collections/:id/items/:assetId',
   requireAuth,
   requireCapability('assets.collections'),
+  adminWriteLimiter,
   async (req, res, next) => {
     try {
       await q('DELETE FROM asset_collection_items WHERE collection_id = ? AND asset_id = ?', [

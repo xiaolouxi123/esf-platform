@@ -186,7 +186,7 @@ async function renameWithRetry(from, to) {
  *   5. 原子改名到位——中途断线、校验不过、磁盘满，线上文件都还是旧版本，临时文件会被清掉。
  * 同一个文件名的并发上传各自写临时文件，最后一次改名生效，不会互相写花。
  */
-router.post('/admin/update-upload', updateUploadAuth, async (req, res, next) => {
+router.post('/admin/update-upload', updateUploadAuth, adminWriteLimiter, async (req, res, next) => {
   const rawName = String(req.query.name || '');
   const tmp = path.join(env.updateDir, '.uploading-' + crypto.randomBytes(8).toString('hex'));
   try {
@@ -421,7 +421,7 @@ router.get('/admin/servers', requireCapability('servers.manage'), async (req, re
   }
 });
 
-router.post('/admin/servers', requireCapability('servers.manage'), async (req, res, next) => {
+router.post('/admin/servers', requireCapability('servers.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = serverCreateSchema.parse(req.body);
     const exists = await one('SELECT id FROM servers WHERE server_key = ? LIMIT 1', [body.serverKey]);
@@ -451,7 +451,7 @@ router.post('/admin/servers', requireCapability('servers.manage'), async (req, r
   }
 });
 
-router.patch('/admin/servers/:serverKey', requireCapability('servers.manage'), async (req, res, next) => {
+router.patch('/admin/servers/:serverKey', requireCapability('servers.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const serverKey = String(req.params.serverKey || '');
     const before = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);
@@ -511,7 +511,7 @@ router.get('/admin/ranks', requireCapability('ranks.manage'), async (req, res, n
   }
 });
 
-router.put('/admin/ranks', requireCapability('ranks.manage'), async (req, res, next) => {
+router.put('/admin/ranks', requireCapability('ranks.manage'), adminWriteLimiter, async (req, res, next) => {
   const conn = await getConnection();
   try {
     const ranks = z.array(rankSchema).length(7).parse(req.body?.ranks);
@@ -746,7 +746,7 @@ router.get('/admin/invites', requireCapability('invites.manage'), async (req, re
   }
 });
 
-router.post('/admin/invites', requireCapability('invites.manage'), async (req, res, next) => {
+router.post('/admin/invites', requireCapability('invites.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const count = Math.max(1, Math.min(20, Number(req.body?.count) || 1));
     const codes = await invites.createCodes(count, req.user.id);
@@ -762,7 +762,7 @@ router.post('/admin/invites', requireCapability('invites.manage'), async (req, r
   }
 });
 
-router.post('/admin/invites/toggle', requireCapability('invites.manage'), async (req, res, next) => {
+router.post('/admin/invites/toggle', requireCapability('invites.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const required = await invites.setRequired(Boolean(req.body?.enabled));
     await logAction(req, {
@@ -777,7 +777,7 @@ router.post('/admin/invites/toggle', requireCapability('invites.manage'), async 
   }
 });
 
-router.post('/admin/invites/disable', requireCapability('invites.manage'), async (req, res, next) => {
+router.post('/admin/invites/disable', requireCapability('invites.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const code = String(req.body?.code || '').trim().toUpperCase();
     if (!code) throw badRequest('邀请码不能为空');
@@ -919,7 +919,7 @@ const platformSchema = z
   })
   .refine((value) => Object.keys(value).filter((key) => key !== 'note').length > 0, { message: '至少修改一项' });
 
-router.patch('/admin/platform', requireCapability('notices.edit'), async (req, res, next) => {
+router.patch('/admin/platform', requireCapability('notices.edit'), adminWriteLimiter, async (req, res, next) => {
   try {
     const { note, ...patch } = platformSchema.parse(req.body);
     const data = await updatePlatformSettings(patch, { actor: req.user, note });
@@ -945,7 +945,7 @@ router.get('/admin/notices', requireCapability('notices.history'), async (req, r
   }
 });
 
-router.post('/admin/notices/:id/restore', requireCapability('notices.edit'), async (req, res, next) => {
+router.post('/admin/notices/:id/restore', requireCapability('notices.edit'), adminWriteLimiter, async (req, res, next) => {
   try {
     const note = String(req.body?.note || '').trim().slice(0, 200) || null;
     const data = await restoreNotice(req.params.id, { actor: req.user, note });
@@ -976,7 +976,7 @@ router.get('/admin/releases', requireCapability('releases.view'), async (req, re
   }
 });
 
-router.post('/admin/releases', requireCapability('releases.manage'), async (req, res, next) => {
+router.post('/admin/releases', requireCapability('releases.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const release = await releases.createRelease(req.body || {}, { actor: req.user, req });
     res.status(201).json({ ok: true, data: { release } });
@@ -985,7 +985,7 @@ router.post('/admin/releases', requireCapability('releases.manage'), async (req,
   }
 });
 
-router.patch('/admin/releases/:id', requireCapability('releases.manage'), async (req, res, next) => {
+router.patch('/admin/releases/:id', requireCapability('releases.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const release = await releases.updateRelease(req.params.id, req.body || {}, { actor: req.user, req });
     res.json({ ok: true, data: { release } });
@@ -994,7 +994,7 @@ router.patch('/admin/releases/:id', requireCapability('releases.manage'), async 
   }
 });
 
-router.delete('/admin/releases/:id', requireCapability('releases.manage'), async (req, res, next) => {
+router.delete('/admin/releases/:id', requireCapability('releases.manage'), adminWriteLimiter, async (req, res, next) => {
   try {
     const data = await releases.deleteRelease(req.params.id, { actor: req.user, req });
     res.json({ ok: true, data });
@@ -1383,7 +1383,7 @@ const reportActionSchema = z.object({
  * 处理举报。ops 可以处理被举报人是玩家 / 作者的工单；
  * 被举报人是运营、管理员或所有者时，只有管理员能处理。
  */
-router.post('/admin/reports/:id/action', requireCapability('reports.action'), async (req, res, next) => {
+router.post('/admin/reports/:id/action', requireCapability('reports.action'), adminWriteLimiter, async (req, res, next) => {
   try {
     const body = reportActionSchema.parse(req.body || {});
     const report = await moderation.getReport(req.params.id);
@@ -1408,7 +1408,7 @@ router.post('/admin/reports/:id/action', requireCapability('reports.action'), as
   }
 });
 
-router.post('/admin/sanctions/:id/revoke', requireCapability('sanctions.revoke'), async (req, res, next) => {
+router.post('/admin/sanctions/:id/revoke', requireCapability('sanctions.revoke'), adminWriteLimiter, async (req, res, next) => {
   try {
     const data = await moderation.revokeSanction({ id: req.params.id, actor: req.user, req });
     res.json({ ok: true, data });
