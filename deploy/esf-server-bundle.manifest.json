@@ -1,12 +1,12 @@
 {
   "launcherVersion": "0.6.73",
   "serverVersion": "0.1.0",
-  "sha256": "dadeb43eb533262d580b27975916f576889bfc53061809c02b29427d5e189a81",
-  "size": 231613,
-  "fileCount": 113,
-  "sqlCount": 41,
-  "routeCount": 21,
+  "sha256": "ce53553e65949017e2db88022269a6ca2433825298ec3f1a522afa217f9bf744",
+  "size": 302489,
+  "fileCount": 130,
+  "sqlCount": 44,
+  "routeCount": 22,
   "envTemplateVars": 53,
   "hasSettlementProcedures": true,
-  "builtAt": "2026-12-19T19:07:57.466Z"
+  "builtAt": "2026-12-26T23:45:20.662Z"
 }
