@@ -73,6 +73,13 @@ const DEFAULT_SETTINGS = {
   renderHeight: 0,
   renderWindowed: false,
   reduceMotion: false,
+  // 2026-12-30（P0）：启动策略与可观测性开关
+  // launchStrategy: auto=先按配置启动，缺参才自愈；shell-only=只用壳；direct-only=只直连真进程
+  launchStrategy: 'auto',
+  // launchDebugLog: 是否给引擎加 -condebug（连接判定 S1 的本地信号）
+  launchDebugLog: true,
+  // directLaunchUnsupported: 该游戏目录直连真进程起不来，回退壳启动后记上
+  directLaunchUnsupported: false,
 };
 
 function baseDir() {
@@ -142,6 +149,9 @@ function normalizeSettings(raw) {
   merged.renderHeight = clampResolution(merged.renderHeight);
   merged.renderWindowed = merged.renderWindowed === true;
   merged.reduceMotion = merged.reduceMotion === true;
+  if (!['auto', 'shell-only', 'direct-only'].includes(merged.launchStrategy)) merged.launchStrategy = 'auto';
+  merged.launchDebugLog = merged.launchDebugLog !== false;
+  merged.directLaunchUnsupported = merged.directLaunchUnsupported === true;
   return merged;
 }
 

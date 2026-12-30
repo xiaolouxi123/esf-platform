@@ -21,6 +21,18 @@ const handlers = new Map();
 const spawned = [];
 const openedPaths = [];
 const presencePosts = [];
+const launchReports = [];
+
+// 2026-12-30（P0）：启动观察（参数投递校验 / 连接判定）默认按真实秒数跑，
+// 单测里整体缩到 1/5，行为路径不变。
+process.env.ESF_LAUNCH_SCALE = '0.2';
+
+// 进程探针桩：让「真进程命令行缺参 / 参数齐全」两种情形可复现
+let probeProcs = [];
+// tasklist 桩：在线状态依赖它，置空表示「游戏没在跑」
+let tasklistOutput = '';
+const spectatorToken = '1234567890abcdef1234567890abcdef';
+let launchToken = 'abcdef0123456789abcdef0123456789';
 let dialogResult = { canceled: true, filePaths: [] };
 
 const tmpUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'esf-userdata-'));
@@ -35,7 +47,9 @@ fs.writeFileSync(path.join(modDir, 'maps', 'esf_cell.bsp'), '');
 fs.writeFileSync(path.join(modDir, 'maps', 'ape_ocean.bsp'), '');
 fs.writeFileSync(
   path.join(modDir, 'config.cfg'),
-  'name "啊"\r\nsetinfo "_platform_token" "STALE_TOKEN"\r\nsetinfo "_platform_user" "admin"\r\nsetinfo "_pw" "23"\r\n',
+  'name "啊"\r\nsetinfo "_platform_token" "STALE_TOKEN"\r\nsetinfo "_platform_user" "admin"\r\n'
+    + 'setinfo "_platform_spectator" "1"\r\nsetinfo "_platform_boss" "omega"\r\n'
+    + 'setinfo "_platform_map" "old_map"\r\nsetinfo "_pw" "23"\r\n',
   'utf8'
 );
 
@@ -78,7 +92,8 @@ const electronStub = {
   BrowserWindow: class {},
   dialog: {
     showOpenDialog: async () => dialogResult,
-    showMessageBox: async () => ({ response: 0 }),
+    // 选「关闭」：单测里不点任何会真的再拉一次游戏的按钮
+    showMessageBox: async () => ({ response: 2 }),
     showErrorBox: () => {},
   },
   ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
@@ -97,8 +112,19 @@ const electronStub = {
 };
 
 const cpStub = {
-  spawnSync() {
-    // 在线状态依赖 tasklist，测试里直接当作"游戏没在跑"
+  spawnSync(cmd, args) {
+    const script = (args || []).join(' ');
+    if (/Win32_Process/.test(script)) {
+      return { stdout: probeProcs.map((item) => JSON.stringify(item)).join('\n'), status: 0 };
+    }
+    if (/taskkill/i.test(String(cmd || ''))) {
+      // 杀掉之后 tasklist 就不该再报这个进程，否则 stopGameForSwitch 会一直等
+      tasklistOutput = '';
+      return { stdout: '', status: 0 };
+    }
+    if (/tasklist/i.test(String(cmd || ''))) {
+      return { stdout: tasklistOutput, status: 0 };
+    }
     return { stdout: '', status: 0 };
   },
   spawn(exe, args, options) {
@@ -291,13 +317,17 @@ global.fetch = async (url, options = {}) => {
   if (pathname === '/api/launch-token') {
     if (!body || !body.serverKey) return fail(400, 'VALIDATION_FAILED', '缺少 serverKey');
     return ok({
-      token: 'abcdef0123456789abcdef0123456789',
+      token: body.purpose === 'spectate' ? spectatorToken : launchToken,
       serverKey: body.serverKey,
       expiresAt: '2026-01-01T00:00:00.000Z',
       reused: false,
     });
   }
-  if (pathname === '/api/config') return ok({ version: '0.1.0', latestVersion: '9.9.9', db: 'up', notice: '', releaseNotes: '测试版本说明', downloadUrl: 'https://example.com/dl' });
+  if (pathname === '/api/config') return ok({ version: '0.1.0', latestVersion: '9.9.9', db: 'up', notice: '', releaseNotes: '测试版本说明', downloadUrl: 'https://example.com/dl', apiVersion: 2 });
+  if (pathname === '/api/launch-report' && method === 'POST') {
+    launchReports.push(body || {});
+    return ok({ id: launchReports.length });
+  }
   if (pathname === '/api/presence' && method === 'POST') {
     presencePosts.push(body || {});
     return ok({ state: body?.state || 'lobby', serverKey: body?.serverKey || null, presenceMode: body?.presenceMode || undefined });
@@ -356,7 +386,7 @@ function ipc(channel, payload) {
       'dialog:auto-find-game-dir',
       'auth:login', 'auth:register', 'auth:me', 'auth:logout',
       'stats:get', 'servers:list', 'maps:scan',
-      'launch:token', 'launch:join', 'launch:local',
+      'launch:token', 'launch:join', 'launch:spectate', 'launch:local',
       'shell:open-data-dir', 'shell:open-game-dir',
       'window:minimize', 'window:close',
     ];
@@ -417,16 +447,30 @@ function ipc(channel, payload) {
   const join = await ipc('launch:join', { serverKey: 'fcx-1v1-1', ip: '114.132.84.150', port: 27016 });
   check('连服成功并返回地址', () => {
     assert.equal(join.ok, true, JSON.stringify(join));
-    assert.equal(join.data.address, '114.132.84.150:27016');
+    assert.deepStrictEqual(join.data, {
+      address: '114.132.84.150:27016', maskedToken: 'abcdef…', switched: false,
+    });
   });
 
-  check('启动参数：-game → +exec → +connect', () => {
+  check('启动参数：身份凭证随本实例传入，且连接参数顺序正确', () => {
     const last = spawned[spawned.length - 1];
+    // 2026-12-30（P0）：末尾多一个 -condebug —— 连接判定 S1 要读引擎控制台日志。
+    // 凭证、setinfo 顺序、+connect 目标这些回归点一个都没变。
     assert.deepEqual(last.args, [
-      '-game', 'esf', '+exec', 'launcher.cfg', '+connect', '114.132.84.150:27016',
+      '-game', 'esf', '+setinfo', '_platform_token', 'abcdef0123456789abcdef0123456789',
+      '+setinfo', '_platform_user', '测试玩家', '+exec', 'launcher.cfg',
+      '+connect', '114.132.84.150:27016', '-condebug',
     ]);
     assert.equal(last.exe, hlPath);
     assert.equal(last.options.cwd, gameRoot);
+  });
+
+  check('引擎调试开关 -condebug 只在启动层追加，不进 buildJoinArgs 的输出', () => {
+    assert.ok(spawned.every((row) => row.args.includes('-condebug')), '每个启动都要带 -condebug');
+    const core = require(path.join(__dirname, '..', 'launcher-core.cjs'));
+    const joined = core.buildJoinArgs('esf', '1.2.3.4:27015', 'launcher.cfg', 'a'.repeat(32), 'p');
+    assert.ok(!joined.includes('-condebug'), 'buildJoinArgs 的输出契约不变');
+    assert.ok(!core.buildLocalArgs('esf', 'esf_cell').includes('-condebug'), 'buildLocalArgs 的输出契约不变');
   });
 
   check('正常启动用可见窗口方式拉起，不设置 windowsHide', () => {
@@ -441,21 +485,35 @@ function ipc(channel, payload) {
     assert.ok(!/connect/i.test(cfg));
   });
 
-  check('config.cfg 里的旧 Token 已被清掉', () => {
+  check('连服清理旧配置的五类平台字段，保留玩家设置', () => {
     const cfg = fs.readFileSync(path.join(modDir, 'config.cfg'), 'utf8');
-    assert.ok(!cfg.includes('STALE_TOKEN'));
-    assert.ok(cfg.includes('name "啊"'));
-    assert.ok(cfg.includes('setinfo "_pw" "23"'));
+    assert.equal(cfg, 'name "啊"\r\nsetinfo "_pw" "23"\r\n');
+  });
+
+  const target = { serverKey: 'fcx-1v1-1', ip: '114.132.84.150', port: 27016 };
+  const spectate = await ipc('launch:spectate', target);
+  check('观战单独签发，返回地址、观战标记、脱敏凭证和切换状态', () => {
+    assert.equal(spectate.ok, true);
+    assert.deepStrictEqual(spectate.data, {
+      address: '114.132.84.150:27016', spectator: true, maskedToken: '123456…', switched: false,
+    });
+    const args = spawned.at(-1).args;
+    assert.equal(args[args.indexOf('_platform_token') + 1], spectatorToken);
+    const connectAt = args.indexOf('+connect');
+    assert.deepStrictEqual(args.slice(connectAt, connectAt + 2), ['+connect', spectate.data.address]);
+    assert.ok(fs.readFileSync(path.join(modDir, 'launcher.cfg'), 'utf8').includes(spectatorToken));
   });
 
   console.log('== 5. 本地开图 ==');
   const local = await ipc('launch:local', { map: 'esf_cell' });
-  check('本地开图参数', () => {
+  check('本地开图参数包含同一实例的平台凭证', () => {
     assert.equal(local.ok, true, JSON.stringify(local));
-    const last = spawned[spawned.length - 1];
-    assert.deepEqual(last.args, [
-      '-game', 'esf', '+exec', 'launcher.cfg', '+map', 'esf_cell',
-      '+maxplayers', '10', '+sv_lan', '1', '+mp_gamemode', '2',
+    assert.equal(local.data.map, 'esf_cell');
+    assert.equal(local.data.maskedToken, 'abcdef…');
+    assert.deepEqual(spawned[spawned.length - 1].args, [
+      '-game', 'esf', '+setinfo', '_platform_token', 'abcdef0123456789abcdef0123456789',
+      '+setinfo', '_platform_user', '测试玩家', '+exec', 'launcher.cfg', '+map', 'esf_cell',
+      '+maxplayers', '10', '+sv_lan', '1', '+mp_gamemode', '2', '-condebug',
     ]);
   });
 
@@ -467,11 +525,92 @@ function ipc(channel, payload) {
   const badMap = await ipc('launch:local', { map: '' });
   check('空地图被拒绝', () => assert.equal(badMap.ok, false));
 
+  const engineCfg = path.join(gameRoot, 'engine', 'engine.cfg');
+  fs.mkdirSync(path.dirname(engineCfg));
+  fs.writeFileSync(engineCfg, 'Launcher=-game esf\r\n');
+  fs.writeFileSync(path.join(gameRoot, 'ESF_mp.exe'), '');
+  const engineResult = await ipc('launch:spectate', target);
+  check('新引擎经 engine.cfg 接收观战凭证', () => {
+    assert.equal(engineResult.ok, true);
+    assert.deepStrictEqual(spawned.at(-1).args, []);
+    const launcher = fs.readFileSync(engineCfg, 'utf8');
+    assert.ok(launcher.includes('+setinfo _platform_token ' + spectatorToken));
+    assert.ok(launcher.includes('+setinfo _platform_user 测试玩家'));
+    assert.ok(launcher.includes('+connect 114.132.84.150:27016'));
+  });
+  check('普通与新引擎启动后，用户目录和模组目录的日志均无完整凭证', () => {
+    for (const file of [path.join(tmpUserData, 'launcher.log'), path.join(modDir, 'esf_launcher.log')]) {
+      const log = fs.readFileSync(file, 'utf8');
+      assert.ok(log.includes('<redacted>'));
+      assert.ok(!log.includes(launchToken));
+      assert.ok(!log.includes(spectatorToken));
+    }
+  });
+
+  const beforeInvalid = fs.readFileSync(path.join(modDir, 'launcher.cfg'));
+  const spawnCount = spawned.length;
+  launchToken = 'invalid';
+  const invalidJoin = await ipc('launch:join', target);
+  const invalidLocal = await ipc('launch:local', { map: 'esf_cell' });
+  check('签发异常时不写坏上次配置，也不启动游戏', () => {
+    assert.equal(invalidJoin.ok, false);
+    assert.equal(invalidLocal.ok, false);
+    assert.equal(spawned.length, spawnCount);
+    assert.deepStrictEqual(fs.readFileSync(path.join(modDir, 'launcher.cfg')), beforeInvalid);
+  });
+
   console.log('== 6. 在线状态 / 大厅频道 / 版本更新 ==');
   const ping = await ipc('presence:ping');
   check('心跳返回大厅状态（测试环境没有游戏进程）', () => {
     assert.equal(ping.ok, true, JSON.stringify(ping));
     assert.equal(ping.data.state, 'lobby');
+  });
+
+  // 2026-12-30（P0）：presence 三态
+  // 上一段把后端签发的凭证改成 'invalid' 验证失败分支，这里恢复成合法凭证
+  launchToken = 'abcdef0123456789abcdef0123456789';
+  probeProcs = [];
+  await ipc('launch:join', { serverKey: 'fcx-1v1-1', ip: '114.132.84.150', port: 27016 });
+  tasklistOutput = '"no_hl.exe","4321","Console","1","10,000 K"';
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const starting = await ipc('presence:ping');
+  check('游戏在跑但参数还没确认送达 → starting，且不带 serverKey', () => {
+    assert.equal(starting.ok, true, JSON.stringify(starting));
+    assert.equal(presencePosts.at(-1).state, 'starting');
+    assert.equal('serverKey' in presencePosts.at(-1), false);
+  });
+
+  probeProcs = [{
+    pid: 4321,
+    ppid: 100,
+    name: 'no_hl.exe',
+    exePath: path.join(gameRoot, 'no_hl.exe'),
+    cmdline: 'no_hl.exe -game esf +setinfo _platform_token ' + launchToken
+      + ' +exec launcher.cfg +connect 114.132.84.150:27016',
+  }];
+  await ipc('launch:join', { serverKey: 'fcx-1v1-1', ip: '114.132.84.150', port: 27016 });
+  tasklistOutput = '"no_hl.exe","4321","Console","1","10,000 K"';
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const ingame = await ipc('presence:ping');
+  check('参数确认送达 → ingame，并带上 serverKey', () => {
+    assert.equal(ingame.ok, true, JSON.stringify(ingame));
+    assert.equal(presencePosts.at(-1).state, 'ingame');
+    assert.equal(presencePosts.at(-1).serverKey, 'fcx-1v1-1');
+  });
+
+  check('上报体与日志里都没有完整凭证', () => {
+    for (const report of launchReports) {
+      assert.ok(!JSON.stringify(report).includes(launchToken), '上报体不能带凭证明文');
+      assert.ok(!JSON.stringify(report).includes(spectatorToken), '上报体不能带观战凭证明文');
+    }
+    const logs = [
+      fs.readFileSync(path.join(tmpUserData, 'launcher.log'), 'utf8'),
+      fs.readFileSync(path.join(modDir, 'esf_launcher.log'), 'utf8'),
+    ];
+    for (const text of logs) {
+      assert.ok(!text.includes(launchToken), '启动日志不能带凭证明文');
+      assert.ok(!text.includes(spectatorToken), '启动日志不能带观战凭证明文');
+    }
   });
 
   check('旧心跳不带 presenceMode，不会把已有状态冲掉', () => {

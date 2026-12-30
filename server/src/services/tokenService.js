@@ -118,7 +118,15 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
       await ensureTicket(userId, serverKey, reusable.token, purpose, options.ip || null);
       await maybeCreateArenaMatch(serverKey);
     }
-    return { token: reusable.token, expiresAt: reusable.expires_at, serverKey, reused: true, purpose };
+    // address 是**票绑定的权威地址**：客户端必须连这里，不能用前端传来的 ip/port
+    return {
+      token: reusable.token,
+      expiresAt: reusable.expires_at,
+      serverKey,
+      reused: true,
+      purpose,
+      address: `${server.ip}:${server.port}`,
+    };
   }
 
   const token = crypto.randomBytes(16).toString('hex');
@@ -137,7 +145,14 @@ async function issueLaunchToken(userId, serverKey, options = {}) {
   // 顺手清理一天前的记录，表不会无限膨胀
   await q('DELETE FROM launch_tokens WHERE created_at < (NOW() - INTERVAL 1 DAY)').catch(() => {});
 
-  return { token, expiresAt: created.expires_at, serverKey, reused: false, purpose };
+  return {
+    token,
+    expiresAt: created.expires_at,
+    serverKey,
+    reused: false,
+    purpose,
+    address: `${server.ip}:${server.port}`,
+  };
 }
 
 module.exports = { issueLaunchToken, requireServer };

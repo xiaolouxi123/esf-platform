@@ -178,6 +178,13 @@ const launchToken = (settings, token, serverKey, options = {}) =>
     body: { serverKey, purpose: options.purpose || 'join' },
   });
 
+/**
+ * 启动失败上报（方案 §3.5）：把**已脱敏**的失败现场交给平台。
+ * 上报失败不阻塞玩家，调用方自己 try/catch。
+ */
+const launchReport = (settings, token, body) =>
+  request(settings, { method: 'POST', path: '/api/launch-report', token, body });
+
 /* ---------------- 收藏服务器 ---------------- */
 
 const favoritesList = (settings, token) => request(settings, { path: '/api/favorites', token });
@@ -890,6 +897,7 @@ module.exports = {
   serversClaimRevoke,
   pluginObservability,
   launchToken,
+  launchReport,
   favoritesList,
   favoritesSet,
   favoriteAdd,

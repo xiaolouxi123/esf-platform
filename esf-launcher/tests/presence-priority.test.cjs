@@ -21,6 +21,10 @@ test('优先级：游戏进程 > 约战/排位房间 > 手动状态 > 普通在�
   const base = { online: true, state: 'lobby', statusText: '在做模型', presenceMode: 'focus' };
   assert.ok(activityOf({ ...base, state: 'ingame', serverMap: 'ape_ocean' }).startsWith('游戏中'))
   assert.ok(activityOf({ ...base, state: 'ingame', serverName: '[ESF-FCX]单挑房[1]' }).includes('单挑房[1]'));
+  // 2026-12-30（P0）：connected 已确认进房；starting 正在启动游戏
+  assert.ok(activityOf({ ...base, state: 'connected', serverMap: 'ape_ocean' }).startsWith('游戏中'));
+  assert.equal(activityOf({ ...base, state: 'starting' }), '正在启动游戏');
+  assert.equal(activityOf({ ...base, state: 'starting', challenge: { status: 'live', mode: '2v2' } }).startsWith('约战游戏中'), true, '约战房间优先于「正在启动游戏」');
   assert.ok(activityOf({ ...base, challenge: { status: 'live', mode: '2v2', map: 'ape_ocean' } }).startsWith('约战游戏中'));
   assert.equal(activityOf({ ...base, challenge: { status: 'open', ready: true } }), '约战中 · 已准备');
   assert.equal(activityOf({ ...base, challenge: { status: 'open', ready: false } }), '约战中 · 未准备');
@@ -35,6 +39,7 @@ test('优先级：游戏进程 > 约战/排位房间 > 手动状态 > 普通在�
 
   for (const high of [
     { state: 'ingame', presenceMode: 'focus' },
+    { state: 'connected', presenceMode: 'focus' },
     { challenge: { status: 'open' }, presenceMode: 'focus' },
     { ranked: { status: 'queued', mode: '1v1' }, presenceMode: 'dnd' },
   ]) {
@@ -44,6 +49,9 @@ test('优先级：游戏进程 > 约战/排位房间 > 手动状态 > 普通在�
   assert.equal(presenceToneFor({ online: true, state: 'lobby', presenceMode: 'dnd' }), 'dnd');
   assert.equal(presenceToneFor({ online: true, state: 'lobby', presenceMode: 'online' }), null);
   assert.equal(activityWeight({ online: true, state: 'ingame' }), 2);
+  assert.equal(activityWeight({ online: true, state: 'connected' }), 2);
+  assert.equal(activityWeight({ online: true, state: 'starting' }), 0, 'starting 等同大厅');
+  assert.equal(activityWeight({ online: true, state: 'starting', statusText: '在做模型' }), 1);
   assert.equal(activityWeight({ online: true, state: 'lobby', ranked: { status: 'waiting' } }), 3);
   assert.equal(activityWeight({ online: true, state: 'lobby', ranked: { status: 'queued' } }), 4);
   assert.equal(activityWeight({ online: true, state: 'lobby', statusText: '在做模型' }), 1);
@@ -65,7 +73,7 @@ test('属性：任意状态组合的优先级、tone 守卫与权重都一致', 
   ];
   let combos = 0;
   for (const online of [false, true])
-  for (const state of ['lobby', 'ingame'])
+  for (const state of ['lobby', 'ingame', 'starting', 'connected'])
   for (const room of rooms)
   for (const statusText of ['', '在做模型'])
   for (const presenceMode of modes) {
@@ -79,7 +87,7 @@ test('属性：任意状态组合的优先级、tone 守卫与权重都一致', 
       assert.equal(act, '离线');
       assert.equal(presenceToneFor(m), null);
       assert.equal(activityWeight(m), 9);
-    } else if (state === 'ingame') {
+    } else if (state === 'connected' || state === 'ingame') {
       assert.ok(act.startsWith('游戏中'), JSON.stringify(m));
       assert.equal(presenceToneFor(m), null);
       assert.equal(activityWeight(m), 2);
@@ -91,6 +99,19 @@ test('属性：任意状态组合的优先级、tone 守卫与权重都一致', 
       assert.match(act, /^(匹配中|待准备|比赛中) · (1v1|2v2)$/);
       assert.equal(presenceToneFor(m), null);
       assert.ok(activityWeight(m) <= 4 && activityWeight(m) >= 2);
+    } else if (state === 'starting') {
+      // starting 等同大厅：文案固定，但 tone / 权重走大厅那一套
+      assert.equal(act, '正在启动游戏', JSON.stringify(m));
+      if (mode === 'focus' || mode === 'dnd') {
+        assert.equal(presenceToneFor(m), mode);
+        assert.equal(activityWeight(m), 1);
+      } else if (statusText) {
+        assert.equal(presenceToneFor(m), null);
+        assert.equal(activityWeight(m), 1);
+      } else {
+        assert.equal(presenceToneFor(m), null);
+        assert.equal(activityWeight(m), 0);
+      }
     } else if (mode === 'focus' || mode === 'dnd') {
       assert.equal(act, mode === 'focus' ? '专注' : '请勿打扰');
       assert.equal(presenceToneFor(m), mode);
@@ -106,7 +127,7 @@ test('属性：任意状态组合的优先级、tone 守卫与权重都一致', 
     }
     combos += 1;
   }
-  assert.equal(combos, 2 * 2 * 7 * 2 * 8, 'every valid combination must be exercised');
+  assert.equal(combos, 2 * 4 * 7 * 2 * 8, 'every valid combination must be exercised');
 });
 
 

@@ -59,6 +59,801 @@ function maskToken(token) {
   return value ? `${value.slice(0, 6)}…` : '';
 }
 
+/* ======================================================================
+ * 启动计划 / 参数投递校验 / 连接判定（P0，2026-12-30）
+ *
+ * 方案：《点进服必须真的连到票指定的房间》§3.2 / §3.3 / §3.4 / §3.5 / §3.7。
+ *
+ * 这一段要消灭的是过去最贵的盲区：玩家点了「进入房间」之后，平台既不知道
+ * 参数有没有到达真正的游戏进程，也不知道到底连上了没有。玩家被踢了才来问，
+ * 值班台只能找玩家要日志。现在把「本次启动要达成什么」显式化成 plan，
+ * 启动后做校验、自愈、连接判定，失败再上报（已脱敏）。
+ * ====================================================================== */
+
+/** 启动策略：auto=先按配置启动、缺参才自愈；shell-only=只用壳；direct-only=只直连真进程 */
+const LAUNCH_STRATEGIES = ['auto', 'shell-only', 'direct-only'];
+
+/** 启动阶段标记（写进日志与上报，便于事后 grep） */
+const LAUNCH_STAGE = {
+  SPAWNED: 'spawned',
+  ARGS_VERIFIED: 'args-verified',
+  ARGS_DROPPED: 'args-dropped',
+  DIRECT_RETRY: 'direct-retry',
+  CONNECTED: 'connected',
+  FAILED: 'failed',
+};
+
+/** 参数投递校验的时间点（毫秒）：spawn 后 3s / 6s / 10s */
+const ARGS_CHECK_DELAYS = [3000, 6000, 10000];
+/** 连接观察的节奏（毫秒）：2 / 3 / 5 / 8 / 8 …，累计约 98 秒，覆盖 90 秒上限 */
+const CONNECT_WATCH_DELAYS = [2000, 3000, 5000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000];
+/** 连接观察上限：90 秒 */
+const CONNECT_TIMEOUT_MS = 90000;
+/** 引擎日志宽限期：15 秒内没有任何引擎日志就算拿不到日志（不算失败） */
+const ENGINE_LOG_GRACE_MS = 15000;
+/** 直连真进程后等窗口出现的上限（毫秒）：超了判定这个整合包必须经壳启动 */
+const DIRECT_WINDOW_TIMEOUT = 8000;
+
+/** 本次启动的上下文。token 只留内存，绝不进日志、诊断包与上报 */
+let activeLaunch = null;
+let launchSequence = 0;
+/** 服务端能力版本（apiVersion）：>=2 才有 presence 三态 */
+let cachedApiVersion = 1;
+let apiVersionLoaded = false;
+
+/** 启动策略（auto / shell-only / direct-only） */
+function launchStrategy() {
+  const value = String(getSettings().launchStrategy || 'auto');
+  return LAUNCH_STRATEGIES.includes(value) ? value : 'auto';
+}
+
+/** 是否打开引擎控制台日志（连接判定 S1 的本地信号）。关掉就退回今天的行为 */
+function launchDebugLogEnabled() {
+  return getSettings().launchDebugLog !== false;
+}
+
+/** 游戏根目录（hl.exe 所在目录） */
+function gameRootDir() {
+  const current = getSettings();
+  return current.hlPath ? path.dirname(current.hlPath) : '';
+}
+
+/** 本次启动用的入口 exe（默认是壳 hl.exe） */
+function currentEntryExe() {
+  return (activeLaunch && activeLaunch.entryExe) || getSettings().hlPath || '';
+}
+
+/** 双写日志：userData/launcher.log + 模组目录 esf_launcher.log */
+function launchLog(line) {
+  appendLaunchLog(line);
+  const modDir = getSettings().esfModDir;
+  if (modDir) core.appendLog(modDir, line);
+}
+
+/**
+ * 启动观察的缩时系数（**仅供自动化测试用**，默认 1）。
+ *
+ * V2 桩进程端到端测试用 ESF_LAUNCH_SCALE=0.05 把「90 秒连接观察」「8 秒直连窗口」
+ * 压到几秒内跑完；线上跑永远是 1，行为不变。
+ */
+const LAUNCH_TIME_SCALE = Math.max(0.01, Number(process.env.ESF_LAUNCH_SCALE) || 1);
+
+/** 等待但不拖住进程退出（后台观察任务用） */
+function delayUnref(ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    if (typeof timer.unref === 'function') timer.unref();
+  });
+}
+
+/** 按缩时系数等待（测试用缩时系数，线上恒为 1） */
+function scaledDelay(ms) {
+  return delayUnref(Math.max(1, Math.round(ms * LAUNCH_TIME_SCALE)));
+}
+
+/** 上报体里的 exe 只收纯文件名（服务端 zod 只接受这种形态） */
+function safeExeName(value) {
+  const name = path.basename(String(value || ''));
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._()+-]*$/i.test(name) || !/\.exe$/i.test(name)) return null;
+  return name;
+}
+
+/** 诊断包 / 上报里的地址形态字符串一律换成 <addr>（隐私：不出现 IP） */
+function redactAddressLike(text) {
+  return String(text || '')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/g, '<addr>')
+    .replace(/\b[A-Za-z0-9.-]+:\d{2,5}\b/g, '<addr>');
+}
+
+/* ---------------- 引擎控制台日志（S1）---------------- */
+
+/** 引擎日志可能落在游戏根目录或模组目录，两个文件名都覆盖 */
+function engineLogPaths() {
+  const current = getSettings();
+  const dirs = [];
+  const root = current.hlPath ? path.dirname(current.hlPath) : '';
+  if (root) dirs.push(root);
+  if (current.esfModDir) dirs.push(current.esfModDir);
+  const out = [];
+  for (const dir of dirs) {
+    for (const name of ['qconsole.log', 'console.log']) {
+      const file = path.join(dir, name);
+      if (!out.includes(file)) out.push(file);
+    }
+  }
+  return out;
+}
+
+/** 记录引擎日志文件当前大小，之后只读增量 */
+function engineLogOffsets() {
+  const offsets = {};
+  for (const file of engineLogPaths()) {
+    try {
+      offsets[file] = fs.statSync(file).size;
+    } catch {
+      offsets[file] = 0;
+    }
+  }
+  return offsets;
+}
+
+/** 读引擎日志增量（latin1，避免 GBK 乱码） */
+function readEngineLogDelta() {
+  const offsets = (activeLaunch && activeLaunch.engineLogOffsets) || {};
+  const chunks = [];
+  for (const file of engineLogPaths()) {
+    try {
+      const stat = fs.statSync(file);
+      const start = Number(offsets[file] || 0);
+      if (stat.size <= start) continue;
+      const length = Math.min(stat.size - start, 256 * 1024);
+      const buffer = Buffer.alloc(length);
+      const fd = fs.openSync(file, 'r');
+      try {
+        fs.readSync(fd, buffer, 0, length, start);
+      } finally {
+        fs.closeSync(fd);
+      }
+      chunks.push(buffer.toString('latin1'));
+    } catch {
+      /* 文件不存在或正被占用 */
+    }
+  }
+  return chunks.join('\n');
+}
+
+/* ---------------- 进程探测（参数投递校验的前提）---------------- */
+
+/** 读进程命令行（PowerShell + CIM），返回 {procs, error} */
+function probeProcesses(pids) {
+  const list = (pids || []).filter((pid) => Number.isInteger(pid) && pid > 0);
+  if (!list.length) return { procs: [], error: '没有可探测的进程' };
+  try {
+    const script = core.buildProcessProbeScript(list);
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 8000,
+    });
+    if (result.error || result.status === null) {
+      return { procs: [], error: result.error ? result.error.message : 'probe timeout' };
+    }
+    return core.parseProcessProbe(result.stdout);
+  } catch (err) {
+    return { procs: [], error: err.message };
+  }
+}
+
+/* ---------------- 启动计划 ---------------- */
+
+/**
+ * 建一次启动的计划并签票。
+ *
+ * 地址来源：**以服务端签票返回的 address 为准**（方案 §3.2）。
+ * 前端传来的 ip/port 只是兜底 —— 否则「票绑定的房间」和「实际连的房间」
+ * 可能不是同一个，客户端再怎么改参数也连不到票指定的地方。
+ */
+async function issueLaunchPlan({ kind, serverKey, address, map, mode, purpose }) {
+  const session = getSession();
+  const username = (session.user && (session.user.gameName || session.user.username)) || 'Player';
+  let token = '';
+  let issued = null;
+
+  if (kind === 'join' || kind === 'spectate') {
+    issued = await apiCall(api.launchToken, getSettings(), requireToken(), serverKey, {
+      purpose: purpose || (kind === 'spectate' ? 'spectate' : 'join'),
+    });
+    token = issued.token;
+  } else if (kind === 'local') {
+    issued = await apiCall(api.launchToken, getSettings(), requireToken(), getSettings().localServerKey);
+    token = issued.token;
+  }
+
+  const target = String((issued && issued.address) || address || '').trim();
+  const plan = core.buildLaunchPlan({
+    kind,
+    modName: modName(),
+    address: target,
+    map,
+    mode,
+    cfgName: launchCfgName(),
+    token,
+    username,
+    serverKey: serverKey || (kind === 'local' ? getSettings().localServerKey : ''),
+  });
+
+  launchSequence += 1;
+  activeLaunch = {
+    id: launchSequence,
+    kind: plan.kind,
+    plan,
+    map,
+    mode,
+    username,
+    token,
+    maskedToken: maskToken(token),
+    serverKey: plan.serverKey,
+    address: plan.address,
+    purpose: kind === 'spectate' ? 'spectate' : (kind === 'custom' ? 'custom' : (kind === 'local' ? 'local' : (kind === 'guest' ? 'guest' : 'join'))),
+    issuedAt: Date.now(),
+    stage: LAUNCH_STAGE.SPAWNED,
+    attempts: 1,
+    entryExe: '',
+    realExe: '',
+    learnedExes: [],
+    reason: '',
+    argsDelivered: false,
+    missingArgs: [],
+    connected: false,
+    failed: false,
+    signals: {},
+    engineLogOffsets: engineLogOffsets(),
+    engineLogBrief: '',
+  };
+  return { plan, username };
+}
+
+/* ---------------- 参数投递校验 ---------------- */
+
+/**
+ * 参数投递校验：spawn 后 3s / 6s / 10s 三次读**真进程**命令行。
+ *
+ * 为什么不能看壳：壳丢参时壳自己带着完整参数、真进程反而一个都没有，
+ * 按壳判定会永远得出「参数已送达」—— 正是要消灭的盲区。
+ */
+async function verifyArgsDelivery(plan) {
+  const root = gameRootDir();
+  let stablePid = 0;
+  let stableHits = 0;
+  let lastMissing = [];
+  for (const delay of ARGS_CHECK_DELAYS) {
+    await scaledDelay(delay);
+    const probe = probeProcesses([...spawnedGamePids]);
+    if (probe.error) {
+      launchLog('launch: probe failed (' + probe.error + ')');
+      continue;
+    }
+    const real = core.pickRealGameProcess(probe.procs, { gameRoot: root, modName: modName() });
+    if (!real) {
+      launchLog('launch: real process not found (probed ' + probe.procs.length + ')');
+      continue;
+    }
+    if (activeLaunch) {
+      activeLaunch.realExe = real.exePath;
+      activeLaunch.realPid = real.pid;
+    }
+    const check = core.argsDelivered(real.cmdline, plan.mustHave);
+    launchLog('launch: args check pid=' + real.pid + ' exe=' + path.basename(real.exePath)
+      + ' delivered=' + check.ok + ' missing=' + JSON.stringify(check.missing)
+      + ' cmd=' + core.redactCommandLine(real.cmdline));
+    if (check.ok) {
+      if (activeLaunch) {
+        activeLaunch.argsDelivered = true;
+        activeLaunch.stage = LAUNCH_STAGE.ARGS_VERIFIED;
+      }
+      return { ok: true, real, missing: [] };
+    }
+    lastMissing = check.missing;
+    if (real.pid === stablePid) stableHits += 1;
+    else { stablePid = real.pid; stableHits = 1; }
+    if (stableHits >= 2) {
+      if (activeLaunch) {
+        activeLaunch.stage = LAUNCH_STAGE.ARGS_DROPPED;
+        activeLaunch.missingArgs = check.missing;
+      }
+      launchLog('launch: ARGS_DROPPED pid=' + real.pid + ' exe=' + path.basename(real.exePath)
+        + ' missing=' + JSON.stringify(check.missing)
+        + ' shell=' + path.basename(currentEntryExe()));
+      return { ok: false, real, missing: check.missing };
+    }
+  }
+  return { ok: false, real: null, missing: lastMissing };
+}
+
+/* ---------------- 直连真进程（§3.3 / §3.7）---------------- */
+
+/** 候选顺序：本次学到的真进程 → no_hl.exe → ESF_mp.exe */
+function pickDirectExe() {
+  const launch = activeLaunch;
+  const root = gameRootDir();
+  const candidates = [];
+  if (launch && launch.realExe) candidates.push(launch.realExe);
+  if (launch && Array.isArray(launch.learnedExes)) candidates.push(...launch.learnedExes);
+  if (root) {
+    candidates.push(path.join(root, 'no_hl.exe'));
+    candidates.push(path.join(root, 'ESF_mp.exe'));
+  }
+  for (const exe of candidates) {
+    try {
+      if (!exe) continue;
+      const resolved = path.resolve(exe);
+      if (root) {
+        const low = resolved.toLowerCase();
+        const lowRoot = path.resolve(root).toLowerCase();
+        if (low !== lowRoot && !low.startsWith(lowRoot + path.sep)) continue;
+      }
+      if (fs.existsSync(resolved)) return resolved;
+    } catch {
+      /* 忽略 */
+    }
+  }
+  return '';
+}
+
+/**
+ * 用真进程 exe 带**完整参数**直接拉起（方案 §3.7）。
+ *
+ * 过去的兜底只传 ['-game', modName()]，走兜底必然连不上票指定的房间；
+ * 这里必须带上完整的 plan.args（+connect / +setinfo / +exec）。
+ */
+function launchRealExeDirect(exePath, plan) {
+  if (!exePath || !plan || !Array.isArray(plan.args)) return false;
+  const gameDir = path.dirname(exePath);
+  const fullArgs = launchArgsWithCompat(plan.args);
+  const spawnArgs = launchDebugLogEnabled() ? [...fullArgs, '-condebug'] : [...fullArgs];
+  const safeArgs = core.redactLaunchArgs(fullArgs);
+  try {
+    const child = spawn(exePath, spawnArgs, {
+      cwd: gameDir,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false, // 直接启动同样必须是正常可见窗口
+    });
+    child.once('spawn', () => {
+      log('✅ 已直连拉起游戏主程序 (pid=' + child.pid + ')');
+      appendLaunchLog('direct spawned pid=' + child.pid + ' exe=' + exePath + ' args=' + JSON.stringify(safeArgs));
+      spawnedGamePids.add(child.pid);
+      if (activeLaunch) activeLaunch.entryExe = exePath;
+      child.unref();
+      watchGameWindow(gameDir).catch((err) => appendLaunchLog('window watcher error: ' + err.message));
+    });
+    child.once('error', (err) => appendLaunchLog('direct spawn error: ' + (err.code || '') + ' ' + err.message));
+    return true;
+  } catch (err) {
+    appendLaunchLog('direct spawn throw: ' + err.message);
+    return false;
+  }
+}
+
+/** 等游戏窗口出现（复用现有窗口探针；隐藏窗口也算「起来了」） */
+async function waitForGameWindow(timeoutMs) {
+  const deadline = Date.now() + Math.max(1, Math.round(timeoutMs * LAUNCH_TIME_SCALE));
+  while (Date.now() < deadline) {
+    await scaledDelay(700);
+    const probe = probeGameWindows();
+    if (!probe.error && (probe.visible.length > 0 || probe.hidden.length > 0)) return true;
+  }
+  return false;
+}
+
+/**
+ * 自愈：参数没送到真进程 → 结束进程树 → 重新签票 → 用真进程 exe 带完整参数重发。
+ *
+ * 只允许一次。重新签票是必须的：旧票可能已被服务端消费或过期，
+ * 拿旧票重发只会得到 PLATFORM_TOKEN_EXPIRED。
+ */
+async function selfHealDirect(plan, verification) {
+  const launch = activeLaunch;
+  if (!launch) return { ok: false, reason: 'no-launch' };
+  if (launch.attempts >= 2) {
+    launchLog('launch: 自愈跳过（本次启动已经重发过一次）');
+    return { ok: false, reason: 'already-retried' };
+  }
+  if (launchStrategy() === 'shell-only') {
+    launchLog('launch: 自愈跳过（launchStrategy=shell-only）');
+    return { ok: false, reason: 'shell-only' };
+  }
+  if (getSettings().directLaunchUnsupported) {
+    launchLog('launch: 自愈跳过（该游戏目录已标记不支持直连）');
+    return { ok: false, reason: 'unsupported' };
+  }
+  const exe = pickDirectExe();
+  if (!exe) {
+    launchLog('launch: 自愈失败（找不到可直连的真进程程序）');
+    return { ok: false, reason: 'no-exe' };
+  }
+
+  launch.attempts = 2;
+  launch.stage = LAUNCH_STAGE.DIRECT_RETRY;
+
+  // 1) 结束整棵进程树（现有实现先杀壳再杀子）
+  try {
+    await stopGameForSwitch();
+  } catch (err) {
+    launchLog('launch: 自愈时结束进程树失败: ' + err.message);
+  }
+
+  // 2) 重新签票
+  let token = '';
+  try {
+    if (launch.kind === 'join' || launch.kind === 'spectate') {
+      const issued = await apiCall(api.launchToken, getSettings(), requireToken(), launch.serverKey, {
+        purpose: launch.purpose === 'spectate' ? 'spectate' : 'join',
+      });
+      token = issued.token;
+    } else {
+      token = launch.token;
+    }
+  } catch (err) {
+    launchLog('launch: 自愈时重新签票失败: ' + err.message);
+    await reportLaunchFailure('direct-retry', 'REISSUE_FAILED', '重新签发进房凭证失败');
+    return { ok: false, reason: 'reissue-failed' };
+  }
+
+  // 3) 重写 launcher.cfg（直连是新实例，cfg 必须对应当前 token）
+  if (token) prepareLaunch(token, launch.username);
+
+  // 4) 用真进程 exe + 完整参数重新 spawn
+  const newPlan = core.buildLaunchPlan({
+    kind: launch.kind,
+    modName: modName(),
+    address: launch.address,
+    map: launch.map,
+    mode: launch.mode,
+    cfgName: launchCfgName(),
+    token,
+    username: launch.username,
+    serverKey: launch.serverKey,
+  });
+  launchLog('launch: 直连重发 exe=' + path.basename(exe) + ' args=' + JSON.stringify(core.redactLaunchArgs(newPlan.args)));
+  launch.plan = newPlan;
+  launch.token = token;
+  launch.maskedToken = maskToken(token);
+  launch.entryExe = exe;
+
+  if (!launchRealExeDirect(exe, newPlan)) {
+    await reportLaunchFailure('direct-retry', 'DIRECT_LAUNCH_FAILED', '直连真进程拉起失败');
+    return { ok: false, reason: 'spawn-failed' };
+  }
+
+  // 5) 直连后 8 秒内没有窗口 → 判定这个整合包必须经壳启动，回退壳启动
+  const hasWindow = await waitForGameWindow(DIRECT_WINDOW_TIMEOUT);
+  if (!hasWindow) {
+    launchLog('launch: 直连后没有出现窗口，回退壳启动');
+    launch.stage = LAUNCH_STAGE.FAILED;
+    launch.reason = 'DIRECT_LAUNCH_FAILED';
+    try {
+      settings = store.saveSettings({ directLaunchUnsupported: true });
+    } catch {
+      /* 写设置失败不影响本次回退 */
+    }
+    await reportLaunchFailure('direct-retry', 'DIRECT_LAUNCH_FAILED', '直连真进程 8 秒内没有出现窗口');
+    await fallbackToShell(launch);
+    return { ok: false, reason: 'no-window' };
+  }
+  return { ok: true };
+}
+
+/** 直连失败后回退壳启动（用当前 token，不再重新签票） */
+async function fallbackToShell(launch) {
+  try {
+    await stopGameForSwitch();
+  } catch {
+    /* 忽略 */
+  }
+  const plan = core.buildLaunchPlan({
+    kind: launch.kind,
+    modName: modName(),
+    address: launch.address,
+    map: launch.map,
+    mode: launch.mode,
+    cfgName: launchCfgName(),
+    token: launch.token,
+    username: launch.username,
+    serverKey: launch.serverKey,
+  });
+  launchLog('launch: 回退壳启动');
+  launch.entryExe = getSettings().hlPath;
+  await spawnGameWithRetry(plan.args, plan);
+}
+
+/* ---------------- 连接判定（§3.4，本轮只做 S1）---------------- */
+
+/**
+ * 连接判定 S1：读引擎控制台日志。
+ *
+ * 只有 S1；S2 凭证消费、S3 A2S 列表属于 P1。
+ * 引擎日志拿不到 → 记 ENGINE_LOG_UNAVAILABLE，**不算失败**（方案 §3.4）。
+ */
+async function watchConnect(plan) {
+  const startedAt = Date.now();
+  let sawEngineLog = false;
+  for (const delay of CONNECT_WATCH_DELAYS) {
+    await scaledDelay(delay);
+    const elapsed = Date.now() - startedAt;
+    const delta = readEngineLogDelta();
+    if (delta.trim()) {
+      sawEngineLog = true;
+      if (activeLaunch && !activeLaunch.engineLogBrief) {
+        activeLaunch.engineLogBrief = delta.split(/\r?\n/).slice(0, 20)
+          .map((line) => redactAddressLike(core.redactCommandLine(line))).join(' ; ');
+      }
+    }
+    const verdict = core.classifyEngineLog(delta, { address: plan.address });
+    if (verdict.accepted) {
+      const expected = String(plan.address || '').toLowerCase();
+      if (expected && verdict.target && verdict.target.toLowerCase() !== expected) {
+        await failLaunch('connect', 'WRONG_TARGET', '引擎连到的地址与票指定的不一致', {
+          engineLog: 'wrong-target',
+          engineTarget: verdict.target,
+        });
+        return { state: 'failed', reason: 'WRONG_TARGET' };
+      }
+      markConnected('engine-log', elapsed);
+      return { state: 'connected', elapsedMs: elapsed };
+    }
+    if (verdict.failureLine) {
+      await failLaunch('connect', 'CONNECT_FAILED', '引擎报告连接失败', { engineLog: 'failure' });
+      return { state: 'failed', reason: 'CONNECT_FAILED' };
+    }
+    if (!sawEngineLog && elapsed >= Math.round(ENGINE_LOG_GRACE_MS * LAUNCH_TIME_SCALE)) {
+      launchLog('connect: ENGINE_LOG_UNAVAILABLE（引擎没写控制台日志，不算失败）');
+      if (activeLaunch) activeLaunch.signals.engineLog = 'unavailable';
+      return { state: 'unknown', reason: 'ENGINE_LOG_UNAVAILABLE' };
+    }
+    if (elapsed >= Math.round(CONNECT_TIMEOUT_MS * LAUNCH_TIME_SCALE)) {
+      await failLaunch('connect', 'CONNECT_TIMEOUT', '90 秒内没有出现连接成功记录', { engineLog: 'timeout' });
+      return { state: 'timeout', reason: 'CONNECT_TIMEOUT' };
+    }
+  }
+  return { state: 'unknown' };
+}
+
+function markConnected(signal, elapsedMs) {
+  if (!activeLaunch) return;
+  activeLaunch.connected = true;
+  activeLaunch.stage = LAUNCH_STAGE.CONNECTED;
+  activeLaunch.signals.engineLog = signal;
+  launchLog('connect: result state=connected signal=' + signal + ' elapsed=' + (Math.round(elapsedMs / 100) / 10) + 's');
+}
+
+async function failLaunch(stage, reasonCode, detail, signals) {
+  if (!activeLaunch) return;
+  activeLaunch.stage = LAUNCH_STAGE.FAILED;
+  activeLaunch.reason = reasonCode;
+  activeLaunch.failed = true;
+  activeLaunch.signals = { ...(activeLaunch.signals || {}), ...(signals || {}) };
+  launchLog('connect: result state=failed reason=' + reasonCode + ' detail=' + redactAddressLike(core.redactCommandLine(String(detail || ''))));
+  await reportLaunchFailure(stage, reasonCode, detail, activeLaunch.signals);
+}
+
+/* ---------------- 失败上报（§3.5）---------------- */
+
+/** 把上报体丢给平台（已脱敏；失败不阻塞玩家） */
+async function postLaunchReport(body) {
+  try {
+    await apiCall(api.launchReport, getSettings(), requireToken(), body);
+    return true;
+  } catch (err) {
+    launchLog('launch: 上报失败（忽略）: ' + err.message);
+    return false;
+  }
+}
+
+/** 上报本次启动的失败现场 */
+async function reportLaunchFailure(stage, reasonCode, detail, signals) {
+  const launch = activeLaunch;
+  if (!launch) return;
+  const body = {
+    serverKey: launch.serverKey || null,
+    address: launch.address || null,
+    purpose: launch.purpose,
+    stage: String(stage || '').slice(0, 32),
+    reasonCode: String(reasonCode || '').slice(0, 48),
+    detail: redactAddressLike(core.redactCommandLine(String(detail || ''))).slice(0, 2048),
+    launcherVersion: app.getVersion(),
+    entryExe: safeExeName(launch.entryExe),
+    realExe: safeExeName(launch.realExe),
+    argsDelivered: Boolean(launch.argsDelivered),
+    missingArgs: (launch.missingArgs || []).map((item) => String(item).slice(0, 128)).slice(0, 16),
+    signals: signals || {},
+    elapsedMs: Math.max(0, Date.now() - launch.issuedAt),
+    clientOs: process.platform + ' ' + process.arch,
+  };
+  const ok = await postLaunchReport(body);
+  if (ok) launchLog('launch: reported reason=' + reasonCode);
+}
+
+/* ---------------- presence 状态机（§3.5）---------------- */
+
+/** 服务端能力版本：>=2 才认识 presence 三态；拉不到就按 v1 降级 */
+async function resolveApiVersion() {
+  if (apiVersionLoaded) return cachedApiVersion;
+  try {
+    const data = await api.config(getSettings());
+    const value = Number(data && data.apiVersion);
+    if (Number.isInteger(value) && value > 0) cachedApiVersion = value;
+    apiVersionLoaded = true;
+  } catch {
+    /* 拉不到就按 v1 降级，绝不谎报「已进服」 */
+  }
+  return cachedApiVersion;
+}
+
+/**
+ * presence 状态机（方案 §3.5）。
+ *
+ * 过去是「本机有游戏进程 = ingame + 带 serverKey」，等于把「停在主菜单」
+ * 说成「在某台服里」。现在分成四态：
+ *   lobby     没有游戏进程 / 启动失败
+ *   starting  已签票已拉起，参数还没确认送到真进程
+ *   ingame    真进程在跑且参数已送达，但还没确认连进房间
+ *   connected 已确认连进票指定的房间
+ */
+function launchState() {
+  const launch = activeLaunch;
+  if (!launch || launch.failed) return { state: 'lobby', serverKey: undefined };
+  if (launch.connected) return { state: 'connected', serverKey: launch.serverKey || undefined };
+  if (!isGameRunning()) return { state: 'lobby', serverKey: undefined };
+  if (launch.argsDelivered) return { state: 'ingame', serverKey: launch.serverKey || undefined };
+  return { state: 'starting', serverKey: undefined };
+}
+
+/** 诊断包里的「本次启动结论」（不含 token、不含 IP、不含引擎日志原文） */
+function launchConclusion() {
+  const launch = activeLaunch;
+  if (!launch) return { state: 'idle', note: '本次没有启动记录' };
+  return {
+    id: launch.id,
+    kind: launch.kind,
+    stage: launch.stage,
+    state: launch.connected ? 'connected' : (launch.failed ? 'failed' : (launch.argsDelivered ? 'ingame' : 'starting')),
+    reason: launch.reason || '',
+    serverKey: launch.serverKey || '',
+    attempts: launch.attempts,
+    argsDelivered: Boolean(launch.argsDelivered),
+    missingArgs: launch.missingArgs || [],
+    entryExe: path.basename(launch.entryExe || ''),
+    realExe: path.basename(launch.realExe || ''),
+    maskedToken: launch.maskedToken || '',
+    signals: launch.signals || {},
+    elapsedMs: Date.now() - launch.issuedAt,
+    engineLogSnippet: launch.engineLogBrief || '',
+  };
+}
+
+/**
+ * 启动后的后台观察：参数投递校验 → 缺参自愈 → 连接判定。
+ *
+ * 不阻塞 IPC 返回：玩家点「进入房间」之后平台窗口马上收起来，
+ * 校验与观察都在后台跑，结论写日志、presence 与上报。
+ */
+async function runLaunchObservation(plan) {
+  const watch = (plan.kind === 'join' || plan.kind === 'spectate' || plan.kind === 'custom')
+    ? watchConnect(plan)
+    : Promise.resolve({ state: 'skipped' });
+
+  const verification = await verifyArgsDelivery(plan);
+
+  if (!verification.ok && verification.real) {
+    const missing = verification.missing || [];
+    const needsDirect = ['join', 'spectate', 'custom'].includes(plan.kind)
+      || missing.some((item) => item.startsWith('-game'));
+    if (!needsDirect) {
+      await failLaunch('args-check', 'ARGS_DROPPED', '关键参数没有送到真进程', { missing: missing.join(' ') });
+      return;
+    }
+    const healed = await selfHealDirect(plan, verification);
+    if (!healed.ok) {
+      // 已经直连重发过还缺参 → ARGS_DROPPED_AFTER_DIRECT（不再重试）
+      const code = (activeLaunch && activeLaunch.attempts >= 2) ? 'ARGS_DROPPED_AFTER_DIRECT' : 'ARGS_DROPPED';
+      await failLaunch('args-check', code, '关键参数没有送到真进程', { missing: missing.join(' ') });
+      showArgsDroppedDialog();
+      return;
+    }
+  }
+
+  await watch;
+}
+
+/** 缺参且自愈没救回来：给玩家一句能看懂的话，并把日志路径给出来 */
+function showArgsDroppedDialog() {
+  if (noWindowDialogShown) return;
+  noWindowDialogShown = true;
+  showMainWindow();
+  dialog.showMessageBox(mainWindow || undefined, {
+    type: 'warning',
+    title: '这个整合包暂时无法自动接入',
+    message: '游戏启动了，但连接参数没有送到真正的游戏程序，平台无法把你带进票指定的房间。',
+    detail: '这通常是这个整合包的启动方式比较特殊（壳把参数丢了）。\n'
+      + '请把启动日志发给客服，平台会按日志里的进程名适配这个整合包：\n'
+      + '启动日志：' + launchLogPath(),
+    buttons: ['打开启动日志', '关闭'],
+    defaultId: 0,
+    cancelId: 1,
+  }).then(({ response }) => {
+    if (response === 0) shell.openPath(launchLogPath());
+  }).catch(() => {});
+}
+
+/**
+ * 兜底对话框里的「用完整参数直接启动游戏」：走 §3.3 的重新签票 + 完整参数路径。
+ *
+ * 旧实现只传 ['-game', modName()]，走兜底必然连不上票指定的房间。
+ */
+async function directLaunchFromDialog(gameDir) {
+  const launch = activeLaunch;
+  if (!launch || !launch.plan) {
+    dialog.showErrorBox('无法直接启动', '这次启动没有可用的启动计划，请回到大厅重新点一次「进入房间」。');
+    return;
+  }
+  const exe = pickDirectExe() || (gameDir ? path.join(gameDir, 'no_hl.exe') : '');
+  if (!exe || !fs.existsSync(exe)) {
+    dialog.showErrorBox('没找到游戏主程序', '游戏目录下没有 no_hl.exe / ESF_mp.exe，请检查整合包是否完整。');
+    return;
+  }
+  try {
+    await stopGameForSwitch();
+  } catch (err) {
+    dialog.showErrorBox('无法结束游戏进程', err.message);
+    return;
+  }
+
+  // 重新签票：旧票可能已被服务端消费或过期
+  let token = launch.token;
+  try {
+    if (launch.kind === 'join' || launch.kind === 'spectate') {
+      const issued = await apiCall(api.launchToken, getSettings(), requireToken(), launch.serverKey, {
+        purpose: launch.purpose === 'spectate' ? 'spectate' : 'join',
+      });
+      token = issued.token;
+    }
+  } catch (err) {
+    dialog.showErrorBox('重新签发进房凭证失败', err.message);
+    return;
+  }
+
+  if (token) prepareLaunch(token, launch.username);
+  const plan = core.buildLaunchPlan({
+    kind: launch.kind,
+    modName: modName(),
+    address: launch.address,
+    map: launch.map,
+    mode: launch.mode,
+    cfgName: launchCfgName(),
+    token,
+    username: launch.username,
+    serverKey: launch.serverKey,
+  });
+  launch.plan = plan;
+  launch.token = token;
+  launch.maskedToken = maskToken(token);
+  launch.entryExe = exe;
+
+  if (!launchRealExeDirect(exe, plan)) {
+    dialog.showErrorBox('直接启动失败', '没能拉起游戏主程序，请把启动日志发给客服。');
+    reportLaunchFailure('fallback', 'DIRECT_LAUNCH_FAILED', '兜底直接启动失败');
+  }
+}
+
+/** 游戏退出：收尾本次启动（presence 回到大厅） */
+function endLaunch() {
+  if (!activeLaunch) return;
+  launchLog('launch: end stage=' + activeLaunch.stage + ' connected=' + activeLaunch.connected);
+  activeLaunch = null;
+}
+
+
 // ================= 自动更新（electron-updater） =================
 let updateState = { status: 'idle' };
 let lastDownloadProgress = { total: 0 };
@@ -530,7 +1325,15 @@ function gameProcessNames() {
  */
 function learnGameProcesses(parentPid) {
   try {
-    const script = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${Number(parentPid)}" | Select-Object -ExpandProperty Name`;
+    // 2026-12-30（P0）：一次 CIM 查询同时取 Name / ExecutablePath / CommandLine，
+    // 多出来的 exe 路径用来定「直连真进程用哪个 exe」（方案 §3.2 / §3.3）。
+    const script = [
+      '$ErrorActionPreference = "SilentlyContinue"',
+      `Get-CimInstance Win32_Process -Filter "ParentProcessId=${Number(parentPid)}" | ForEach-Object {`,
+      '  $obj = [pscustomobject]@{ name = [string]$_.Name; exePath = [string]$_.ExecutablePath }',
+      '  Write-Output ($obj | ConvertTo-Json -Compress)',
+      '}',
+    ].join('; ');
     const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
       encoding: 'utf8',
       windowsHide: true,
@@ -538,11 +1341,20 @@ function learnGameProcesses(parentPid) {
     });
     let learned = false;
     for (const line of String(result.stdout || '').split(/\r?\n/)) {
-      const name = line.trim().toLowerCase();
+      const text = line.trim();
+      if (!text.startsWith('{')) continue;
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch { continue; }
+      const name = String((parsed && parsed.name) || '').trim().toLowerCase();
       if (!name.endsWith('.exe')) continue;
-      if (learnedGameNames.has(name)) continue;
-      learnedGameNames.add(name);
-      learned = true;
+      if (!learnedGameNames.has(name)) {
+        learnedGameNames.add(name);
+        learned = true;
+      }
+      const exePath = String((parsed && parsed.exePath) || '').trim();
+      if (exePath && activeLaunch && Array.isArray(activeLaunch.learnedExes) && !activeLaunch.learnedExes.includes(exePath)) {
+        activeLaunch.learnedExes.push(exePath);
+      }
     }
     if (learned) log('🧩 识别到游戏进程名:', [...learnedGameNames].join(', '));
   } catch {
@@ -613,7 +1425,7 @@ async function stopGameForSwitch() {
   }
 
   for (let i = 0; i < 25; i++) {
-    await wait(200);
+    await scaledDelay(200);
     if (!isGameRunning()) {
       spawnedGamePids.clear();
       return true;
@@ -752,6 +1564,7 @@ function hideToTrayForGame() {
       showMainWindow();
       log('🎮 游戏已退出，平台已恢复');
       releaseSpectateSeat();
+      endLaunch();
     }
   }, 2500);
 }
@@ -814,6 +1627,59 @@ function checkGameDir() {
   }
   if (!fs.existsSync(current.esfModDir)) throw new Error(`找不到模组目录：${current.esfModDir}`);
   if (!modName()) throw new Error('模组目录不合法');
+
+  // 2026-12-30（P0）：模组目录必须真的有模组内容。
+  // 只判「目录存在」会让 -game esf 拉起一个空模组，玩家看到的是「游戏开了但进不去」。
+  if (!modDirLooksValid(current.esfModDir)) {
+    launchLog('launch: GAME_DIR_INVALID（模组目录缺少 liblist.gam 或 maps/*.bsp）');
+    postLaunchReport({
+      serverKey: null,
+      address: null,
+      purpose: 'join',
+      stage: 'preflight',
+      reasonCode: 'GAME_DIR_INVALID',
+      detail: '模组目录缺少 liblist.gam 或 maps/*.bsp',
+      launcherVersion: app.getVersion(),
+      argsDelivered: false,
+      missingArgs: [],
+      signals: {},
+      elapsedMs: 0,
+      clientOs: process.platform + ' ' + process.arch,
+    });
+    throw new Error('模组目录不完整（缺少 liblist.gam 或 maps/*.bsp），请重新选择游戏目录');
+  }
+
+  // 线索只提示不拦截：壳 / 真进程分离、新引擎布局都值得让客服知道
+  for (const hint of gameDirHints(current)) launchLog('launch: hint ' + hint);
+}
+
+/** 模组目录是否真的有模组内容（liblist.gam 或 maps/*.bsp） */
+function modDirLooksValid(modDir) {
+  try {
+    if (fs.existsSync(path.join(modDir, 'liblist.gam'))) return true;
+    const mapsDir = path.join(modDir, 'maps');
+    if (fs.existsSync(mapsDir) && fs.readdirSync(mapsDir).some((f) => f.toLowerCase().endsWith('.bsp'))) return true;
+  } catch {
+    /* 读不到就当无效 */
+  }
+  return false;
+}
+
+/** 启动前的目录线索（只提示，不拦截启动） */
+function gameDirHints(current) {
+  const hints = [];
+  const root = current.hlPath ? path.dirname(current.hlPath) : '';
+  const modParent = current.esfModDir ? path.dirname(current.esfModDir) : '';
+  if (root && modParent && path.resolve(root).toLowerCase() !== path.resolve(modParent).toLowerCase()) {
+    hints.push('主程序不在模组目录的上级目录里');
+  }
+  if (root) {
+    for (const name of ['no_hl.exe', 'ESF_mp.exe']) {
+      if (fs.existsSync(path.join(root, name))) hints.push('根目录存在 ' + name + '（可能是壳 / 真进程分离）');
+    }
+    if (fs.existsSync(path.join(root, 'engine', 'engine.cfg'))) hints.push('新引擎布局：启动参数写入 engine/engine.cfg');
+  }
+  return hints;
 }
 
 // 三开时每个实例用独立 cfg，避免共用 esf 目录时后启动的实例覆盖前一个的 token
@@ -823,6 +1689,7 @@ function launchCfgName() {
 
 /** 写 Token + 清掉会覆盖它的旧残留 */
 function prepareLaunch(token, username) {
+  core.assertLaunchToken(token);
   const current = getSettings();
   const safeUser = core.sanitizeInfoValue(username, `Player_${String(token).slice(0, 4)}`);
 
@@ -837,29 +1704,33 @@ function prepareLaunch(token, username) {
 /** 新引擎模式下被改写的 engine.cfg，退出时还原 */
 let activeEngineCfg = '';
 
-function spawnGame(args) {
+function spawnGame(args, plan = null) {
   const current = getSettings();
   const gameDir = path.dirname(current.hlPath);
   clearMatchEndFlag();
   const fullArgs = launchArgsWithCompat(args);
+  // S1 连接判定需要引擎控制台日志：-condebug 只在这里追加，
+  // 不进 buildJoinArgs / buildLocalArgs 的输出（这两个函数的契约保持不变）。
+  const debugArgs = launchDebugLogEnabled() ? ['-condebug'] : [];
+  const allArgs = [...fullArgs, ...debugArgs];
 
   // 新引擎（ESF Engine 1.0）：ESF.exe 只认 engine.cfg，命令行参数会被丢弃
-  let spawnArgs = fullArgs;
+  let spawnArgs = allArgs;
   const engineCfg = core.detectEngineCfg(current.hlPath);
   if (engineCfg) {
     try {
-      const applied = core.applyEngineArgs(engineCfg, fullArgs);
+      core.applyEngineArgs(engineCfg, allArgs);
       activeEngineCfg = engineCfg;
       spawnArgs = [];
       log('🎛 新引擎模式：启动参数已写入 engine.cfg');
-      log('   Launcher =', applied.launcher);
     } catch (err) {
       log('⚠️ 写入 engine.cfg 失败，回退为命令行传参:', err.message);
     }
   }
 
-  log('🚀 启动命令:', core.formatCommand(current.hlPath, spawnArgs));
-  appendLaunchLog(`launch exe=${current.hlPath} cwd=${gameDir} compat=${!!current.compatMode} args=${JSON.stringify(spawnArgs)}`);
+  const safeArgs = core.redactLaunchArgs(allArgs);
+  log('🚀 启动命令:', core.formatCommand(current.hlPath, safeArgs));
+  appendLaunchLog(`launch exe=${current.hlPath} cwd=${gameDir} compat=${!!current.compatMode} args=${JSON.stringify(safeArgs)}`);
   appendLaunchLog('spawn options windowsHide=false (normal visible window)');
 
   return new Promise((resolve, reject) => {
@@ -882,6 +1753,7 @@ function spawnGame(args) {
       log(`✅ 已拉起游戏主程序 (pid=${child.pid})`);
       appendLaunchLog(`spawned pid=${child.pid}`);
       spawnedGamePids.add(child.pid);
+      if (activeLaunch && !activeLaunch.entryExe) activeLaunch.entryExe = current.hlPath;
       // 壳进程通常几秒内拉起真正的游戏进程，认一次名字并持续复用
       for (const delay of [4000, 12000]) {
         const timer = setTimeout(() => learnGameProcesses(child.pid), delay);
@@ -889,6 +1761,9 @@ function spawnGame(args) {
       }
       child.unref();
       watchGameWindow(gameDir).catch((err) => appendLaunchLog(`window watcher error: ${err.message}`));
+      if (plan) {
+        runLaunchObservation(plan).catch((err) => launchLog(`launch: observer error: ${err.message}`));
+      }
       resolve(child.pid);
     });
 
@@ -970,11 +1845,11 @@ function appendLaunchLog(line) {
 }
 
 /** 带重试的启动：失败最多重试 2 次（1.5s / 3s），仍失败才抛错 */
-async function spawnGameWithRetry(args) {
+async function spawnGameWithRetry(args, plan = null) {
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      return await spawnGame(args);
+      return await spawnGame(args, plan);
     } catch (err) {
       lastError = err;
       appendLaunchLog(`attempt ${attempt} failed: ${err.message}`);
@@ -1038,13 +1913,18 @@ function revealHiddenGameWindows(handles) {
 async function watchGameWindow(gameDir) {
   noWindowDialogShown = false;
   const startedAt = Date.now();
+  // 测试里把 26 秒的观察窗口按缩时系数压缩，线上恒为 1
+  const limit = Math.round(26000 * LAUNCH_TIME_SCALE);
+  const quick = Math.round(2400 * LAUNCH_TIME_SCALE);
+  const mid = Math.round(5000 * LAUNCH_TIME_SCALE);
+  const revealLimit = Math.round(9000 * LAUNCH_TIME_SCALE);
   let sawProcess = false;
   let revealTried = false;
   let probeErrorLogged = false;
   let nextDelay = 600;
   let elapsed = 0;
-  while (elapsed < 26000) {
-    await wait(nextDelay);
+  while (elapsed < limit) {
+    await scaledDelay(nextDelay);
     elapsed = Date.now() - startedAt;
     const probe = probeGameWindows();
     if (probe.error) {
@@ -1056,7 +1936,7 @@ async function watchGameWindow(gameDir) {
       appendLaunchLog('window detected at ' + (Math.round(elapsed / 100) / 10) + 's ' + windowBrief(probe.visible));
       return;
     }
-    if (probe.hidden.length > 0 && !revealTried && elapsed <= 9000) {
+    if (probe.hidden.length > 0 && !revealTried && elapsed <= revealLimit) {
       revealTried = true;
       appendLaunchLog('window hidden at ' + (Math.round(elapsed / 100) / 10) + 's ' + windowBrief(probe.hidden) + '; trying ShowWindow');
       revealHiddenGameWindows(probe.hidden.map((w) => w.hwnd));
@@ -1068,78 +1948,68 @@ async function watchGameWindow(gameDir) {
       }
     }
     if (!probe.processes.length && !probe.visible.length && !probe.hidden.length) {
-      if (elapsed >= 2400) {
+      if (elapsed >= quick) {
         appendLaunchLog('game process exited before window at ' + (Math.round(elapsed / 100) / 10) + 's');
         showNoWindowDialog(gameDir, 'exited');
         return;
       }
-    } else if (sawProcess && !probe.processes.length && !probe.windows.length && elapsed >= 5000) {
+    } else if (sawProcess && !probe.processes.length && !probe.windows.length && elapsed >= mid) {
       appendLaunchLog('game process exited before window at ' + (Math.round(elapsed / 100) / 10) + 's');
       showNoWindowDialog(gameDir, 'exited');
       return;
     }
-    nextDelay = elapsed < 3500 ? 600 : (elapsed < 10000 ? 1100 : (elapsed < 16000 ? 2500 : 6000));
+    nextDelay = elapsed < Math.round(3500 * LAUNCH_TIME_SCALE) ? 600 : (elapsed < Math.round(10000 * LAUNCH_TIME_SCALE) ? 1100 : (elapsed < Math.round(16000 * LAUNCH_TIME_SCALE) ? 2500 : 6000));
   }
   const finalProbe = probeGameWindows();
   if (!isGameRunning() && !finalProbe.processes.length) {
-    appendLaunchLog('game process exited before window at 25s');
+    appendLaunchLog('game process exited before window at ' + Math.round(limit / 1000) + 's');
     showNoWindowDialog(gameDir, 'exited');
     return;
   }
-  appendLaunchLog('process running but no window after 25s' + (finalProbe.hidden.length ? ' (hidden window remains: ' + windowBrief(finalProbe.hidden) + ')' : ''));
+  appendLaunchLog('process running but no window after ' + Math.round(limit / 1000) + 's' + (finalProbe.hidden.length ? ' (hidden window remains: ' + windowBrief(finalProbe.hidden) + ')' : ''));
   showNoWindowDialog(gameDir, finalProbe.hidden.length ? 'hidden' : 'no-window');
 }
 
+/**
+ * 兜底直连（旧名保留，避免别处引用断掉）。
+ *
+ * 旧实现只传 ['-game', modName()]，走兜底必然连不上票指定的房间；
+ * 现在必须带完整的 plan.args（+connect / +setinfo / +exec）。
+ */
 function launchDirectNoHl(gameDir) {
-  const exe = path.join(gameDir, 'no_hl.exe');
-  if (!fs.existsSync(exe)) return false;
-  try {
-    const child = spawn(exe, launchArgsWithCompat(['-game', modName()]), {
-      cwd: gameDir,
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: false, // 直接启动同样必须是正常可见窗口
-    });
-    child.once('spawn', () => {
-      appendLaunchLog(`fallback direct no_hl.exe pid=${child.pid}`);
-      spawnedGamePids.add(child.pid);
-      child.unref();
-    });
-    child.once('error', (err) => appendLaunchLog(`fallback direct error: ${err.message}`));
-    return true;
-  } catch (err) {
-    appendLaunchLog(`fallback direct throw: ${err.message}`);
-    return false;
-  }
+  const launch = activeLaunch;
+  if (!launch || !launch.plan) return false;
+  const exe = pickDirectExe() || (gameDir ? path.join(gameDir, 'no_hl.exe') : '');
+  if (!exe || !fs.existsSync(exe)) return false;
+  return launchRealExeDirect(exe, launch.plan);
 }
 
 function showNoWindowDialog(gameDir, reason = 'no-window') {
   if (noWindowDialogShown) return;
   noWindowDialogShown = true;
   showMainWindow(); // 失败时平台还在托盘里，先把平台叫回来，避免提示框没有可见父窗
-  const canDirect = fs.existsSync(path.join(gameDir, 'no_hl.exe'));
+  const canDirect = Boolean(pickDirectExe()) || fs.existsSync(path.join(gameDir, 'no_hl.exe'));
+  const directLabel = '用完整参数直接启动游戏';
   appendLaunchLog('no window dialog: reason=' + reason);
   const isExited = reason === 'exited';
   const isHidden = reason === 'hidden';
   const message = isExited
     ? '游戏进程还没显示出窗口就退出了。'
     : (isHidden ? '检测到游戏窗口仍处于隐藏状态，自动显示没有成功。' : '游戏进程已经起来了，但 25 秒内没有检测到可见窗口。');
-  const buttons = [...(canDirect ? ['直接启动 no_hl.exe'] : []), '打开启动日志', '关闭'];
+  const buttons = [...(canDirect ? [directLabel] : []), '打开启动日志', '关闭'];
   const options = {
     type: 'warning',
     title: isExited ? '游戏启动失败' : '游戏已启动，但窗口没有显示',
     message,
     detail: '平台已改为正常窗口方式启动，不再用隐藏方式拉起游戏。\n'
-      + '如果偶尔仍出现：可以先点“直接启动 no_hl.exe”（整合包有）；没有的话在设置 → 启动兼容里试兼容模式，或在设置里导出诊断包。\n'
+      + '如果偶尔仍出现：可以先点“' + directLabel + '”（会用完整连接参数重新签票并直连真正的游戏程序）；没有的话在设置 → 启动兼容里试兼容模式，或在设置里导出诊断包。\n'
       + 'Steam 正版目录的本地文件也能正常启动，原因不在 -game esf 参数，也不需要因此换整合包。\n'
       + '启动日志：' + launchLogPath(),
   };
   dialog.showMessageBox(mainWindow || undefined, { ...options, buttons, defaultId: 0, cancelId: buttons.length - 1 }).then(({ response }) => {
     const choice = buttons[response];
-    if (choice === '直接启动 no_hl.exe') {
-      if (!launchDirectNoHl(gameDir)) {
-        dialog.showErrorBox('没找到 no_hl.exe', '游戏目录下没有 no_hl.exe，请检查整合包是否完整。');
-      }
+    if (choice === directLabel) {
+      directLaunchFromDialog(gameDir);
     } else if (choice === '打开启动日志') {
       shell.openPath(launchLogPath());
     }
@@ -1269,6 +2139,9 @@ handle('app:export-diagnosis', async () => {
   lines.push('--- 游戏窗口探针（最近一次） ---');
   try { lines.push(JSON.stringify(lastGameWindowProbe)); } catch { lines.push('(读取失败)'); }
   lines.push('启动方式: windowsHide=false（正常可见窗口）');
+  lines.push('');
+  lines.push('--- 本次启动结论 ---');
+  try { lines.push(JSON.stringify(launchConclusion(), null, 2)); } catch { lines.push('(读取失败)'); }
   lines.push('');
   lines.push('--- launcher.log（最近 300 行） ---');
   try {
@@ -1593,9 +2466,13 @@ handle('favorites:remove', async ({ serverKey } = {}) =>
 handle('presence:ping', async (payload = {}) => {
   requireToken();
 
-  const running = isGameRunning();
-  const state = running ? 'ingame' : 'lobby';
-  const serverKey = running ? lastServerKey || getSettings().localServerKey : undefined;
+  // 2026-12-30（P0）：状态机四态 + 服务端能力协商。
+  // apiVersion < 2 的旧服务端只认 lobby/ingame，mapPresenceState 会降级映射，
+  // 保证任何情况下都不谎报「已进服」。
+  const apiVersion = await resolveApiVersion();
+  const current = launchState();
+  const state = core.mapPresenceState(current.state, apiVersion);
+  const serverKey = state === 'lobby' ? undefined : current.serverKey;
   const wantedMode = payload?.presenceMode;
   const presenceMode = ['online', 'focus', 'dnd'].includes(wantedMode) ? wantedMode : undefined;
 
@@ -1903,44 +2780,33 @@ handle('launch:token', async ({ serverKey }) => {
 });
 
 handle('launch:join', async ({ serverKey, ip, port }) => {
-  const current = getSession();
   requireToken();
   checkGameDir();
 
   const switched = await stopGameForSwitch();
-  const issued = await apiCall(api.launchToken, getSettings(), requireToken(), serverKey);
-  const username = (current.user && (current.user.gameName || current.user.username)) || 'Player';
-
-  prepareLaunch(issued.token, username);
-
-  const address = `${ip}:${port}`;
+  // 地址以服务端签票返回的权威地址为准；前端传的 ip/port 只是兜底
+  const { plan, username } = await issueLaunchPlan({ kind: 'join', serverKey, address: `${ip}:${port}` });
+  prepareLaunch(plan.token, username);
   lastServerKey = serverKey;
-  await spawnGameWithRetry(core.buildJoinArgs(modName(), address, launchCfgName()));
+  await spawnGameWithRetry(plan.args, plan);
   hideToTrayForGame();
-  log(`🌐 正在连接 ${address}`);
-  return { address, maskedToken: maskToken(issued.token), switched };
+  log(`🌐 正在连接 ${plan.address}`);
+  return { address: plan.address, maskedToken: maskToken(plan.token), switched };
 });
 
 handle('launch:spectate', async ({ serverKey, ip, port }) => {
-  const current = getSession();
   requireToken();
   checkGameDir();
   if (!serverKey) throw new Error('观战需要指定服务器');
 
   const switched = await stopGameForSwitch();
-  const issued = await apiCall(api.launchToken, getSettings(), requireToken(), serverKey, {
-    purpose: 'spectate',
-  });
-  const username = (current.user && (current.user.gameName || current.user.username)) || 'Player';
-
-  prepareLaunch(issued.token, username);
-
-  const address = `${ip}:${port}`;
+  const { plan, username } = await issueLaunchPlan({ kind: 'spectate', serverKey, address: `${ip}:${port}` });
+  prepareLaunch(plan.token, username);
   lastServerKey = serverKey;
-  await spawnGameWithRetry(core.buildJoinArgs(modName(), address, launchCfgName()));
+  await spawnGameWithRetry(plan.args, plan);
   hideToTrayForGame();
-  log(`👁 观战 ${address}`);
-  return { address, spectator: true, maskedToken: maskToken(issued.token), switched };
+  log(`👁 观战 ${plan.address}`);
+  return { address: plan.address, spectator: true, maskedToken: maskToken(plan.token), switched };
 });
 
 // 未登记服务器：直接 connect，不带平台身份（AMXX 不会做身份校验）
@@ -1954,12 +2820,13 @@ handle('launch:join-custom', async ({ address } = {}) => {
 
   const target = `${matched[1]}:${matched[2]}`;
   const switched = await stopGameForSwitch();
-  await spawnGameWithRetry(['-game', modName(), '+connect', target]);
+  const { plan } = await issueLaunchPlan({ kind: 'custom', address: target });
+  await spawnGameWithRetry(plan.args, plan);
   hideToTrayForGame();
   log(`🌐 自定义服务器直连 ${target}（不带平台身份）`);
   return { address: target, platform: false, switched };
 });
-handle('launch:local', async ({ map, mode }) => {  const current = getSession();
+handle('launch:local', async ({ map, mode }) => {
   requireToken();
   checkGameDir();
 
@@ -1967,23 +2834,22 @@ handle('launch:local', async ({ map, mode }) => {  const current = getSession();
   if (!safeMap) throw new Error('请先选择地图');
 
   const switched = await stopGameForSwitch();
-  const issued = await apiCall(api.launchToken, getSettings(), requireToken(), getSettings().localServerKey);
-  const username = (current.user && (current.user.gameName || current.user.username)) || 'Player';
-
-  prepareLaunch(issued.token, username);
+  const { plan, username } = await issueLaunchPlan({ kind: 'local', map: safeMap, mode });
+  prepareLaunch(plan.token, username);
   lastServerKey = getSettings().localServerKey;
   const modeInfo = core.applyLocalGameMode(getSettings().esfModDir, mode);
   log(`🎮 本地模式 mp_gamemode=${modeInfo.mode}（写入 ${modeInfo.changed.join(', ') || '无'}）`);
-  await spawnGameWithRetry(core.buildLocalArgs(modName(), safeMap, mode, launchCfgName()));
+  await spawnGameWithRetry(plan.args, plan);
   hideToTrayForGame();
-  return { map: safeMap, mode: mode === 'deathmatch' ? 'deathmatch' : 'team', gameMode: modeInfo.mode, changedFiles: modeInfo.changed, maskedToken: maskToken(issued.token), switched };
+  return { map: safeMap, mode: mode === 'deathmatch' ? 'deathmatch' : 'team', gameMode: modeInfo.mode, changedFiles: modeInfo.changed, maskedToken: maskToken(plan.token), switched };
 });
 
 // 游客模式：不登录平台，直接拉起游戏主菜单（插件开放时可进服）
 handle('launch:guest', async () => {
   checkGameDir();
   const switched = await stopGameForSwitch();
-  await spawnGameWithRetry(['-game', modName()]);
+  const { plan } = await issueLaunchPlan({ kind: 'guest' });
+  await spawnGameWithRetry(plan.args, plan);
   hideToTrayForGame();
   return { guest: true, switched };
 });

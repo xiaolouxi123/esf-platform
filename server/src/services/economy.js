@@ -24,7 +24,19 @@ async function getWallet(userId) {
  *  - 大厅在线 1 金币/分钟
  *  - 游戏中 2 金币/分钟
  * 最长一次补 5 分钟，避免离线很久后一次爆金币。
+ *
+ * 客户端四态上报后的计费口径（不多发也不少发，不新增薅金口子）：
+ *  - lobby     1 金/分，流水记 online_time
+ *  - starting  1 金/分（按大厅算），流水记 online_time
+ *  - ingame    2 金/分，流水记 game_time
+ *  - connected 2 金/分（视同 ingame），流水记 game_time
  */
+
+/** 游戏中口径：ingame 和 connected 都算在游戏里 */
+function isGameState(state) {
+  return state === 'ingame' || state === 'connected';
+}
+
 async function awardPresenceCoins(userId, state) {
   await ensureWallet(userId);
   const row = await one('SELECT last_earned_at FROM wallets WHERE user_id = ? LIMIT 1', [userId]);
@@ -38,7 +50,8 @@ async function awardPresenceCoins(userId, state) {
   const minutes = Math.min(5, Math.floor((Date.now() - last) / 60000));
   if (minutes < 1) return getWallet(userId);
 
-  const amount = minutes * (state === 'ingame' ? 2 : 1);
+  const inGame = isGameState(state);
+  const amount = minutes * (inGame ? 2 : 1);
   const result = await q(
     `UPDATE wallets
         SET coins = coins + ?, total_earned = total_earned + ?, last_earned_at = NOW()
@@ -51,7 +64,7 @@ async function awardPresenceCoins(userId, state) {
     await q('INSERT INTO coin_transactions (user_id, amount, reason) VALUES (?, ?, ?)', [
       userId,
       amount,
-      state === 'ingame' ? 'game_time' : 'online_time',
+      inGame ? 'game_time' : 'online_time',
     ]);
   }
 

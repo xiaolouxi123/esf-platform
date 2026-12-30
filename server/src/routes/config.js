@@ -49,7 +49,7 @@ router.get('/config', async (req, res, next) => {
         maintenance: platform.maintenance,
         maintenanceText: platform.maintenanceText,
         minLauncherVersion: env.minLauncherVersion,
-        apiVersion: 1,
+        apiVersion: 2,
         version: env.version,
         db: dbUp ? 'up' : 'down',
         inviteRequired: Boolean(platform.inviteRequired),

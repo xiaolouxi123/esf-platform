@@ -141,6 +141,38 @@ const presenceLimiter = makeLimiter({
   message: '在线状态上报太频繁，请稍等一会儿',
 });
 
+/**
+ * 启动失败上报：每用户每分钟 10 条。
+ *
+ * 一次启动失败最多产生 2~3 条上报（自愈前 / 直连后 / 连接观察超时），
+ * 阈值按这个口径留了 3 倍余量：正常玩家上报不被挡，被刷时也不会堆脏数据。
+ * 计数键走 userOrIp：限流器挂在 requireAuth 之后，按用户维度计。
+ */
+const launchReportLimiter = makeLimiter({
+  windowMs: 60_000,
+  limit: threshold('LAUNCH_REPORT_RATE_LIMIT', 10),
+  message: '启动失败上报太频繁，请稍等一会儿',
+});
+
+/**
+ * 排位结算相关写操作限流（2026-12-31 排位结算鉴权修复）。
+ *
+ * /ranked/settle 现在只会拒绝，但**每次拒绝都写一条审计**，没有限流时被刷
+ * 会把 audit_logs 撑大；阈值 20 次/分对正常调用（启动器补交最多 3 次重试）足够宽松。
+ * /ranked/finish 是管理员手动结算，30 次/分同样远高于人工操作频率。
+ */
+const rankedSettleLimiter = makeLimiter({
+  windowMs: windowMs(),
+  limit: threshold('RANKED_SETTLE_RATE_LIMIT', 20),
+  message: '排位结算提交太频繁，请稍后再试',
+});
+
+const rankedFinishLimiter = makeLimiter({
+  windowMs: windowMs(),
+  limit: threshold('RANKED_FINISH_RATE_LIMIT', 30),
+  message: '结算操作太频繁，请稍后再试',
+});
+
 module.exports = {
   loginLimiter,
   registerLimiter,
@@ -154,4 +186,7 @@ module.exports = {
   membersPresenceLimiter,
   rankedStateLimiter,
   presenceLimiter,
+  launchReportLimiter,
+  rankedSettleLimiter,
+  rankedFinishLimiter,
 };

@@ -25,10 +25,11 @@ const PLATFORM_USER_KEY = '_platform_user';
  * 下次启动又会在 `exec config.cfg` 时把它们塞回 userinfo，
  * 从而把启动器刚写进去的新 Token 覆盖成上一次的旧值。
  *
- * _platform_spectator 同理：插件只在观战时写 1、普通进服不写也不清，
- * 残留会让玩家下次以 join 进服仍被当成观战者，所以必须一起清。
+ * _platform_spectator、_platform_boss、_platform_map 同理：这些字段可能来自旧的
+ * 本地开房/验收配置，残留会挤占 GoldSrc 256 字节 userinfo，导致新 token 被丢弃，
+ * 所以下次平台启动必须一起清掉。
  */
-const STALE_PLATFORM_RE = /^\s*setinfo\s+"?(?:_platform_token|_platform_user|_platform_spectator)\b/i;
+const STALE_PLATFORM_RE = /^[ \t]*setinfo[ \t]+"?_platform_(?:token|user|spectator|boss|map)"?(?=[ \t\r\n]|$)[^\r\n]*(?:\r\n?|\n|$)/gim;
 
 // 会覆盖 userinfo 的配置文件的检查顺序
 const STALE_SCAN_FILES = ['config.cfg', 'autoexec.cfg', 'userconfig.cfg'];
@@ -98,11 +99,8 @@ function writeLauncherCfg(modDir, token, username, cfgName = CFG_NAME) {
 }
 
 /**
- * 删掉其它 cfg 里残留的 `_platform_token` / `_platform_user`，
- * 保证「谁最后执行都不会覆盖启动器写的新 Token」。
- *
- * 以 latin1 读写是为了逐字节保留原文件（config.cfg 里可能存着 GBK/UTF-8 的
- * 中文玩家名），我们只删除纯 ASCII 的那两行。
+ * 以 latin1 逐字节处理 GBK / UTF-8 配置，只删旧平台字段所在行。
+ * 原有 BOM 和各行的换行符保持不变。
  */
 function stripStalePlatformInfo(modDir) {
   const cleaned = [];
@@ -120,14 +118,12 @@ function stripStalePlatformInfo(modDir) {
       continue;
     }
 
-    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    const lines = raw.split(/\r?\n/);
-    const kept = lines.filter((line) => !STALE_PLATFORM_RE.test(line));
-
-    if (kept.length === lines.length) continue;
+    const bom = raw.startsWith('\xef\xbb\xbf') ? '\xef\xbb\xbf' : '';
+    const kept = bom + raw.slice(bom.length).replace(STALE_PLATFORM_RE, '');
+    if (kept === raw) continue;
 
     try {
-      fs.writeFileSync(file, kept.join(eol), 'latin1');
+      fs.writeFileSync(file, kept, 'latin1');
       cleaned.push(name);
     } catch (err) {
       failed.push({ name, error: err.message });
@@ -140,11 +136,12 @@ function stripStalePlatformInfo(modDir) {
 // ================= 启动参数 =================
 
 /** 启动本地地图：先 exec 应用 Token，再开图；mp_gamemode 2=组队，0=混战 */
-function buildLocalArgs(modName, map, mode = 'team', cfgName = CFG_NAME) {
+function buildLocalArgs(modName, map, mode = 'team', cfgName = CFG_NAME, token = '', username = '') {
   const gameMode = mode === 'deathmatch' ? '0' : '2';
   return [
     '-game',
     modName,
+    ...platformInfoArgs(token, username),
     '+exec',
     cfgName,
     '+map',
@@ -215,15 +212,45 @@ function applyLocalGameMode(modDir, mode = 'team') {
   return { mode: Number(value), changed };
 }
 
-/** 一键连服：先 exec 应用 Token，再 connect，顺序不能反 */
-function buildJoinArgs(modName, address, cfgName = CFG_NAME) {
-  return ['-game', modName, '+exec', cfgName, '+connect', address];
+function assertLaunchToken(token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) {
+    throw new Error('平台启动凭证格式无效');
+  }
+}
+
+/** 命令行携带本次签发的身份，旧引擎仍可从实例对应的 cfg 读取。 */
+function platformInfoArgs(token, username) {
+  if (token === '') return [];
+  assertLaunchToken(token);
+  const safeUser = sanitizeInfoValue(username, `Player_${token.slice(0, 4)}`);
+  return ['+setinfo', PLATFORM_TOKEN_KEY, token, '+setinfo', PLATFORM_USER_KEY, safeUser];
+}
+
+/** 一键连服：当前 token 直接随本实例启动参数传入，cfg 仍作为旧引擎兜底。 */
+function buildJoinArgs(modName, address, cfgName = CFG_NAME, token = '', username = '') {
+  return [
+    '-game', modName,
+    ...platformInfoArgs(token, username),
+    '+exec', cfgName,
+    '+connect', address,
+  ];
+}
+
+function formatArgs(args) {
+  return args.map((a) => (/[\s"]/.test(a) ? `"${a}"` : a)).join(' ');
 }
 
 /** 拼成方便看日志的一行命令 */
 function formatCommand(exePath, args) {
-  const quoted = args.map((a) => (/[\s"]/.test(a) ? `"${a}"` : a)).join(' ');
-  return `"${exePath}" ${quoted}`;
+  return `"${exePath}" ${formatArgs(args)}`;
+}
+
+function redactLaunchArgs(args) {
+  const out = [...(args || [])];
+  for (let i = 0; i < out.length - 2; i += 1) {
+    if (out[i] === '+setinfo' && out[i + 1] === PLATFORM_TOKEN_KEY) out[i + 2] = '<redacted>';
+  }
+  return out;
 }
 
 // ================= 目录识别 =================
@@ -322,11 +349,14 @@ function applyEngineArgs(cfgPath, args) {
   // Launcher 里已经带 -game <mod>，避免重复
   if (/^-game$/i.test(rest[0] || '')) rest = rest.slice(2);
 
-  const launcher = rest.length ? `${matched[2].trim()} ${rest.join(' ')}`.trim() : matched[2].trim();
-  const next = base.replace(/^([ \t]*Launcher[ \t]*=[ \t]*)(.*)$/im, (line, prefix) => `${prefix}${launcher}`);
+  // 原文件按字节保留，新增参数与 launcher.cfg 一样用 UTF-8，避免中文名被截成低字节。
+  const original = matched[2].trim();
+  const extra = (original && rest.length ? ' ' : '') + formatArgs(rest);
+  const bytes = original + Buffer.from(extra, 'utf8').toString('latin1');
+  const next = base.replace(/^([ \t]*Launcher[ \t]*=[ \t]*)(.*)$/im, (line, prefix) => `${prefix}${bytes}`);
 
   fs.writeFileSync(cfgPath, next, 'latin1');
-  return { cfgPath, launcher };
+  return { cfgPath, launcher: original + extra };
 }
 
 /** 退出时把 engine.cfg 还原成备份内容（备份保留，下次启动仍从它重建） */
@@ -772,6 +802,361 @@ function buildApplyUpdateScript({
   return lines.join('\r\n') + '\r\n';
 }
 
+// ================= 启动计划（LaunchPlan）=================
+//
+// 2026-12-30（P0）：把「本次启动要达成什么」显式化。
+// 过去 5 个 handle 各自拼各自的参数，出问题只能靠猜；现在每种启动都产出一份
+// plan：参数（args）+ 必须到达真进程的关键参数（mustHave）。
+//
+// mustHave 只写「键名」和「+connect 的目标地址」，**不写 token 值**：
+// 参数校验失败时只报「少了哪个参数」，凭证绝不进日志。
+
+const LAUNCH_KINDS = ['join', 'spectate', 'custom', 'local', 'guest'];
+
+/** 值里含 IP 或 host:port 时不进日志/上报（目标地址由 server_key 反查） */
+function isAddressLike(value) {
+  const text = String(value || '');
+  if (/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(text)) return true;
+  if (/^[^:\s]+:\d+$/.test(text)) return true;
+  return false;
+}
+
+/** mustHave 条目转成可读标签：地址只留键名，其余带值 */
+function mustHaveLabel(seq) {
+  const key = String((seq && seq[0]) || '');
+  const value = seq && seq.length > 1 ? String(seq[1]) : '';
+  if (!value) return key;
+  if (isAddressLike(value)) return key;
+  return key + ' ' + value;
+}
+
+/**
+ * 生成一次启动的计划。
+ *
+ * @param {string} input.kind          join | spectate | custom | local | guest
+ * @param {string} input.modName       模组目录名（-game 的值）
+ * @param {string} [input.address]     目标地址 ip:port
+ * @param {string} [input.map]         本地开图的地图名
+ * @param {string} [input.mode]        本地开图模式 team | deathmatch
+ * @param {string} [input.cfgName]     cfg 文件名（三开时每个实例一份）
+ * @param {string} [input.token]       本次签发的平台凭证
+ * @param {string} [input.username]    平台昵称（写进 userinfo）
+ * @param {string} [input.serverKey]   票绑定的服务器
+ * @returns {{kind:string, args:string[], mustHave:string[][], token:string, serverKey:string, address:string}}
+ */
+function buildLaunchPlan(input = {}) {
+  const kind = String(input.kind || '').trim().toLowerCase();
+  if (!LAUNCH_KINDS.includes(kind)) throw new Error('未知的启动类型：' + kind);
+  const modName = String(input.modName || '').trim();
+  if (!modName) throw new Error('缺少模组名');
+  const address = String(input.address || '').trim();
+  const cfgName = String(input.cfgName || CFG_NAME);
+  const token = String(input.token || '');
+  const username = String(input.username || '');
+
+  let args;
+  if (kind === 'join' || kind === 'spectate') {
+    if (!address) throw new Error('连服必须带目标地址');
+    args = buildJoinArgs(modName, address, cfgName, token, username);
+  } else if (kind === 'custom') {
+    if (!address) throw new Error('直连必须带目标地址');
+    args = ['-game', modName, '+connect', address];
+  } else if (kind === 'local') {
+    const map = sanitizeMapName(input.map);
+    if (!map) throw new Error('地图名不合法');
+    args = buildLocalArgs(modName, map, input.mode || 'team', cfgName, token, username);
+  } else {
+    args = ['-game', modName];
+  }
+
+  // 必须出现在**真进程**命令行里的关键参数。
+  // '+setinfo _platform_token' 只比键名：凭证值永远不参与比较，也不落日志。
+  const mustHave = [['-game', modName]];
+  if (kind === 'join' || kind === 'spectate' || kind === 'custom') mustHave.push(['+connect', address]);
+  if (kind === 'join' || kind === 'spectate') mustHave.push(['+setinfo', PLATFORM_TOKEN_KEY]);
+
+  return {
+    kind,
+    args,
+    mustHave,
+    token,
+    serverKey: String(input.serverKey || ''),
+    address,
+  };
+}
+
+/** 把 Windows 命令行拆成参数数组（处理双引号与 \" 转义） */
+function splitCommandLine(cmdline) {
+  const text = String(cmdline || '');
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  let has = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '\\' && i + 1 < text.length && text[i + 1] === '"') { cur += '"'; has = true; i += 1; continue; }
+      if (ch === '"') { quoted = false; continue; }
+      cur += ch;
+      has = true;
+      continue;
+    }
+    if (ch === '"') { quoted = true; has = true; continue; }
+    if (/\s/.test(ch)) {
+      if (has) { out.push(cur); cur = ''; has = false; }
+      continue;
+    }
+    cur += ch;
+    has = true;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+
+/**
+ * 判断关键参数是否真的送到了真进程。
+ *
+ * @param {string} cmdline  真进程命令行原文
+ * @param {string[][]} mustHave  buildLaunchPlan 产出的关键参数
+ * @returns {{ok:boolean, missing:string[]}}
+ */
+function argsDelivered(cmdline, mustHave) {
+  const tokens = splitCommandLine(cmdline).map((item) => item.toLowerCase());
+  const missing = [];
+  for (const seq of Array.isArray(mustHave) ? mustHave : []) {
+    const want = (Array.isArray(seq) ? seq : []).map((item) => String(item).toLowerCase());
+    if (!want.length) continue;
+    let hit = false;
+    for (let i = 0; i + want.length <= tokens.length; i += 1) {
+      let ok = true;
+      for (let j = 0; j < want.length; j += 1) {
+        if (tokens[i + j] !== want[j]) { ok = false; break; }
+      }
+      if (ok) { hit = true; break; }
+    }
+    if (!hit) missing.push(mustHaveLabel(seq));
+  }
+  return { ok: missing.length === 0, missing };
+}
+
+/**
+ * 从进程列表里挑出「真正的游戏进程」。
+ *
+ * 挑法（按优先级）：
+ *  1. exe 必须位于游戏根目录内（游戏根之外的进程不算）
+ *  2. 优先挑看起来像游戏主程序的进程（hl / no_hl / esf / fcx / game …）
+ *  3. 同类里挑**最深**的（壳在浅层，真进程在壳下面）
+ *  4. 再同深时挑命令行里带 -game 的
+ *
+ * 为什么不能只看「命令行含 -game」：壳丢参时（ARGV_DROPPED），壳自己带着
+ * 完整参数、真进程反而一个参数都没有——按「含 -game」挑会挑中壳，
+ * 于是永远判定「参数已送达」，这正是要消灭的盲区。
+ */
+function pickRealGameProcess(procs, options = {}) {
+  const list = Array.isArray(procs) ? procs : [];
+  const gameRoot = String(options.gameRoot || '').trim();
+  const modName = String(options.modName || '').trim().toLowerCase();
+  const root = gameRoot ? path.resolve(gameRoot).toLowerCase() : '';
+  const byPid = new Map();
+  for (const proc of list) byPid.set(Number(proc.pid), proc);
+
+  const depthOf = (proc) => {
+    let depth = 0;
+    let cur = proc;
+    const seen = new Set();
+    while (cur && cur.ppid && !seen.has(Number(cur.ppid))) {
+      seen.add(Number(cur.ppid));
+      const parent = byPid.get(Number(cur.ppid));
+      if (!parent) break;
+      depth += 1;
+      cur = parent;
+    }
+    return depth;
+  };
+
+  const looksLikeGame = (exePath) => {
+    const base = path.basename(String(exePath || '')).toLowerCase().replace(/\.exe$/, '');
+    if (!base) return false;
+    if (/(^|[_-])(hl|game|esf|fcx|halflife|counter)([_-]|$)/.test(base)) return true;
+    return false;
+  };
+
+  let best = null;
+  for (const proc of list) {
+    const exePath = String(proc.exePath || '');
+    if (root) {
+      if (!exePath) continue;
+      const resolved = path.resolve(exePath).toLowerCase();
+      if (resolved !== root && !resolved.startsWith(root + path.sep)) continue;
+    }
+    const cmdline = String(proc.cmdline || '');
+    const hasGame = /(^|\s)-game(\s|$)/i.test(cmdline);
+    const gameish = looksLikeGame(exePath);
+    const depth = depthOf(proc);
+    const better = !best
+      || (gameish && !best.gameish)
+      || (gameish === best.gameish && depth > best.depth)
+      || (gameish === best.gameish && depth === best.depth && hasGame && !best.hasGame);
+    if (better) best = { proc, gameish, depth, hasGame };
+  }
+
+  if (!best) return null;
+  return {
+    pid: Number(best.proc.pid),
+    exePath: String(best.proc.exePath || ''),
+    cmdline: String(best.proc.cmdline || ''),
+    name: String(best.proc.name || ''),
+    depth: best.depth,
+  };
+}
+
+/**
+ * 生成进程命令行探针脚本（PowerShell + Get-CimInstance Win32_Process）。
+ *
+ * 只取给定 pid 及其后代；每个进程输出一行紧凑 JSON，解析端逐行 JSON.parse。
+ */
+function buildProcessProbeScript(pids = []) {
+  const list = (Array.isArray(pids) ? pids : [])
+    .map((item) => Number(item))
+    .filter((item) => Number.isInteger(item) && item > 0);
+  const lines = [
+    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    '$roots = @(' + list.join(', ') + ')',
+    '$all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)',
+    '$keep = @{}',
+    'foreach ($r in $roots) { $keep[[int]$r] = $true }',
+    '$changed = $true',
+    'while ($changed) {',
+    '  $changed = $false',
+    '  foreach ($p in $all) {',
+    '    $pidValue = [int]$p.ProcessId',
+    '    if ($keep.ContainsKey($pidValue)) { continue }',
+    '    if ($keep.ContainsKey([int]$p.ParentProcessId)) { $keep[$pidValue] = $true; $changed = $true }',
+    '  }',
+    '}',
+    'foreach ($p in $all) {',
+    '  if (-not $keep.ContainsKey([int]$p.ProcessId)) { continue }',
+    '  $cmd = [string]$p.CommandLine',
+    '  if ($cmd -eq "") { continue }',
+    '  $obj = [pscustomobject]@{ pid = [int]$p.ProcessId; ppid = [int]$p.ParentProcessId; name = [string]$p.Name; exePath = [string]$p.ExecutablePath; cmdline = $cmd }',
+    '  Write-Output ($obj | ConvertTo-Json -Compress -Depth 2)',
+    '}',
+    'exit 0',
+  ];
+  return lines.join('\r\n');
+}
+
+/**
+ * 解析进程探针输出。
+ *
+ * @returns {{procs:Array, error:string}} 解析失败返回空数组 + error（调用方记 PROBE_FAILED）
+ */
+function parseProcessProbe(stdout) {
+  const text = String(stdout || '').trim();
+  if (!text) return { procs: [], error: '探针无输出' };
+  const procs = [];
+  for (const line of text.split(/\r?\n/)) {
+    const item = line.trim();
+    if (!item.startsWith('{')) continue;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(item);
+    } catch {
+      continue;
+    }
+    if (!parsed || typeof parsed !== 'object') continue;
+    const pid = Number(parsed.pid) || 0;
+    if (!pid) continue;
+    procs.push({
+      pid,
+      ppid: Number(parsed.ppid) || 0,
+      name: String(parsed.name || ''),
+      exePath: String(parsed.exePath || ''),
+      cmdline: String(parsed.cmdline || ''),
+    });
+  }
+  if (!procs.length) return { procs: [], error: '探针输出无法解析' };
+  return { procs, error: '' };
+}
+
+/**
+ * 命令行脱敏：凭证值一律换成 <redacted>。
+ *
+ * 覆盖三种写法（客户端、cfg、引擎控制台都可能出现）：
+ *   +setinfo _platform_token <值>
+ *   +setinfo "_platform_token" "<值>"
+ *   setinfo _platform_token <值>
+ */
+function redactCommandLine(cmdline) {
+  const text = String(cmdline || '');
+  let out = text.replace(
+    /(_platform_token)(["']?\s+)("[^"]*"|'[^']*'|[^\s"']+)/gi,
+    (match, key, gap) => key + gap + '<redacted>',
+  );
+  // 兜底：任何孤立的 32 位 hex（平台凭证与 AMXX 凭证的形态）都抹掉
+  out = out.replace(/\b[0-9a-f]{32}\b/gi, '<redacted>');
+  return out;
+}
+
+/** 引擎控制台日志里的失败行（GoldSrc 原生措辞） */
+const ENGINE_FAILURE_PATTERNS = [
+  /couldn'?t connect/i,
+  /server is full/i,
+  /bad challenge/i,
+  /you have been kicked/i,
+  /connection rejected/i,
+  /timed out/i,
+  /no response from server/i,
+];
+
+/**
+ * 读取引擎控制台日志，判定「到底连上没有、连到哪」。
+ *
+ * @param {string} text       引擎日志增量（latin1 读出来的原文）
+ * @param {object} [options]  { address } 票指定的地址
+ * @returns {{attempted:boolean, accepted:boolean, target:string, failureLine:string}}
+ */
+function classifyEngineLog(text, options = {}) {
+  const content = String(text || '');
+  const expected = String(options.address || '').trim().toLowerCase();
+  const attempted = /connecting to\s+([0-9a-z.:_-]+)/i.exec(content);
+  const accepted = /connection accepted by\s+([0-9a-z.:_-]+)/i.exec(content);
+  let failureLine = '';
+  for (const raw of content.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (ENGINE_FAILURE_PATTERNS.some((pattern) => pattern.test(line))) {
+      failureLine = line.slice(0, 200);
+      break;
+    }
+  }
+  return {
+    attempted: Boolean(attempted),
+    accepted: Boolean(accepted),
+    target: accepted ? accepted[1] : (attempted ? attempted[1] : ''),
+    failureLine,
+  };
+}
+
+/**
+ * presence 状态按服务端能力降级。
+ *
+ * apiVersion < 2 的旧服务端只认 lobby / ingame：
+ *   starting → lobby（没进房别说在启动）
+ *   connected → ingame（旧服务端存不下 connected，宁可少报也不谎报「已进服」）
+ */
+function mapPresenceState(state, apiVersion) {
+  const value = String(state || 'lobby');
+  const version = Number(apiVersion) || 1;
+  if (version >= 2) return value;
+  if (value === 'starting') return 'lobby';
+  if (value === 'connected') return 'ingame';
+  return value;
+}
+
+
+
 module.exports = {
   CFG_NAME,
   LOG_NAME,
@@ -781,6 +1166,8 @@ module.exports = {
   buildLauncherCfg,
   writeLauncherCfg,
   stripStalePlatformInfo,
+  assertLaunchToken,
+  redactLaunchArgs,
   buildLocalArgs,
   applyLocalGameMode,
   buildJoinArgs,
@@ -796,4 +1183,17 @@ module.exports = {
   restoreEngineCfg,
   appendLog,
   buildApplyUpdateScript,
+  // ---- 2026-12-30（P0）：启动计划 / 参数投递 / 连接判定 ----
+  LAUNCH_KINDS,
+  isAddressLike,
+  mustHaveLabel,
+  buildLaunchPlan,
+  splitCommandLine,
+  argsDelivered,
+  pickRealGameProcess,
+  buildProcessProbeScript,
+  parseProcessProbe,
+  redactCommandLine,
+  classifyEngineLog,
+  mapPresenceState,
 };
