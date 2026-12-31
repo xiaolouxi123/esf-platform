@@ -1,6 +1,7 @@
 'use strict';
 
 const { q, one, getConnection } = require('../db');
+const { ApiError } = require('../lib/errors');
 const { getWallet } = require('./economy');
 const { bumpRoomState } = require('./roomState');
 const {
@@ -765,63 +766,32 @@ async function finishMatch(matchId, winner) {
   return getMatch(matchId, null);
 }
 
-async function settleFromClient(matchId, winner, players, callerId) {
-  if (!['a', 'b'].includes(winner)) throw new Error('获胜方不合法');
-  const conn = await getConnection();
-  try {
-    await conn.beginTransaction();
-    const [[match]] = await conn.query(
-      "SELECT id, status FROM ranked_matches WHERE id = ? FOR UPDATE",
-      [matchId]
-    );
-    if (!match) {
-      await conn.rollback();
-      throw new Error('比赛不存在');
-    }
-    // 先校验参赛者身份，再做幂等短路：否则任何登录用户都能借「已结算」分支拿到比赛详情
-    const [[mine]] = await conn.query(
-      'SELECT 1 AS ok FROM ranked_match_players WHERE match_id = ? AND user_id = ? LIMIT 1',
-      [matchId, callerId]
-    );
-    if (!mine) {
-      await conn.rollback();
-      throw new Error('只有参赛玩家可以补交结算');
-    }
-    if (!['waiting', 'live'].includes(match.status)) {
-      await conn.rollback();
-      return { alreadySettled: true, match: await getMatch(matchId, callerId) };
-    }
-    if (Array.isArray(players)) {
-      const ids = players.map((p) => Number(p?.userId)).filter((n) => Number.isInteger(n) && n > 0);
-      if (ids.length) {
-        const [valid] = await conn.query(
-          `SELECT user_id FROM ranked_match_players WHERE match_id = ? AND user_id IN (${ids.map(() => '?').join(',')})`,
-          [matchId, ...ids]
-        );
-        const validIds = new Set(valid.map((r) => Number(r.user_id)));
-        for (const p of players) {
-          const uid = Number(p?.userId);
-          if (!validIds.has(uid)) continue;
-          await conn.query(
-            'UPDATE ranked_match_players SET afk = ? WHERE match_id = ? AND user_id = ?',
-            [p?.afk ? 1 : 0, matchId, uid]
-          );
-        }
-      }
-    }
-    await conn.query('CALL settle_ranked_match(?, ?)', [matchId, winner]);
-    await conn.commit();
-    return { alreadySettled: false, match: await getMatch(matchId, null) };
-  } catch (err) {
-    try {
-      await conn.rollback();
-    } catch {
-      /* ignore */
-    }
-    throw err;
-  } finally {
-    conn.release();
-  }
+/**
+ * 客户端自报结算 —— 已彻底下线（方案 docs/PLAN-RANKED-SETTLE-AUTH-2026-12-30.md §2.2）。
+ *
+ * 这里**没有任何结算能力**：不调 settle_ranked_match、不写 afk 标记、不动段位与竞猜。
+ * 改动前这个函数让参赛者按请求体结算，于是同一条路径同时带出四个漏洞：
+ *   (a) 参赛者自报获胜；(b) 还能给对手打 AFK 标记；
+ *   (c) waiting 局（没开赛）也能结算；(d) 不限 match_type，擂台局同样中招。
+ *
+ * 现在只保留两条只读校验，语义与改动前一致：
+ *   - 对局存在；
+ *   - 调用者是参赛者（否则任何登录用户都能借「已结算」分支拿到比赛详情）。
+ * 之后一律抛错，由路由回 4xx —— 绝不能回 200：启动器见 200 会把待补交文件删掉
+ * （esf-launcher/main.cjs submitPendingResult），现场证据必须留住。
+ *
+ * 权威结算只剩三条：插件 DB 直连 CALL settle_ranked_match、服务端推导
+ * （cancelMatch / expireStaleLiveMatches）、管理员 POST /api/ranked/finish。
+ */
+async function settleFromClient(matchId, callerId) {
+  const match = await one('SELECT id FROM ranked_matches WHERE id = ? LIMIT 1', [matchId]);
+  if (!match) throw new Error('比赛不存在');
+  const mine = await one(
+    'SELECT 1 AS ok FROM ranked_match_players WHERE match_id = ? AND user_id = ? LIMIT 1',
+    [matchId, callerId]
+  );
+  if (!mine) throw new Error('只有参赛玩家可以补交结算');
+  throw new ApiError(403, 'SETTLE_BY_CLIENT_DISABLED', '客户端结算已停用，请联系管理员结算');
 }
 
 async function leaderboard(limit = 20, mode = '1v1') {

@@ -3,8 +3,10 @@
 const express = require('express');
 
 const { requireAuth } = require('../middleware/auth');
-const { rankedStateLimiter } = require('../middleware/rateLimit');
+const { requireAtLeast } = require('../middleware/roles');
+const { rankedStateLimiter, rankedSettleLimiter, rankedFinishLimiter } = require('../middleware/rateLimit');
 const { badRequest, forbidden } = require('../lib/errors');
+const { logAction } = require('../services/audit');
 const ranked = require('../services/ranked');
 
 const router = express.Router();
@@ -90,26 +92,57 @@ router.post('/ranked/spectate', requireAuth, async (req, res, next) => {
   }
 });
 
-router.post('/ranked/finish', requireAuth, async (req, res, next) => {
+// 管理员结算：角色门槛统一用仓库既有的 requireAtLeast('admin')（admin/owner，与旧的
+// ['admin','owner'] 角色集完全一致），不再在路由里裸判角色。
+router.post('/ranked/finish', requireAuth, requireAtLeast('admin'), rankedFinishLimiter, async (req, res, next) => {
   try {
-    if (!['admin', 'owner'].includes(req.user.role)) throw forbidden('只有管理员可以结算排位赛');
     const matchId = Number(req.body?.matchId);
     const winner = String(req.body?.winner || '');
     if (!Number.isInteger(matchId) || matchId <= 0) throw badRequest('比赛 ID 不合法');
-    res.json({ ok: true, data: await ranked.finishMatch(matchId, winner) });
+    const data = await ranked.finishMatch(matchId, winner);
+    // 管理员结算也留痕（与值班台 roomOps.cancelMatch 同一习惯）。
+    await logAction(req, {
+      action: 'ranked.settle.finished',
+      targetType: 'ranked_match',
+      targetId: matchId,
+      detail: { matchId, winner },
+    });
+    res.json({ ok: true, data });
   } catch (err) {
     fail(err, next);
   }
 });
 
-router.post('/ranked/settle', requireAuth, async (req, res, next) => {
+// 客户端结算路径已下线（方案 docs/PLAN-RANKED-SETTLE-AUTH-2026-12-30.md §2.2）：
+// 只取证 + 拒绝，**不产生任何结算**。
+//
+// 必须回 4xx 而不是 200：启动器 esf-launcher/main.cjs 的 submitPendingResult 只要
+// HTTP 成功就删掉待补交文件（现场证据），回 4xx 时它会重试 3 次后把文件留在本机。
+router.post('/ranked/settle', requireAuth, rankedSettleLimiter, async (req, res, next) => {
+  const matchId = Number(req.body?.matchId);
+  const winner = String(req.body?.winner || '').slice(0, 16);
+  const players = Array.isArray(req.body?.players) ? req.body.players : [];
   try {
-    const matchId = Number(req.body?.matchId);
-    const winner = String(req.body?.winner || '');
-    const players = Array.isArray(req.body?.players) ? req.body.players : [];
     if (!Number.isInteger(matchId) || matchId <= 0) throw badRequest('比赛 ID 不合法');
-    res.json({ ok: true, data: await ranked.settleFromClient(matchId, winner, players, req.user.id) });
+    await ranked.settleFromClient(matchId, req.user.id);
+    // settleFromClient 只会抛错；真走到这里说明策略被改坏了，按拒绝处理。
+    throw forbidden('客户端结算已停用，请联系管理员结算');
   } catch (err) {
+    // 每次被拒都留痕：谁、哪一局、声称谁赢、还想给谁打 AFK —— 这是「有人试图自报」的取证。
+    await logAction(req, {
+      action: 'ranked.settle.rejected',
+      targetType: 'ranked_match',
+      targetId: Number.isInteger(matchId) && matchId > 0 ? matchId : null,
+      detail: {
+        matchId: Number.isInteger(matchId) && matchId > 0 ? matchId : null,
+        declaredWinner: winner || null,
+        declaredPlayers: players.slice(0, 16).map((p) => ({
+          userId: Number(p?.userId) || null,
+          afk: p?.afk ? 1 : 0,
+        })),
+        reason: (err && (err.code || err.message)) || 'unknown',
+      },
+    });
     fail(err, next);
   }
 });

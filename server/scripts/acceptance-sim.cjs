@@ -7,8 +7,12 @@
  * 覆盖 KB current-state.md 待办 1 中可在 API 层验证的部分：
  *   1. 观战 4 人上限（满员拒绝 + 空位后可再进）
  *   2. 锁服排队与排位优先着色（priority=ranked 排前）
- *   3. AFK 判负（-30）与战绩公开 AFK 标记
- *   4. 结算补交（参赛者可补交、幂等、非参赛者被拒）
+ *   3. 排位结算鉴权：客户端自报一律被拒（4xx）且不产生任何结算
+ *   4. 权威结算照常：管理员结算 + 服务端推导判负（-30 与战绩公开 AFK 标记）
+ *
+ * 2026-12-31 排位结算鉴权修复（方案 docs/PLAN-RANKED-SETTLE-AUTH-2026-12-30.md §2.2）：
+ * POST /api/ranked/settle 已彻底下线结算能力，脚本原先断言「补交后 AFK -30、
+ * 胜者 +25」的四个用例作废，改为验证新契约（客户端 4xx + 权威路径照常）。
  *
  * 运行前提：本地开发库已启动并迁移（npm run db:start && npm run migrate）
  *   node scripts/acceptance-sim.cjs
@@ -28,13 +32,15 @@ const { q, ping, close } = require('../src/db');
 const stamp = Date.now().toString(36);
 const PASSWORD = 'SimPass_2026_1';
 const serverKey = `t_sim_${stamp}`.slice(0, 32);
-// 0=房主 1=对手 2..6=5 名观战者 7=非参赛者
-const names = Array.from({ length: 8 }, (_, i) => `t_sim_${i}_${stamp}`);
+// 0=房主 1=对手 2..6=5 名观战者 7=非参赛者 8=管理员（权威结算用）
+const names = Array.from({ length: 9 }, (_, i) => `t_sim_${i}_${stamp}`);
 
 let base;
 let server;
 let roomId;
 let matchId;
+let matchId2;
+let adminToken;
 const ids = [];
 const tokens = [];
 const results = [];
@@ -69,7 +75,7 @@ async function setup() {
   for (let i = 0; i < names.length; i++) {
     const r = await q(
       'INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)',
-      [names[i], hash, `模拟${i}`, 'user']
+      [names[i], hash, `模拟${i}`, i === 8 ? 'admin' : 'user']
     );
     ids.push(r.insertId);
   }
@@ -110,6 +116,20 @@ async function setup() {
     );
   }
 
+  // 第二场排位（1v1，ids[4] vs ids[5]）：给「服务端推导判负」用。
+  // 客户端自报下线后，AFK 标记只能由服务端推导产生（玩家 live 局退出）。
+  const match2 = await q(
+    `INSERT INTO ranked_matches (mode, server_key, map, status, started_at)
+     VALUES ('1v1', ?, 'esf_cell', 'live', NOW())`,
+    [serverKey]
+  );
+  matchId2 = match2.insertId;
+  await q(
+    `INSERT INTO ranked_match_players (match_id, user_id, team, slot, ready, rating_before)
+     VALUES (?, ?, 'a', 1, 1, 1000), (?, ?, 'b', 1, 1, 1000)`,
+    [matchId2, ids[4], matchId2, ids[5]]
+  );
+
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -119,6 +139,7 @@ async function setup() {
     assert.equal(res.status, 200, `登录失败: ${name}`);
     tokens.push(res.body.data.accessToken);
   }
+  adminToken = tokens[8];
 }
 
 async function cleanup() {
@@ -133,16 +154,24 @@ async function cleanup() {
       await q('DELETE FROM ranked_bets WHERE match_id = ?', [matchId]);
       await q('DELETE FROM ranked_matches WHERE id = ?', [matchId]);
     }
+    if (matchId2) {
+      await q('DELETE FROM ranked_bets WHERE match_id = ?', [matchId2]);
+      await q('DELETE FROM ranked_matches WHERE id = ?', [matchId2]);
+    }
     await q('DELETE FROM challenge_queue WHERE server_key = ?', [serverKey]);
     await q('DELETE FROM servers WHERE server_key = ?', [serverKey]);
     if (ids.length) {
       const ph = ids.map(() => '?').join(',');
       await q(`DELETE FROM ranked_queue WHERE user_id IN (${ph})`, ids);
+      await q(`DELETE FROM ranked_mode_profiles WHERE user_id IN (${ph})`, ids);
       await q(`DELETE FROM ranked_profiles WHERE user_id IN (${ph})`, ids);
       await q(`DELETE FROM coin_transactions WHERE user_id IN (${ph})`, ids);
       await q(`DELETE FROM wallets WHERE user_id IN (${ph})`, ids);
+      await q(`DELETE FROM audit_logs WHERE actor_id IN (${ph})`, ids);
       await q(`DELETE FROM users WHERE id IN (${ph})`, ids);
     }
+    if (matchId) await q('DELETE FROM audit_logs WHERE target_id = ?', [matchId]);
+    if (matchId2) await q('DELETE FROM audit_logs WHERE target_id = ?', [matchId2]);
   } catch (err) {
     console.log(`[WARN] 清理未完全成功: ${err.message}`);
   }
@@ -207,60 +236,8 @@ async function main() {
     return '剩余 1 人';
   });
 
-  // ---- 3 & 4. AFK 判负 + 结算补交 ----
-  await check('非参赛者不能补交结算（比赛未结算时）', async () => {
-    const res = await api('POST', '/api/ranked/settle', {
-      token: tokens[7],
-      body: { matchId, winner: 'b', players: [] },
-    });
-    assert.equal(res.status, 400, JSON.stringify(res.body));
-    assert.match(res.body.message, /只有参赛玩家/);
-    return '400：只有参赛玩家可以补交结算';
-  });
-
-  await check('结算补交：AFK 玩家扣 30、胜者 +25、普通败者 -20', async () => {
-    const res = await api('POST', '/api/ranked/settle', {
-      token: tokens[0],
-      body: { matchId, winner: 'a', players: [{ userId: ids[3], afk: true }] },
-    });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.data.alreadySettled, false);
-
-    const rows = await q(
-      'SELECT user_id, team, rating_before, rating_after, afk FROM ranked_match_players WHERE match_id = ?',
-      [matchId]
-    );
-    const byId = Object.fromEntries(rows.map((r) => [Number(r.user_id), r]));
-    assert.equal(Number(byId[ids[0]].rating_after), 1025, '胜方 +25');
-    assert.equal(Number(byId[ids[2]].rating_after), 980, '普通败方 -20');
-    assert.equal(Number(byId[ids[3]].rating_after), 970, 'AFK 败方 -30');
-    assert.equal(Number(byId[ids[3]].afk), 1, 'AFK 标记落库');
-    return '1025 / 980 / 970，AFK 标记落库';
-  });
-
-  await check('战绩接口公开 AFK 标记', async () => {
-    const res = await api('GET', '/api/ranked/history', { token: tokens[0] });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.match(JSON.stringify(res.body), /"afk":true/, '战绩应包含 afk:true');
-    return '/api/ranked/history 含 afk:true';
-  });
-
-  await check('结算补交幂等：重复提交不重复结算', async () => {
-    const res = await api('POST', '/api/ranked/settle', {
-      token: tokens[0],
-      body: { matchId, winner: 'a', players: [{ userId: ids[3], afk: true }] },
-    });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.data.alreadySettled, true);
-    const rows = await q(
-      'SELECT COUNT(*) AS n FROM ranked_match_players WHERE match_id = ? AND rating_after = 970',
-      [matchId]
-    );
-    assert.equal(Number(rows[0].n), 1);
-    return '第二次返回 alreadySettled=true，rating 未变';
-  });
-
-  await check('已结算比赛：非参赛者仍被拒绝且不泄露比赛详情', async () => {
+// ---- 3 & 4. 排位结算鉴权：客户端自报被拒 + 权威结算照常 ----
+  await check('非参赛者不能自报结算（且不泄露对局详情）', async () => {
     const res = await api('POST', '/api/ranked/settle', {
       token: tokens[7],
       body: { matchId, winner: 'b', players: [] },
@@ -269,9 +246,114 @@ async function main() {
     assert.match(res.body.message, /只有参赛玩家/);
     assert.equal(res.body.ok, false);
     assert.ok(!res.body.data?.match, '不应返回比赛详情');
-    return '400：已结算比赛同样拒绝非参赛者';
+    return '400：只有参赛玩家可以补交结算';
   });
 
+  await check('参赛者自报获胜被拒：4xx 且不产生任何结算', async () => {
+    const res = await api('POST', '/api/ranked/settle', {
+      token: tokens[0],
+      body: { matchId, winner: 'a', players: [] },
+    });
+    assert.ok(res.status >= 400 && res.status < 500, `应当 4xx，实际 ${res.status}`);
+    assert.equal(res.body.code, 'SETTLE_BY_CLIENT_DISABLED');
+
+    const m = await q('SELECT status, winner FROM ranked_matches WHERE id = ?', [matchId]);
+    assert.equal(m[0].status, 'live', '比赛仍在进行');
+    assert.equal(m[0].winner, null, '没有产生胜方');
+    const rows = await q(
+      'SELECT user_id, rating_after, afk FROM ranked_match_players WHERE match_id = ?',
+      [matchId]
+    );
+    assert.ok(rows.every((r) => r.rating_after === null), '不得写入结算段位');
+    assert.ok(rows.every((r) => Number(r.afk) === 0), '客户端不得写 AFK 标记');
+    return '4xx：比赛仍在 live、无胜方、无段位变化';
+  });
+
+  await check('客户端不能给对手打 AFK 标记', async () => {
+    const res = await api('POST', '/api/ranked/settle', {
+      token: tokens[0],
+      body: { matchId, winner: 'a', players: [{ userId: ids[3], afk: true }] },
+    });
+    assert.ok(res.status >= 400 && res.status < 500, `应当 4xx，实际 ${res.status}`);
+    const rows = await q(
+      'SELECT user_id, afk FROM ranked_match_players WHERE match_id = ?',
+      [matchId]
+    );
+    assert.ok(rows.every((r) => Number(r.afk) === 0), 'AFK 标记不得落库');
+    return '4xx：afk 全部仍为 0';
+  });
+
+  await check('管理员权威结算仍可用：比赛结算、段位写入、审计留痕', async () => {
+    const res = await api('POST', '/api/ranked/finish', {
+      token: adminToken,
+      body: { matchId, winner: 'a' },
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const m = await q('SELECT status, winner FROM ranked_matches WHERE id = ?', [matchId]);
+    assert.equal(m[0].status, 'finished');
+    assert.equal(m[0].winner, 'a');
+    const rows = await q(
+      'SELECT user_id, rating_after FROM ranked_match_players WHERE match_id = ?',
+      [matchId]
+    );
+    assert.ok(rows.every((r) => r.rating_after !== null), '权威结算要写段位');
+    const audit = await q(
+      "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'ranked.settled' AND target_id = ?",
+      [matchId]
+    );
+    assert.equal(Number(audit[0].n), 1, '权威结算要留一条 ranked.settled 审计');
+    return '200：finished / winner=a，段位已写，审计 1 条';
+  });
+
+  await check('已结算对局：客户端再自报仍被拒，且不产生二次结算', async () => {
+    const before = await q(
+      'SELECT user_id, rating_after FROM ranked_match_players WHERE match_id = ? ORDER BY user_id',
+      [matchId]
+    );
+    const res = await api('POST', '/api/ranked/settle', {
+      token: tokens[0],
+      body: { matchId, winner: 'a', players: [] },
+    });
+    assert.ok(res.status >= 400 && res.status < 500, `应当 4xx，实际 ${res.status}`);
+    const after = await q(
+      'SELECT user_id, rating_after FROM ranked_match_players WHERE match_id = ? ORDER BY user_id',
+      [matchId]
+    );
+    assert.deepEqual(after, before, '重复自报不得改动任何数据');
+    return '4xx：段位未变';
+  });
+
+  await check('服务端推导判负：live 局退出者记 afk=-30，对手获胜', async () => {
+    const res = await api('POST', '/api/ranked/cancel', {
+      token: tokens[4],
+      body: { matchId: matchId2 },
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const m = await q('SELECT status, winner FROM ranked_matches WHERE id = ?', [matchId2]);
+    assert.equal(m[0].status, 'finished');
+    assert.equal(m[0].winner, 'b', 'a 队退出 → b 队获胜（服务端推导）');
+    const rows = await q(
+      'SELECT user_id, team, rating_before, rating_after, afk FROM ranked_match_players WHERE match_id = ?',
+      [matchId2]
+    );
+    const byId = Object.fromEntries(rows.map((r) => [Number(r.user_id), r]));
+    assert.equal(Number(byId[ids[4]].afk), 1, '退出者记 AFK');
+    assert.equal(Number(byId[ids[4]].rating_after), 970, 'AFK 败方 -30');
+    assert.equal(Number(byId[ids[5]].rating_after), 1010, '对手 AFK，胜方 +10（settle_ranked_match 的 AFK 口径）');
+    const audit = await q(
+      "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'ranked.settled' AND target_id = ?",
+      [matchId2]
+    );
+    assert.equal(Number(audit[0].n), 1, '服务端推导的结算也要留审计');
+    return '970 / 1010，AFK 落库，审计 1 条';
+  });
+
+  await check('战绩接口公开 AFK 标记', async () => {
+    const res = await api('GET', '/api/ranked/history', { token: tokens[4] });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.match(JSON.stringify(res.body), /"afk":true/, '战绩应包含 afk:true');
+    return '/api/ranked/history 含 afk:true';
+  });
   const passed = results.filter((r) => r.ok).length;
   const failed = results.length - passed;
   console.log(`\n汇总: ${passed} PASS / ${failed} FAIL`);

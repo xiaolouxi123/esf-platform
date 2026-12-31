@@ -5,6 +5,10 @@
 --   （FROM ranked_bets WHERE b.match_id ...），只要赢家池 > 0（有人押中）就报
 --   ER_BAD_FIELD_ERROR，整个结算回滚 —— 也就是说线上「有下注且押中」的排位赛根本结算不掉。
 --   这里只删掉那三个多余的别名，其余与原内联版本逐字一致（写法与 sql/039 的正确版一致）。
+-- 2026-12-31 排位结算鉴权修复：在结算末尾补一条 audit_logs（action=ranked.settled）。
+--   **结算口径（段位/竞猜/派彩）逐字未改**，只多写一行审计；审计写失败不影响结算。
+--   之所以放在过程里：三条权威路径（插件直连、服务端推导、管理员结算）都走这个过程，
+--   审计与结算同事务，结算回滚审计也回滚。
 -- ⚠️ 发版前必须与生产 SHOW CREATE PROCEDURE esf_platform.settle_ranked_match 逐字比对。
 DROP PROCEDURE IF EXISTS settle_ranked_match;
 DELIMITER $$
@@ -144,6 +148,23 @@ BEGIN
              payout = IF(team = p_winner, FLOOR(amount * total_pool * 0.95 / winning_pool), 0)
        WHERE match_id = p_match_id AND settled = 0;
     END IF;
+
+    -- 权威结算审计（2026-12-31，排位结算鉴权修复，方案 §2.2 / 完成标准）
+    --
+    -- 三条权威结算路径最终都落到这一个过程：插件 DB 直连 CALL、服务端推导
+    -- （cancelMatch / expireStaleLiveMatches）、管理员 POST /api/ranked/finish。
+    -- 审计写在这里，而不是散在各调用点：只要结算真的发生就一定有一行；
+    -- 结算回滚时审计也一起回滚（同一个事务），不会留下「审计说结算了、库里没结算」的假账。
+    -- **本段不改动任何结算口径**：段位、竞猜、派彩的算法与改前逐字一致。
+    --
+    -- 审计写失败不能拖垮结算（与 server/src/services/audit.js 同一原则），
+    -- 所以这里单独吞掉异常：最坏情况是少一行审计，而不是这场排位结算不了。
+    BEGIN
+      DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN END;
+      INSERT INTO audit_logs (actor_id, actor_name, action, target_type, target_id, detail)
+      VALUES (NULL, 'system', 'ranked.settled', 'ranked_match', p_match_id,
+              JSON_OBJECT('winner', p_winner, 'mode', v_mode, 'status', 'finished'));
+    END;
   END IF;
 END$$
 DELIMITER ;
