@@ -291,7 +291,7 @@ test('能力矩阵：ops / admin / owner 各拿到什么，玩家进不来', asy
     'notices.history', 'releases.view', 'logs.view', 'logs.export', 'events.view',
   ];
   const opsMustNot = [
-    'rooms.match.void_live', 'users.role', 'users.reset_password', 'users.security', 'users.delete',
+    'rooms.match.void_live', 'ranked.settle', 'users.role', 'users.reset_password', 'users.security', 'users.delete',
     'sanctions.revoke', 'assets.collections.delete', 'releases.manage', 'releases.publish', 'updates.upload',
     'logs.security', 'ops.channel', 'ranks.manage', 'invites.manage', 'owner.transfer',
   ];

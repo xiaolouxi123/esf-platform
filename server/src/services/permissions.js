@@ -30,6 +30,9 @@ const CAPABILITIES = {
   'rooms.tickets.close': ['ops', 'admin', 'owner'],
   'rooms.match.cancel_waiting': ['ops', 'admin', 'owner'],
   'rooms.match.void_live': ['admin', 'owner'],
+  // 排位赛管理员结算（2027-01-01 用户拍板走能力守卫 B 方案）：只给 admin / owner，
+  // 可访问范围与原先的 requireAtLeast('admin') 完全一致，ops 的边界不变。
+  'ranked.settle': ['admin', 'owner'],
   'rooms.reset': ['ops', 'admin', 'owner'],
   'rooms.kick': ['ops', 'admin', 'owner'],
   'servers.manage': ['ops', 'admin', 'owner'],
@@ -89,6 +92,7 @@ const CAPABILITY_LABELS = {
   'rooms.tickets.close': '关闭票据',
   'rooms.match.cancel_waiting': '取消等待中的对局',
   'rooms.match.void_live': '作废进行中的对局',
+  'ranked.settle': '结算排位赛',
   'rooms.reset': '复位房间',
   'rooms.kick': '把玩家移出房间',
   'servers.manage': '登记与上下架服务器',
@@ -129,7 +133,7 @@ const CAPABILITY_LABELS = {
 };
 
 /** 能力清单的契约版本：能力名、标签或角色名单发生语义变化时 +1。 */
-const CAPABILITIES_VERSION = 1;
+const CAPABILITIES_VERSION = 2;
 
 // 启动自检：能力与中文名必须一一对应，路由里写错能力名会在启动时就炸。
 for (const capability of Object.keys(CAPABILITIES)) {

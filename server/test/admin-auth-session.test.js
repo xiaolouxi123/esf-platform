@@ -19,6 +19,7 @@ const app = require('../src/app');
 const env = require('../src/env');
 const { q, one, close } = require('../src/db');
 const totp = require('../src/services/totp');
+const permissions = require('../src/services/permissions');
 
 const stamp = Date.now().toString(36);
 const PASSWORD = 'AuthPass_1';
@@ -178,7 +179,8 @@ test('值班台会话：单独受众 + 更短有效期，能正常访问管理�
 
   const caps = await api('GET', '/api/admin/capabilities', { token: res.body.data.accessToken });
   assert.equal(caps.status, 200);
-  assert.equal(caps.body.data.version, 1);
+  // 版本号跟着能力矩阵走（新增 ranked.settle 后为 2），别再写死数字。
+  assert.equal(caps.body.data.version, permissions.CAPABILITIES_VERSION);
   assert.match(caps.body.data.digest, /^[0-9a-f]{16}$/);
 });
 

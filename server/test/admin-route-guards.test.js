@@ -9,7 +9,7 @@
  *    「先 requireAuth、再 requireCapability」，且能力名在矩阵里存在。
  *    新增管理路由而忘了加能力守卫，这个测试直接失败。
  * 3) 运行时：无 Token → 401；玩家 Token → 403（update-upload 无 Token 时按旧约定回 403）。
- * 4) 能力矩阵：43 项、ops 28 / admin 40 / owner 43、对象级规则、指纹稳定。
+ * 4) 能力矩阵：44 项、ops 28 / admin 41 / owner 44、对象级规则、指纹稳定。
  *
  * 前提：数据库已启动并跑过 migrate。用法：node --test test/admin-route-guards.test.js
  */
@@ -31,7 +31,7 @@ const permissions = require('../src/services/permissions');
 const ROUTES_DIR = path.join(__dirname, '..', 'src', 'routes');
 /** 允许保留角色守卫的路由文件，以及理由（评审要求「无未解释的旧式角色守卫」）。 */
 const ROLE_GUARD_EXCEPTIONS = {
-  'titles.js': '能力矩阵（定稿 43 项）里没有「头衔管理」能力；对象级限制已改走 canActOnRole',
+  'titles.js': '能力矩阵（44 项）里没有「头衔管理」能力；对象级限制已改走 canActOnRole',
 };
 /** 无 Token 时不回 401 的管理路由，以及理由。 */
 const NO_TOKEN_NOT_401 = {
@@ -198,12 +198,12 @@ test('运行时：无 Token → 401；玩家 Token → 403（每条管理路由�
   assert.deepEqual(problems, [], problems.join('\n'));
 });
 
-test('能力矩阵：43 项；ops 28 / admin 40 / owner 43；角色集合只含 staff', () => {
+test('能力矩阵：44 项；ops 28 / admin 41 / owner 44；角色集合只含 staff', () => {
   const all = Object.keys(permissions.CAPABILITIES);
-  assert.equal(all.length, 43);
+  assert.equal(all.length, 44);
   assert.equal(permissions.capabilitiesFor('ops').length, 28);
-  assert.equal(permissions.capabilitiesFor('admin').length, 40);
-  assert.equal(permissions.capabilitiesFor('owner').length, 43);
+  assert.equal(permissions.capabilitiesFor('admin').length, 41);
+  assert.equal(permissions.capabilitiesFor('owner').length, 44);
   assert.equal(permissions.capabilitiesFor('user').length, 0);
   assert.equal(permissions.capabilitiesFor('creator').length, 0);
   for (const capability of all) {

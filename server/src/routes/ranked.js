@@ -3,10 +3,10 @@
 const express = require('express');
 
 const { requireAuth } = require('../middleware/auth');
-const { requireAtLeast } = require('../middleware/roles');
 const { rankedStateLimiter, rankedSettleLimiter, rankedFinishLimiter } = require('../middleware/rateLimit');
 const { badRequest, forbidden } = require('../lib/errors');
 const { logAction } = require('../services/audit');
+const { requireCapability } = require('../services/permissions');
 const ranked = require('../services/ranked');
 
 const router = express.Router();
@@ -92,9 +92,10 @@ router.post('/ranked/spectate', requireAuth, async (req, res, next) => {
   }
 });
 
-// 管理员结算：角色门槛统一用仓库既有的 requireAtLeast('admin')（admin/owner，与旧的
-// ['admin','owner'] 角色集完全一致），不再在路由里裸判角色。
-router.post('/ranked/finish', requireAuth, requireAtLeast('admin'), rankedFinishLimiter, async (req, res, next) => {
+// 管理员结算：走能力矩阵的 ranked.settle（2027-01-01 用户拍板 B 方案）。
+// 该能力只给 admin / owner，与原先那条 admin/owner 角色门槛完全一致；
+// 这样 routes/ 里不再有裸角色守卫（值班台 admin-route-guards.test.js 的扫描口径）。
+router.post('/ranked/finish', requireAuth, requireCapability('ranked.settle'), rankedFinishLimiter, async (req, res, next) => {
   try {
     const matchId = Number(req.body?.matchId);
     const winner = String(req.body?.winner || '');
