@@ -51,7 +51,10 @@ export default function App() {
   // 强制改密弹窗打开期间，服务端会把其它接口都拒掉（请先修改密码）。
   // 这时后台轮询的报错不该弹出来刷屏：弹窗自己会把错误显示在表单里。
   const forcePwdOpen = useRef(false);
-  forcePwdOpen.current = Boolean(forcePwd);
+  // ref 只在 effect 里写：渲染期写 ref 会让组件不按预期更新（react-hooks/refs）。
+  useEffect(() => {
+    forcePwdOpen.current = Boolean(forcePwd);
+  }, [forcePwd]);
   const showToast = useCallback((message, tone = 'ok') => {
     if (tone === 'error' && forcePwdOpen.current) return;
     if (tone === 'error') playSfx('error');
