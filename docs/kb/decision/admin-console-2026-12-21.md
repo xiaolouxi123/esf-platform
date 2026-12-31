@@ -20,7 +20,7 @@ updated: 2026-12-24T04:30:00+08:00
 - 迁移：`060_admin_console.down.sql` 文件头加 `-- DESTRUCTIVE:` 行（会删 releases / notice_history 两张表及其数据）。
 - 票据事件：`events.js` 增加 `updated` 事件（窗口内 `arena_tickets.updated_at > created_at`），文件头注释与返回 note 改为“显示签发时间与最近更新时间，不保留中间状态变化历史”；前端 `EVENT_NAMES` 增加 `updated: '更新'`；`admin-console.test.js` 补 updated 事件回归断言。
 - 部署：`build-server-bundle.cjs/.py` 把 `admin-web/dist` 打进同一 zip（前缀 `admin-web/dist/`），manifest 记录 `sourceCommit`、`sourceDirty`、`serverFileCount`、`adminWeb{fileCount,size,sha256,files[]}`；`check-versions.cjs` 校验源码提交号、干净树与前端哈希。`deploy-server-bundle.ps1`：PRECHECK 校验 217 `.env` 的 `JWT_LEGACY_ACCEPT_UNTIL` 已显式设置（非空、正整数、早于 2100-01-01）与 `ADMIN_WEB_DIR` 目标；BACKUP 备份旧前端；MIGRATE 将服务端条目解到 `C:\esf\server`、前端按 manifest 逐文件校验后目录切换到 `C:\esf\admin-web\dist`；VERIFY 断言 `/admin/` 返回 200、页面含 `id="root"`、`/api/config` 的 `adminConsoleUrl` 非空且以 `/admin/` 结尾（与 `ADMIN_CONSOLE_URL` 一致）；失败自动回滚前后端。`.env.example` 补 `ADMIN_WEB_DIR`、`ADMIN_CONSOLE_URL`、`JWT_LEGACY_ACCEPT_UNTIL`。
-- 验证：3308 隔离库（`.devdb/data` + `ESFDevMySQL3308`，`--enable-named-pipe` + `--named-pipe`）跑 `challenges.test.js` 9/9、管理台相关 8 个测试文件 69/69（admin-console 25、admin-route-guards 7、admin-console-concurrency 11、admin-auth-session 10、admin-auth-rate-limit 3、admin-update-upload 8、admin-audit-csv 3、admin-delete-user 2）；`admin-web npm run build` 通过（能力指纹 6c2509be957ceaa6，正式产物 3 文件干净）。测完已停 3308 实例。
+- 验证：3308 隔离库（`.devdb/data` + `ESFDevMySQL3308`，`--enable-named-pipe` + `--named-pipe`）跑 `challenges.test.js` 9/9、管理台相关 8 个测试文件 69/69（admin-console 25、admin-route-guards 7、admin-console-concurrency 11、admin-auth-session 10、admin-auth-rate-limit 3、admin-update-upload 8、admin-audit-csv 3、admin-delete-user 2）；`admin-web npm run build` 通过（当时能力指纹 6c2509be957ceaa6；2027-01-01 补 `ranked.settle` 后升到 version 2 / 3eb5ceb9e3be8192，正式产物 3 文件干净）。测完已停 3308 实例。
 - 仍未做：217 未执行部署（维护窗口待定）；生产 `.env` 尚未写入上述三项；排位结算 `settle_ranked_match` 本轮未动。
 
 ## 背景
@@ -31,14 +31,14 @@ updated: 2026-12-24T04:30:00+08:00
 
 ## 结论
 - 形态：独立 Web 值班台（admin-web/），API 同源托管在 /admin/，JWT Bearer 放 sessionStorage、不落 Cookie；客户端旧管理台保留为过渡入口，按能力显示。
-- 权限：能力矩阵 43 项只在 server/src/services/permissions.js 定义；后端 requireCapability，前端拉 GET /api/admin/capabilities。ops 28 / admin 40 / owner 43。
+- 权限：能力矩阵 44 项只在 server/src/services/permissions.js 定义；后端 requireCapability，前端拉 GET /api/admin/capabilities。ops 28 / admin 41 / owner 44。
 - 边界：ops = 值班 / 客服 / 审核（可逆、单点、不碰账号安全与权限，处置对象只限 user / creator）；admin = 不可逆、跨账号、账号安全、权限、远程命令、发布；owner = 邀请码、注销、转让。owner 账号谁都不能处置。
 - 放宽：举报处理 ops 可处理 user / creator 目标；ops 现有能力没有收窄。
 - 房间运维只改状态列（cancelled / closed），不改表结构；114 插件直读的表一个列都没动。
 - 版本记录落库（releases）；公告改动写 notice_history（每行是改完之后的状态，可回滚，回滚也追加一条）。
 - 迁移：060（notice_history、releases）、061（password_reset_grants，临时密码有效期）、062（challenge_rooms(server_key, status) 与 arena_tickets(match_id) 两个索引），各带 down 脚本；不改任何既有表的列。
-- 路由守卫全部走能力矩阵；唯一例外是 titles.js 的 4 条按角色守卫（43 项能力里没有「头衔管理」），对象级限制在服务层用 canActOnRole。
-- 能力清单带版本与指纹（CAPABILITIES_VERSION=1，digest 6c2509be957ceaa6）；前端构建时编进产物，运行时不一致整页拒绝。
+- 路由守卫全部走能力矩阵；唯一例外是 titles.js 的 4 条按角色守卫（44 项能力里没有「头衔管理」），对象级限制在服务层用 canActOnRole。
+- 能力清单带版本与指纹（CAPABILITIES_VERSION=2，digest 3eb5ceb9e3be8192）；前端构建时编进产物，运行时不一致整页拒绝。
 - 高风险操作（取消对局、复位、清票、撤销准入、改角色、强制下线、重置密码、注销、版本发布）在一个事务里，审计同事务；死锁与锁等待超时有上限重试。
 - 「最后一个管理员」检查用 MySQL 命名锁 esf:admin-count 串行化，不用 users 全表 FOR UPDATE。
 - 值班台会话单独受众 esf-platform-admin-console，有效期 2 小时（ADMIN_CONSOLE_TOKEN_TTL_SECONDS）；旧 Token（无 iss/aud）宽限用 JWT_LEGACY_ACCEPT_UNTIL（Unix 秒；留空或非正数等于永久接受，生产必须显式设置，部署脚本会拒绝空值/永久值）。

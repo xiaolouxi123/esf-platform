@@ -12,13 +12,13 @@
 - 缺参 → 结束进程树 → **重新签票** → 用真进程 exe 带**完整参数**直连重发（只允许一次），8 秒没窗口就回退壳启动；
 - 用**引擎控制台日志**（S1）判定「到底连上没有、连到哪」，区分 `CONNECT_FAILED` / `WRONG_TARGET` / `CONNECT_TIMEOUT`；
 - presence 改成 **starting / ingame / connected** 三态（外加 lobby），不再把「停在主菜单」说成「在某台服」；
-- 失败现场脱敏后上报 `POST /api/launch-report`，落库新表 `launch_reports`（迁移 063 建表、064 补 address 列），下次不用再找玩家要日志。
+- 失败现场脱敏后上报 `POST /api/launch-report`，落库新表 `launch_reports`（迁移 063 建表、064 补 address 列、065 补 claimed_address 列），下次不用再找玩家要日志。
 
 ## 2. 关键数字与开关
 
 | 项 | 值 | 位置 |
 |---|---|---|
-| 迁移编号 | **063**（060/061/062 被值班台分支占用）+ **064**（补 address 列） | `server/sql/063_launch_reports.sql`、`server/sql/064_launch_reports_address.sql`（及各自 `server/sql/down/` 回滚脚本） |
+| 迁移编号 | **063**（060/061/062 被值班台分支占用）+ **064**（补 address 列）+ **065**（补 claimed_address 列） | `server/sql/063_launch_reports.sql`、`server/sql/064_launch_reports_address.sql`、`server/sql/065_launch_reports_claimed_address.sql`（及各自 `server/sql/down/` 回滚脚本） |
 | `/api/config` 的 `apiVersion` | **1 → 2** | `server/src/routes/config.js`（只改这一行） |
 | presence 状态列 | **本轮不改 ENUM**（服务端收 4 态、落库归一 2 态） | `server/src/routes/presence.js` |
 | 参数投递校验 | spawn 后 3s / 6s / 10s | `esf-launcher/main.cjs` `verifyArgsDelivery` |
@@ -40,12 +40,17 @@
    引擎完全没写日志（15 秒内无任何日志）记 `ENGINE_LOG_UNAVAILABLE`，**不算失败**，避免假失败。
 3. **presence 的 ENUM 列没改** —— 方案 §3.5 建议分两步，先 zod 收新值 + 落库归一，稳定后再改列。
    本轮走的是「第一步」，服务端 HTTP 响应的 `data.state` 仍回客户端上报的原值。
-4. **`launch_reports` 的 `address` 列是 064 迁移补上的**（2026-12-31 用户拍板 **P17**）——
-   063 建表时按当时的隐私口径只校验不落库；064 补列之后服务端把客户端上报的 `address` 原样落库，
-   `WRONG_TARGET` 这类失败终于能看出「客户端当时上报的是哪个地址」。
-   **口径要说准**：这是**客户端上报值、服务端未校验** —— 上报 schema 的 `.strict()` 只挡未知字段名，
-   挡不住 `address` 里的内容。玩家 IP 不由平台采集，但客户端可以往这个字段写任意不超过 64 字符的文本。
-   服务端按票取权威地址、还是加格式与一致性校验，**留到统一发版前由用户定，这轮不改行为**。
+4. **`launch_reports` 的 `address` 列口径在 2027-01-01 改过了**（原口径：064 补列、记客户端上报值）——
+   063 建表时按当时的隐私口径只校验不落库；064 补列之后先记「客户端上报值、服务端不校验」；
+   2027-01-01 用户拍板（统一发版前做）后：**`address` 只装服务端按票解析出的权威地址**
+   （票绑的 `servers.ip:servers.port`，与 `issueLaunchToken` 返回的 `address` 同一来源），
+   客户端上报的值改落 065 补的 `claimed_address` 列。
+   两列并排就能看出「客户端以为自己在连哪」与「票绑定的是哪」是否一致 —— 这正是 `WRONG_TARGET` 的取证口径。
+   客户端上报值本身仍**不校验**（上报 schema 的 `.strict()` 只挡未知字段名，挡不住内容；
+   玩家 IP 不由平台采集，但客户端可以往这两个字段写任意不超过 64 字符的文本），只是不再当权威。
+   **查不到票 / 票上的房间没有可用 ip:port → `address` 落 NULL**（不猜、不拿客户端的值顶替）。
+   历史行不回填：065 之前写入的行 `address` 里仍是老的客户端上报值，
+   排查时以 `created_at` 是否晚于本迁移为准。
 5. **V3 真机验收脚本本轮只写不跑**（`deploy/验收-进服链路.bat` / `.ps1` / `deploy/verify-launch-chain.cjs`）。
 6. **诊断包不带引擎日志原文**：按隐私要求（日志/上报/诊断包都不出现 IP、token、昵称全文），
    诊断包里只给分类结果 + 最多 20 行「地址已替换成 `<addr>`」的脱敏片段。
@@ -187,6 +192,24 @@ node --test C:\Users\Administrator\Desktop\esf-launcher\esf-launcher\tests\launc
 
 > 注意：063 的文件注释在它已执行之后补了一句（指向 064），迁移器会提示「内容有变化，但已执行过，跳过」——只改了注释，DDL 没动，不影响结果。
 
+**065**（补 `claimed_address` 列）2027-01-01 在本地 dev 库 `127.0.0.1:3307` 实跑过：
+
+```
+[migrate] 已执行 065_launch_reports_claimed_address.sql
+[migrate] 完成：62 张表，1 台服务器
+```
+
+- 列建起来了：`SHOW COLUMNS FROM launch_reports LIKE 'claimed_address'` → 1 行，`varchar(64)`、允许 NULL。
+- 迁移登记：`schema_migrations` 里有 `065_launch_reports_claimed_address.sql` 一行（带 checksum）。
+- **发版顺序**：服务端 bundle 的 `INSERT` 会写 `claimed_address` 列 → **必须先 `npm run migrate` 再上 bundle**，
+  否则上报接口会因缺列报错。217 尚未应用 063/064/065（发版时一次跑完）。
+- 改过注释的 064 在本地 dev 库重新登记了 checksum（只改注释、DDL 没动，库里的结构没变）。
+- 回滚：`node server/scripts/migrate-down.js 065_launch_reports_claimed_address --confirm-destructive`。
+- 本轮验证：`node --test test/launch-report.test.js` → **14/14**（含「客户端谎报 address → 落库的是票地址」
+  「查不到票 → address 落 NULL、claimed_address 仍留着」两条新用例）；服务端全量
+  `node --test --test-concurrency=1 <package.json 清单>` → **322/322**；客户端 `npm test` → **89/89**；
+  客户端 `npm run lint` → exit 0。
+
 ### 5.6 收尾
 
 验证跑完后用 `npm.cmd --prefix ...\server run db:stop` **正常停掉**本地开发库：
@@ -197,5 +220,5 @@ node --test C:\Users\Administrator\Desktop\esf-launcher\esf-launcher\tests\launc
 
 - 客户端：`launchStrategy=shell-only` + `launchDebugLog=off` 即可退回今天的行为（不校验、不连引擎日志）。
 - 服务端：`/api/config` 的 `apiVersion` 改回 1，客户端自动退回旧 presence 语义。
-- 数据层：`node scripts/migrate-down.js 063_launch_reports --confirm-destructive`。
+- 数据层：`node scripts/migrate-down.js 063_launch_reports --confirm-destructive`；只回滚 065 用 `node server/scripts/migrate-down.js 065_launch_reports_claimed_address --confirm-destructive`（只删 `claimed_address` 列）。
 - 发版层面按现有更新器回滚到 0.6.73。

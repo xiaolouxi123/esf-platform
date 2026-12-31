@@ -212,7 +212,7 @@
 - `ranks.manage` 只存在于值班台分支 `feat/auto-20261221-ffad70e9`（commit `27a7ef7`「值班台生产化整改」）的 `server/src/services/permissions.js:79`，角色集 `['admin','owner']`；中文标签在 `:126` 是**「配置格斗等级」**；使用者是 `server/src/routes/admin.js:490`（`GET /admin/ranks`）与 `:511`（`PUT /admin/ranks`）。
 - main 上**没有** `server/src/services/permissions.js`（`server/src/**/*.js` 全量清单里不存在）→ 在 main 上写 `requireCapability('ranks.manage')` 会直接启动失败。
 - **语义错配**：结算对局 ≠ 配置格斗等级。今天两者角色集完全相同（admin/owner），替换后**权限边界零变化**，却把「结算权」绑到「等级配置权」上——将来谁调整等级配置的角色，结算权会跟着变。
-- 值班台能力矩阵已按现状定稿（43 项，ops 28 / admin 40 / owner 43；本次按 `permissions.js` 逐条数过，与定稿一致，不再调整）。真要能力化，应新增 `matches.settle` 之类；但 `permissions.js` 有 `CAPABILITIES_VERSION` 与 `capabilitiesDigest()`，值班台前端 bundle 带 digest 校验（`admin-web/scripts/check-capabilities.mjs`、`gen-capabilities.mjs`），新增能力必须与值班台前端同版发版——不属于这次热修范围。
+- 值班台能力矩阵已按现状定稿（44 项，ops 28 / admin 41 / owner 44；2027-01-01 已按同一思路补 `ranked.settle` 一项，只给 admin 与 owner，ops 仍 28 项；本次按 `permissions.js` 逐条数过，与定稿一致，不再调整）。真要能力化，应新增 `matches.settle` 之类；但 `permissions.js` 有 `CAPABILITIES_VERSION` 与 `capabilitiesDigest()`，值班台前端 bundle 带 digest 校验（`admin-web/scripts/check-capabilities.mjs`、`gen-capabilities.mjs`），新增能力必须与值班台前端同版发版——不属于这次热修范围。
 - 建议这次只把裸判断换成仓库已有的一致写法 `requireAtLeast('admin')`（与 `server/src/routes/ops.js:129` 一致），行为不变、风险为零。
 - 顺带（可选、非本次范围）：`/ranked/finish` 目前不写审计、无限流；值班台 `roomOps.cancelMatch` 是写审计的。做能力化那一版时建议一并补齐。
 

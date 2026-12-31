@@ -17,22 +17,38 @@ const { q, ping, close } = require('../src/db');
 const stamp = Date.now().toString(36);
 const PASSWORD = 'LaunchReport!2026';
 
+// 地址口径（2027-01-01 起 address 落服务端按票取的权威地址）的用例都围绕这个房间：
+//   权威地址 = 票绑的 servers.ip:servers.port（与签票返回值同源）
+//   客户端上报值 → claimed_address（照收，但不当权威）
+const SRV_KEY = 'lr-test-1';
+const SRV_IP = '10.20.30.40';
+const SRV_PORT = 27020;
+const SRV_ADDRESS = SRV_IP + ':' + SRV_PORT;
+const TEST_TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+const TEST_TOKEN2 = '0f1e2d3c4b5a69788796a5b4c3d2e1f0';
+
 const nameMain = 'lr_main_' + stamp;
 const nameExtra = 'lr_extra_' + stamp;
 const nameBurst = 'lr_burst_' + stamp;
+// 第四个账号：专供地址口径的新用例。限流按用户 10 条/分钟，
+// 新用例塞进已有账号会把后面的 400 用例挤成 429。
+const nameAddr = 'lr_addr_' + stamp;
 
 // 登录限流按 IP 计（登录时还没有 req.user），每个账号给一个自己的来源 IP，
 // 免得 RATE_LIMIT_ENFORCE=1 时互相挤占登录额度。
 const ipMain = '203.0.113.31';
 const ipExtra = '203.0.113.32';
 const ipBurst = '203.0.113.33';
+const ipAddr = '203.0.113.34';
 
 let idMain;
 let idExtra;
 let idBurst;
+let idAddr;
 let tokenMain;
 let tokenExtra;
 let tokenBurst;
+let tokenAddr;
 let server;
 let base;
 
@@ -88,6 +104,13 @@ before(async () => {
   const addressCol = await q("SHOW COLUMNS FROM launch_reports LIKE 'address'");
   assert.equal(addressCol.length, 1, 'launch_reports.address 列不存在：请先执行 npm run migrate（064 迁移）');
 
+  const claimedCol = await q("SHOW COLUMNS FROM launch_reports LIKE 'claimed_address'");
+  assert.equal(
+    claimedCol.length,
+    1,
+    'launch_reports.claimed_address 列不存在：请先执行 npm run migrate（065 迁移）'
+  );
+
   const hash = bcrypt.hashSync(PASSWORD, 4);
   idMain = Number(
     (await q('INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)', [
@@ -113,6 +136,32 @@ before(async () => {
       'user',
     ])).insertId
   );
+  idAddr = Number(
+    (await q('INSERT INTO users (username, password_hash, game_name, role) VALUES (?, ?, ?, ?)', [
+      nameAddr,
+      hash,
+      '上报丁_' + stamp,
+      'user',
+    ])).insertId
+  );
+
+  // 测试房间 + 两张票：idMain 与 idAddr 各持一张 → 按票能解析出权威地址；
+  // idExtra / idBurst 一张票都没有 → 查不到票，address 落 NULL。
+  await q(
+    `INSERT INTO servers (server_key, name, ip, port, enabled, mode, is_match)
+     VALUES (?, ?, ?, ?, 1, '混战', 0)`,
+    [SRV_KEY, '上报测试房_' + stamp, SRV_IP, SRV_PORT]
+  );
+  await q(
+    `INSERT INTO launch_tokens (token, user_id, server_key, purpose, expires_at)
+     VALUES (?, ?, ?, 'join', (NOW() + INTERVAL 5 MINUTE))`,
+    [TEST_TOKEN, idAddr, SRV_KEY]
+  );
+  await q(
+    `INSERT INTO launch_tokens (token, user_id, server_key, purpose, expires_at)
+     VALUES (?, ?, ?, 'join', (NOW() + INTERVAL 5 MINUTE))`,
+    [TEST_TOKEN2, idMain, SRV_KEY]
+  );
 
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
@@ -122,16 +171,19 @@ before(async () => {
   tokenMain = await login(nameMain, ipMain);
   tokenExtra = await login(nameExtra, ipExtra);
   tokenBurst = await login(nameBurst, ipBurst);
+  tokenAddr = await login(nameAddr, ipAddr);
 });
 
 after(async () => {
   try {
     if (server) await new Promise((resolve) => server.close(resolve));
-    const ids = [idMain, idExtra, idBurst].filter((id) => Number.isFinite(id));
+    const ids = [idMain, idExtra, idBurst, idAddr].filter((id) => Number.isFinite(id));
     if (ids.length > 0) {
       await q('DELETE FROM launch_reports WHERE user_id IN (?)', [ids]).catch(() => {});
       await q('DELETE FROM users WHERE id IN (?)', [ids]).catch(() => {});
     }
+    await q('DELETE FROM launch_tokens WHERE token IN (?, ?)', [TEST_TOKEN, TEST_TOKEN2]).catch(() => {});
+    await q('DELETE FROM servers WHERE server_key = ?', [SRV_KEY]).catch(() => {});
   } finally {
     await close();
   }
@@ -141,8 +193,8 @@ test('正常上报：落库字段与客户端契约一致', async () => {
   const res = await api('POST', '/api/launch-report', {
     token: tokenMain,
     body: {
-      serverKey: 'fcx-1v1-1',
-      address: '127.0.0.1:27015',
+      serverKey: SRV_KEY,
+      address: SRV_ADDRESS,
       purpose: 'join',
       stage: 'connect-watch',
       reasonCode: 'CONNECT_TIMEOUT',
@@ -171,8 +223,9 @@ test('正常上报：落库字段与客户端契约一致', async () => {
   assert.equal(Number(row.args_delivered), 0);
   assert.equal(row.entry_exe, 'hl.exe');
   assert.equal(row.real_exe, 'no_hl.exe');
-  assert.equal(row.server_key, 'fcx-1v1-1');
-  assert.equal(row.address, '127.0.0.1:27015', 'address 必须落库：值班台要靠它查 WRONG_TARGET 连错了哪个房间');
+  assert.equal(row.server_key, SRV_KEY);
+  assert.equal(row.address, SRV_ADDRESS, 'address 落的是服务端按票取的权威地址');
+  assert.equal(row.claimed_address, SRV_ADDRESS, '客户端上报的地址原样留在 claimed_address');
   assert.equal(row.purpose, 'join');
   assert.equal(row.detail, '连接超时，已脱敏');
   assert.equal(row.launcher_version, '0.6.73');
@@ -182,12 +235,31 @@ test('正常上报：落库字段与客户端契约一致', async () => {
   assert.deepEqual(parseMaybeJson(row.signals), { engineLog: 'timeout', tokenUsed: false, a2s: 'absent' });
 });
 
-test('不带 address 的上报：address 落库为 NULL', async () => {
-  const res = await report({ serverKey: 'fcx-1v1-2' });
+test('客户端谎报 address：落库的是票上的权威地址，谎报值进 claimed_address', async () => {
+  const res = await report({ serverKey: SRV_KEY, address: '203.0.113.99:9999' }, tokenAddr);
   assert.ok(res.status === 200 || res.status === 201, 'HTTP ' + res.status + ' ' + JSON.stringify(res.body));
-  const rows = await q('SELECT address FROM launch_reports WHERE id = ?', [res.body.data.id]);
+  const rows = await q('SELECT address, claimed_address FROM launch_reports WHERE id = ?', [res.body.data.id]);
   assert.equal(rows.length, 1, '上报必须落库');
-  assert.equal(rows[0].address, null);
+  assert.equal(rows[0].address, SRV_ADDRESS, 'address 必须听服务端按票解析的，不听客户端的');
+  assert.equal(rows[0].claimed_address, '203.0.113.99:9999', '客户端声称的地址原样留在 claimed_address');
+});
+
+test('客户端不报 address：address 仍落票上的权威地址，claimed_address 为 NULL', async () => {
+  const res = await report({ serverKey: SRV_KEY }, tokenAddr);
+  assert.ok(res.status === 200 || res.status === 201, 'HTTP ' + res.status + ' ' + JSON.stringify(res.body));
+  const rows = await q('SELECT address, claimed_address FROM launch_reports WHERE id = ?', [res.body.data.id]);
+  assert.equal(rows.length, 1, '上报必须落库');
+  assert.equal(rows[0].address, SRV_ADDRESS, '客户端没报地址，服务端照样按票落权威地址');
+  assert.equal(rows[0].claimed_address, null);
+});
+
+test('查不到票：address 落 NULL，客户端上报的值仍留在 claimed_address', async () => {
+  const res = await report({ serverKey: SRV_KEY, address: '198.51.100.7:27015' }, tokenExtra);
+  assert.ok(res.status === 200 || res.status === 201, 'HTTP ' + res.status + ' ' + JSON.stringify(res.body));
+  const rows = await q('SELECT address, claimed_address FROM launch_reports WHERE id = ?', [res.body.data.id]);
+  assert.equal(rows.length, 1, '上报必须落库');
+  assert.equal(rows[0].address, null, '查不到票就不猜：address 落 NULL，不拿客户端的值顶替');
+  assert.equal(rows[0].claimed_address, '198.51.100.7:27015');
 });
 
 test('未登录：401 且不落库', async () => {

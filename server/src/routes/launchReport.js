@@ -3,7 +3,7 @@
 const express = require('express');
 const { z } = require('zod');
 
-const { q } = require('../db');
+const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { launchReportLimiter } = require('../middleware/rateLimit');
 
@@ -21,10 +21,10 @@ const router = express.Router();
  *   2. detail 里出现 IP 形态字符串（1.2.3.4:27015 / 裸 IPv4）→ 400 拒绝；
  *   3. schema 用 .strict()：未知字段（玩家 IP、昵称等）根本进不来；
  *   4. entryExe / realExe 只收纯文件名，不收路径。
- *   5. address 落库（迁移 064 补的列），但它是**客户端上报值、服务端未校验**：.strict() 只挡
- *      未知字段名，挡不住 address 里的内容。玩家 IP 不由平台采集，但客户端可以往这个字段
- *      写任意不超过 64 字符的文本。要不要按票取权威地址、要不要加格式与一致性校验，
- *      留到统一发版前由用户定，这轮不改行为。
+ *   5. address 列（064 补的列）从 2027-01-01 起只装**服务端按票取的权威地址**（签票时返回的
+ *      那个 servers.ip:servers.port）；客户端上报的值改落 065 补的 claimed_address 列。
+ *      客户端上报值本身仍是**服务端未校验**的自由文本：.strict() 只挡未知字段名，挡不住内容。
+ *      玩家 IP 不由平台采集，但客户端可以往这两个字段写任意不超过 64 字符的文本。
  *
  * 限流按用户维度（launchReportLimiter 挂在 requireAuth 之后，拿得到 req.user）。
  */
@@ -93,8 +93,11 @@ const signalsSchema = z
 const reportSchema = z
   .object({
     serverKey: z.string().trim().max(32).nullish(),
-    // address 落库（064 迁移补的列）：客户端上报值，服务端不校验 —— 只限 64 字符，
-    // 不做格式与一致性校验。玩家 IP 不由平台采集，但客户端可以往这里写任意文本。
+    // address：**客户端声称**的目标房间地址。接口契约不变，老版本启动器照报不误，继续收着
+    // —— 但不再当权威：权威地址由服务端按票解析（见 resolveAuthoritativeAddress），落库时
+    // 写进 address 列；客户端这个值改落 claimed_address 列（065 迁移补的列）。两列并排就能
+    // 看出「客户端以为自己在连哪」与「票绑定的是哪」是否一致（候选 ③ 连错房间的取证）。
+    // 服务端不校验内容：.strict() 只挡未知字段名，挡不住客户端往里写什么。
     address: z.string().trim().max(64).nullish(),
     purpose: z.enum(['join', 'spectate', 'custom', 'local', 'guest']).nullish(),
     stage: z.string().trim().min(1).max(32),
@@ -141,19 +144,61 @@ function packMissingArgs(items) {
   return json.length > 2048 ? null : json;
 }
 
+/**
+ * 按票取权威地址（2027-01-01 用户拍板：address 不再信客户端上报的值）。
+ *
+ * 权威地址 = 服务端签票时返回的那个地址（servers.ip:servers.port），与 issueLaunchToken
+ * 返回的 address 同一来源、同一格式 —— 客户端传的 ip/port 一律不作数。
+ *
+ * 票怎么找（客户端不报 token：token 是凭证，不能外泄，只能按人 + 房找）：
+ *   1. 上报带了 server_key → 取「本人在这个房下最近签发的那张票」；
+ *   2. 上报没带 server_key   → 取「本人最近签发的那张票」。
+ * 不按 used_at / expires_at 过滤：失败上报往往发生在凭证已被消费或已过期之后，
+ * 那恰恰是最需要把现场留下来的时候。
+ *
+ * 查不到票 / 票绑的房间没有可用 ip:port → 返回 null，address 落 NULL。
+ * 不猜、也不拿客户端上报的值顶替：「查不到票」本身就是信号（老版本启动器没走签票，
+ * 或客户端报的 server_key 跟它手上那张票对不上）。
+ */
+async function resolveAuthoritativeAddress(userId, serverKey) {
+  if (!userId) return null;
+  const key = String(serverKey || '').trim();
+  const ticket = key
+    ? await one(
+        'SELECT server_key FROM launch_tokens WHERE user_id = ? AND server_key = ? ORDER BY id DESC LIMIT 1',
+        [userId, key]
+      )
+    : await one('SELECT server_key FROM launch_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1', [userId]);
+  if (!ticket || !ticket.server_key) return null;
+
+  const server = await one('SELECT ip, port FROM servers WHERE server_key = ? LIMIT 1', [ticket.server_key]);
+  if (!server) return null;
+  const ip = String(server.ip || '').trim();
+  const port = Number(server.port);
+  if (!ip) return null;
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return null;
+  return ip + ':' + port;
+}
+
 /** 玩家点了「进入房间」但没进成：收一条已脱敏的失败报告 */
 router.post('/launch-report', requireAuth, launchReportLimiter, async (req, res, next) => {
   try {
     const body = reportSchema.parse(req.body || {});
 
+    // address 落权威地址（按票解析），客户端上报的原值落 claimed_address ——
+    // 两列并排看「客户端以为自己在连哪」与「票绑定的是哪」是否一致。
+    const authoritativeAddress = await resolveAuthoritativeAddress(req.user.id, body.serverKey);
+
     const result = await q(
       `INSERT INTO launch_reports
-         (user_id, server_key, address, purpose, stage, reason_code, detail, launcher_version,
-          entry_exe, real_exe, args_delivered, missing_args, signals, elapsed_ms, client_os)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (user_id, server_key, address, claimed_address, purpose, stage, reason_code, detail,
+          launcher_version, entry_exe, real_exe, args_delivered, missing_args, signals, elapsed_ms,
+          client_os)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
         body.serverKey || null,
+        authoritativeAddress,
         body.address || null,
         body.purpose || null,
         body.stage,
