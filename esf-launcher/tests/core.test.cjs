@@ -74,6 +74,8 @@ const configLines = [
   'name "啊"',
   'setinfo "_platform_token" "STALE_TOKEN_OLD"',
   'setinfo "_platform_user" "admin"',
+  'setinfo "_platform_boss" "omega"',
+  'setinfo "_platform_map" "old_map"',
   'setinfo "_pw" "23"',
   'exec userconfig.cfg',
   '',
@@ -94,13 +96,15 @@ check('旧 Token 行已删除', () => {
   const text = after.toString('utf8');
   assert.ok(!text.includes('_platform_token'));
   assert.ok(!text.includes('_platform_user'));
+  assert.ok(!text.includes('_platform_boss'));
+  assert.ok(!text.includes('_platform_map'));
 });
 check('其他行与中文名字节完全保留', () => {
   const text = after.toString('utf8');
   assert.ok(text.includes('name "啊"'));
   assert.ok(text.includes('setinfo "_pw" "23"'));
   assert.ok(text.includes('exec userconfig.cfg'));
-  // 逐字节校验：只少了那两行
+  // 逐字节校验：只少了旧平台字段
   const expected = Buffer.from(
     ['unbindall', 'name "啊"', 'setinfo "_pw" "23"', 'exec userconfig.cfg', ''].join('\r\n'),
     'utf8'
@@ -114,7 +118,40 @@ check('清理是幂等的（第二次不再改动）', () => {
   assert.strictEqual(Buffer.compare(fs.readFileSync(path.join(mod, 'config.cfg')), after), 0);
 });
 
+check('三个配置文件都只清理完整平台键，保留 BOM、混合换行和相似键', () => {
+  const files = ['config.cfg', 'autoexec.cfg', 'userconfig.cfg'];
+  const keep = 'name "玩家"\r\nsetinfo "_platform_map-extra" "keep"\n// setinfo _platform_user old\r\n';
+  for (const file of files) {
+    fs.writeFileSync(path.join(mod, file),
+      '\uFEFFsetinfo "_platform_boss" "old"\n' + keep
+      + '\tSETINFO _PLATFORM_MAP old\r\nsetinfo _platform_map old2\nsetinfo "_platform_spectator" "1"');
+  }
+  assert.deepStrictEqual(core.stripStalePlatformInfo(mod), { cleaned: files, failed: [] });
+  for (const file of files) {
+    assert.deepStrictEqual(fs.readFileSync(path.join(mod, file)), Buffer.from('\uFEFF' + keep));
+  }
+  assert.deepStrictEqual(core.stripStalePlatformInfo(mod), { cleaned: [], failed: [] });
+});
+
 console.log('== 5. 启动参数顺序 ==');
+check('连服和本地开图对非空凭证使用相同的格式检查', () => {
+  for (const bad of ['bad', 'A'.repeat(32), '0'.repeat(33)]) {
+    assert.throws(() => core.buildJoinArgs('esf', '1.2.3.4:27015', 'launcher.cfg', bad), /凭证格式/);
+    assert.throws(() => core.buildLocalArgs('esf', 'esf_cell', 'team', 'launcher.cfg', bad), /凭证格式/);
+  }
+});
+check('带身份启动参数与日志脱敏', () => {
+  const token = 'abcdef0123456789abcdef0123456789';
+  const args = core.buildJoinArgs('esf', '1.2.3.4:27015', 'launcher.cfg', token, '测试玩家');
+  assert.deepStrictEqual(args, [
+    '-game', 'esf', '+setinfo', '_platform_token', token,
+    '+setinfo', '_platform_user', '测试玩家', '+exec', 'launcher.cfg',
+    '+connect', '1.2.3.4:27015',
+  ]);
+  assert.ok(!core.formatCommand('hl.exe', core.redactLaunchArgs(args)).includes(token));
+  assert.ok(core.redactLaunchArgs(args).includes('<redacted>'));
+});
+
 check('连服：+exec 在 +connect 之前，且 -game 用真实目录名', () => {
   const args = core.buildJoinArgs('esf', '1.2.3.4:27015');
   assert.deepStrictEqual(args, ['-game', 'esf', '+exec', 'launcher.cfg', '+connect', '1.2.3.4:27015']);
