@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-ssr/
+admin-web/dist-review/
 release/
 *.tsbuildinfo
 

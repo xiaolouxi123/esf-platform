@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     exportDiagnosis: () => call('app:export-diagnosis'),
   },
 
+  releases: () => call('releases:list'),
+
   settings: {
     get: () => call('settings:get'),
     update: (patch) => call('settings:update', patch),
@@ -239,6 +241,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   admin: {
+    capabilities: () => call('admin:capabilities'),
     overview: () => call('admin:overview'),
     occupancy: () => call('admin:occupancy'),
     users: (params) => call('admin:users', params),

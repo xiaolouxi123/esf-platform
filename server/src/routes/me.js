@@ -7,7 +7,7 @@ const { z } = require('zod');
 const env = require('../env');
 const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { unauthorized, badRequest, conflict, duplicateConflict } = require('../lib/errors');
+const { unauthorized, badRequest, conflict, duplicateConflict, forbidden } = require('../lib/errors');
 const { checkPassword } = require('../lib/password');
 const { getWallet } = require('../services/economy');
 const moderation = require('../services/moderation');
@@ -120,6 +120,14 @@ router.patch('/me', requireAuth, async (req, res, next) => {
 
     const body = patchSchema.parse(req.body);
 
+    // 管理员重置过密码：改密之前只能改密码，不能顺手改资料。
+    if (
+      Number(req.user.must_change_password) === 1 &&
+      (body.gameName !== undefined || body.avatar !== undefined || body.avatarData !== undefined)
+    ) {
+      throw forbidden('请先修改密码，再修改资料');
+    }
+
     if (body.gameName) {
       const current = await one(
         `SELECT game_name,
@@ -199,6 +207,8 @@ router.patch('/me', requireAuth, async (req, res, next) => {
           WHERE id = ?`,
         [hash, req.user.id]
       );
+      // 临时密码用过了：有效期登记作废。
+      await q('DELETE FROM password_reset_grants WHERE user_id = ?', [req.user.id]).catch(() => {});
     }
 
     res.json({ ok: true, data: { updated: true } });

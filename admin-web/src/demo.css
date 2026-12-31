@@ -1,0 +1,16 @@
+/* 演示条：只在审核版加载（由 lib/demo 引入），正式构建里没有这段样式。 */
+.demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 24px;
+  background: var(--amber-soft);
+  border-bottom: 1px solid var(--amber-line);
+  font-size: 12.5px;
+  color: var(--amber-2);
+}
+
+.demo-bar strong {
+  color: var(--amber);
+  font-weight: 650;
+}

@@ -109,6 +109,14 @@ updated: 2026-12-15T04:15:00+08:00
   留待下次常规发布一并上线）；生产 `.env` 仍显式 `AMXX_EXPECTED_*=0.53`，与线上 0.53 一致，
   不要因为仓库默认值升到 0.54 就误判为 drift。
 
+## 11. 值班台服务器缓存回归（2026-12-27 发现，2026-12-30 已验收）
+
+- 现象：在管理台新增/修改/上下架服务器后，预期清除大厅服务器列表缓存；工作树已加入 `serversCache.clear()` 与集成回归用例。
+- 根因与处理：工作树 `server/.env` 指向 DB_PORT=3308 / ESFDevMySQL3308，而 `server/scripts/dev-db.cjs` 默认 3307 / ESFDevMySQL；且 MySQL 8.0.40 只给 `--enable-named-pipe` 不会创建管道，必须同时给 `--named-pipe` 与 `--socket=ESFDevMySQL3308`。2026-12-30 用独立数据目录 `.devdb/data` 在 3308 起隔离实例并迁移（61 张表、4 台服务器），未连生产或主仓实例。
+- 验收状态：`server/test/challenges.test.js` 9 项全部通过（9/9 pass，0 fail/skip），含新增缓存回归用例（普通玩家 403、创建后立即可见、下架后立即消失）；上一版记录写成 10 项是笔误，文件实际只有 9 个 `test()`。测试完成后隔离实例已停止。
+- 环境证据：该工作树 `server/.env` 指向 DB_PORT=3308 / ESFDevMySQL3308；`server/scripts/dev-db.cjs` 默认 DEV_DB_PORT=3307 / ESFDevMySQL。显式覆盖 DB_PORT=3307、DB_ROOT_SOCKET=ESFDevMySQL 后，迁移仍报 `connect ENOENT \\\\.\\pipe\\ESFDevMySQL`。不要连生产或主仓实例来绕过。
+- 对应交接：Bunny `协助开发报告-值班台临时密码与缓存修复-2026-12-27.md`。
+
 ## 10. 全新建库的排序规则混用 → `/api/servers` 500（2026-12-08 定位并修复，**发 1 已于 2026-12-10 上线**）
 
 - 现象：全新开发库上跑后端测试，10 个用例失败；直接打 `GET /api/servers` 返回 500，

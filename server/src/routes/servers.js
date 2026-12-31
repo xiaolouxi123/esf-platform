@@ -7,7 +7,7 @@ const { Query } = require('goldsrc-query');
 
 const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
-const { requireAtLeast } = require('../middleware/roles');
+const { requireCapability } = require('../services/permissions');
 const { badRequest, notFound, forbidden, conflict } = require('../lib/errors');
 const { activeMatchesByServer } = require('../services/ranked');
 const { getArenaStatesForUser } = require('../services/arena');
@@ -482,7 +482,7 @@ router.post('/servers/mine/:key/settings', requireAuth, async (req, res, next) =
 });
 
 /** 运营代验：房主拿不到认领码时的兜底，A2S 在线才通过 */
-router.post('/servers/claim/:key/ops-verify', requireAuth, requireAtLeast('ops'), async (req, res, next) => {
+router.post('/servers/claim/:key/ops-verify', requireAuth, requireCapability('servers.manage'), async (req, res, next) => {
   try {
     const serverKey = String(req.params.key || '');
     const row = await one(
@@ -505,7 +505,7 @@ router.post('/servers/claim/:key/ops-verify', requireAuth, requireAtLeast('ops')
 });
 
 /** 运营/管理员撤销认领 */
-router.post('/servers/claim/:key/revoke', requireAuth, requireAtLeast('ops'), async (req, res, next) => {
+router.post('/servers/claim/:key/revoke', requireAuth, requireCapability('servers.manage'), async (req, res, next) => {
   try {
     const serverKey = String(req.params.key || '');
     const row = await one('SELECT * FROM servers WHERE server_key = ? LIMIT 1', [serverKey]);

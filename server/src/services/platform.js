@@ -5,10 +5,14 @@
  *
  * 存在 platform_settings 表里，管理员改完立即生效，不用改 .env 重启后端。
  * 表里读不到时回落到 env，保证老部署不会白屏。
+ *
+ * 公告与维护模式每次改动都会往 notice_history 追加一条快照，
+ * 用来在管理台看历史、回滚到某一版。
  */
 
-const { q } = require('../db');
+const { q, one } = require('../db');
 const env = require('../env');
+const { badRequest, notFound } = require('../lib/errors');
 
 const DEFAULTS = {
   notice: '',
@@ -52,7 +56,15 @@ async function getPlatformSettings() {
   }
 }
 
-async function updatePlatformSettings(patch) {
+/**
+ * @param {object} patch
+ * @param {object} [options]
+ * @param {object} [options.actor]  操作人（写公告历史用）
+ * @param {string} [options.note]   这次改动的备注
+ * @param {object} [options.conn]   事务连接：传了就和调用方在同一个事务里写
+ */
+async function updatePlatformSettings(patch, { actor = null, note = null, conn = null } = {}) {
+  const run = conn ? (sql, params) => conn.query(sql, params) : (sql, params) => q(sql, params);
   const entries = [];
 
   if (patch.notice !== undefined) entries.push(['notice', String(patch.notice)]);
@@ -74,14 +86,105 @@ async function updatePlatformSettings(patch) {
   }
 
   for (const [key, value] of entries) {
-    await q(
+    await run(
       `INSERT INTO platform_settings (setting_key, setting_value) VALUES (?, ?)
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
       [key, value]
     );
   }
 
+  const touchesNotice =
+    patch.notice !== undefined || patch.maintenance !== undefined || patch.maintenanceText !== undefined;
+  if (touchesNotice) {
+    const current = await getPlatformSettings();
+    await recordNoticeHistory({
+      notice: current.notice,
+      maintenance: current.maintenance,
+      maintenanceText: current.maintenanceText,
+      note,
+      actor,
+    });
+  }
+
   return getPlatformSettings();
 }
 
-module.exports = { getPlatformSettings, updatePlatformSettings, DEFAULTS };
+function publicNotice(row) {
+  return {
+    id: Number(row.id),
+    notice: row.notice || '',
+    maintenance: Boolean(Number(row.maintenance)),
+    maintenanceText: row.maintenance_text || '',
+    note: row.note || null,
+    actorId: row.actor_id ? Number(row.actor_id) : null,
+    actorName: row.actor_name || null,
+    createdAt: row.created_at,
+  };
+}
+
+async function recordNoticeHistory({ notice, maintenance, maintenanceText, note, actor }) {
+  try {
+    await q(
+      `INSERT INTO notice_history (notice, maintenance, maintenance_text, note, actor_id, actor_name)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        String(notice || ''),
+        maintenance ? 1 : 0,
+        String(maintenanceText || ''),
+        note ? String(note).slice(0, 200) : null,
+        actor ? actor.id : null,
+        actor ? actor.username : null,
+      ]
+    );
+  } catch (err) {
+    // 历史表还没建（老部署）时不能挡住改公告
+    console.warn('[platform] 公告历史写入失败:', err.message);
+  }
+}
+
+async function listNoticeHistory({ limit, offset } = {}) {
+  const size = Math.min(100, Math.max(1, Number(limit) || 20));
+  const start = Math.max(0, Number(offset) || 0);
+  const rows = await q('SELECT * FROM notice_history ORDER BY id DESC LIMIT ? OFFSET ?', [size, start]);
+  const total = await one('SELECT COUNT(*) AS c FROM notice_history');
+  const current = await getPlatformSettings();
+  return {
+    notices: rows.map(publicNotice),
+    total: Number(total.c || 0),
+    limit: size,
+    offset: start,
+    current: {
+      notice: current.notice,
+      noticeSource: current.noticeSource,
+      noticeUpdatedAt: current.noticeUpdatedAt,
+      maintenance: current.maintenance,
+      maintenanceText: current.maintenanceText,
+    },
+  };
+}
+
+/** 回滚到某一版公告：把那一版写回当前设置，并追加一条新的历史 */
+async function restoreNotice(id, { actor, note }) {
+  const historyId = Number(id);
+  if (!Number.isInteger(historyId) || historyId <= 0) throw badRequest('记录 id 不合法');
+  const row = await one('SELECT * FROM notice_history WHERE id = ? LIMIT 1', [historyId]);
+  if (!row) throw notFound('这版公告不存在');
+
+  return updatePlatformSettings(
+    {
+      notice: row.notice || '',
+      maintenance: Boolean(Number(row.maintenance)),
+      maintenanceText: row.maintenance_text || DEFAULTS.maintenanceText,
+    },
+    { actor, note: note || `回滚到 #${historyId}` }
+  );
+}
+
+module.exports = {
+  getPlatformSettings,
+  updatePlatformSettings,
+  listNoticeHistory,
+  restoreNotice,
+  recordNoticeHistory,
+  DEFAULTS,
+};

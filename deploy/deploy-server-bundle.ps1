@@ -7,7 +7,18 @@
   The gitignored .run\deploy-server-bundle.ps1 must not carry logic of its own:
   replace it with a forwarder that calls this file (see docs/kb/pattern/remote-ops.md).
 
-  Flow: PRECHECK -> BACKUP -> STOP -> MIGRATE -> START -> VERIFY
+  Flow: PRECHECK -> BACKUP -> STOP -> MIGRATE (+ admin-web swap) -> START -> VERIFY
+
+  Bundle layout: server source files at zip root; the admin-web production build sits
+  under admin-web/dist/* in the same zip. Build before deploying:
+    cd admin-web && npm run build
+    node scripts/build-server-bundle.cjs
+  MIGRATE extracts server entries to C:\esf\server and admin-web entries to
+  C:\esf\admin-web\dist, verifies every admin-web file hash against the manifest,
+  then swaps the directory. VERIFY asserts /admin/ returns 200 and /api/config
+  publishes adminConsoleUrl ending with /admin/.
+  Production .env must explicitly set JWT_LEGACY_ACCEPT_UNTIL to a Unix timestamp in
+  seconds (not empty, not permanent); PRECHECK refuses to touch the host otherwise.
 
   Credential: Windows Credential Manager (generic OR domain-password entry), default target
   "esf-deploy-217", read through CredRead (advapi32). The script NEVER prompts for a
@@ -177,15 +188,23 @@ $bundleSha = (Get-FileHash $Bundle -Algorithm SHA256 -ErrorAction Stop).Hash.ToL
 $bundleSize = (Get-Item $Bundle -ErrorAction Stop).Length
 $manifest = Get-Content $ManifestPath -Raw -ErrorAction Stop | ConvertFrom-Json
 if ($manifest.sha256 -ne $bundleSha) { throw 'local bundle sha256 does not match manifest' }
-Log "local bundle sha256=$bundleSha size=$bundleSize files=$($manifest.fileCount) sql=$($manifest.sqlCount) routes=$($manifest.routeCount)"
+if (-not $manifest.sourceCommit) { throw 'manifest missing sourceCommit; rebuild with scripts/build-server-bundle.cjs' }
+if (-not $manifest.adminWeb -or -not $manifest.adminWeb.sha256) { throw 'manifest missing adminWeb metadata; build admin-web and rebuild bundle' }
+Log "local bundle sha256=$bundleSha size=$bundleSize files=$($manifest.fileCount) sql=$($manifest.sqlCount) routes=$($manifest.routeCount) sourceCommit=$($manifest.sourceCommit) sourceDirty=$($manifest.sourceDirty) adminWebFiles=$($manifest.adminWeb.fileCount) adminWebSha256=$($manifest.adminWeb.sha256)"
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($Bundle)
 $entries = @($zip.Entries | Where-Object { $_.FullName -notmatch '/$' } | ForEach-Object { $_.FullName })
 $zip.Dispose()
+$adminEntries = @($entries | Where-Object { $_ -like 'admin-web/dist/*' })
+if ($adminEntries.Count -ne [int]$manifest.adminWeb.fileCount) { throw 'bundle admin-web entries do not match manifest' }
 $localHashes = @{}
 foreach ($e in $entries) {
-  $p = Join-Path $Repo ('server\' + ($e -replace '/', '\'))
+  if ($e -like 'admin-web/*') {
+    $p = Join-Path $Repo ($e -replace '/', '\')
+  } else {
+    $p = Join-Path $Repo ('server\' + ($e -replace '/', '\'))
+  }
   if (Test-Path $p) { $localHashes[$e] = (Get-FileHash $p -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() } else { $localHashes[$e] = 'MISSING' }
 }
 
@@ -194,7 +213,7 @@ if ($SelfCheck) {
   Log ("SELFCHECK credential target={0} type={1} user={2}" -f $credName, $credType, $cred.UserName)
   Log ("SELFCHECK bundle={0} sha256={1} size={2} entries={3}" -f $Bundle, $bundleSha, $bundleSize, $entries.Count)
   $missingLocal = @($entries | Where-Object { $localHashes[$_] -eq 'MISSING' })
-  Log ("SELFCHECK local files missing under server: {0}" -f $missingLocal.Count)
+  Log ("SELFCHECK local files missing under server/admin-web: {0}" -f $missingLocal.Count)
   Log 'SELFCHECK OK'
   exit 0
 }
@@ -258,6 +277,8 @@ $RemoteBundle = "C:\esf\server-bundles\esf-server-bundle-$Stamp.zip"
 $RemoteCheckJs = "C:\esf\server-bundles\release-check-$Stamp.js"
 $RemoteSrcZip = ''
 $RemoteDbDump = ''
+$RemoteAdminWebBackup = ''
+$RemoteAdminWebExisted = $false
 $WatchDisabled = $false
 $Stopped = $false
 $DowntimeStart = ''
@@ -290,20 +311,32 @@ function Invoke-DbCheck([string]$Phase) {
 function Invoke-Rollback([string]$Reason) {
   Log "ROLLBACK start reason=$Reason"
   try {
-    $rb = Invoke-Remote -Label 'rollback' -ArgumentList @($RemoteSrcZip) -Script {
-      param($zip)
+    $rb = Invoke-Remote -Label 'rollback' -ArgumentList @($RemoteSrcZip, $RemoteAdminWebBackup, [bool]$RemoteAdminWebExisted) -Script {
+      param($zip, $adminBackup, $adminExisted)
       Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
       Start-Sleep -Seconds 1
       Expand-Archive -Path $zip -DestinationPath 'C:\esf\server' -Force -ErrorAction Stop
+      $adminRoot = 'C:\esf\admin-web'
+      $adminDist = Join-Path $adminRoot 'dist'
+      if (Test-Path -LiteralPath $adminRoot) {
+        Get-ChildItem -LiteralPath $adminRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'dist.next-*' -or $_.Name -like 'dist.prev-*' } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+      }
+      if ($adminExisted -and $adminBackup -and (Test-Path -LiteralPath $adminBackup)) {
+        New-Item -ItemType Directory -Force -Path $adminRoot -ErrorAction Stop | Out-Null
+        if (Test-Path -LiteralPath $adminDist) { Remove-Item -LiteralPath $adminDist -Recurse -Force -ErrorAction Stop }
+        Expand-Archive -Path $adminBackup -DestinationPath $adminRoot -Force -ErrorAction Stop
+      } elseif (-not $adminExisted) {
+        if (Test-Path -LiteralPath $adminDist) { Remove-Item -LiteralPath $adminDist -Recurse -Force -ErrorAction Stop }
+      }
       & schtasks.exe /run /tn ESFAPI 2>&1 | Out-Null
       $ok = $false
       for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Seconds 2
         try { $h = Invoke-RestMethod 'http://127.0.0.1:3000/api/health' -TimeoutSec 5; if ($h.ok) { $ok = $true; break } } catch { }
       }
-      [pscustomobject]@{ restored = $zip; apiOk = $ok }
+      [pscustomobject]@{ restored = $zip; adminWebRestored = [bool]$adminExisted; apiOk = $ok }
     }
-    Log "ROLLBACK result restored=$($rb.restored) apiOk=$($rb.apiOk)"
+    Log "ROLLBACK result restored=$($rb.restored) adminWebRestored=$($rb.adminWebRestored) apiOk=$($rb.apiOk)"
   } catch {
     Log "ROLLBACK FAILED: $($_.Exception.Message)"
   }
@@ -354,11 +387,43 @@ try {
     $res.backupCnf = (Test-Path 'C:\esf\backup\backup.cnf')
     $res.mysqldump = (Test-Path 'C:\esf\mysql\bin\mysqldump.exe')
     $res.migrateJsSha = (Get-FileHash 'C:\esf\server\scripts\migrate.js' -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+    $envPath = 'C:\esf\server\.env'
+    $envMap = @{}
+    if (Test-Path -LiteralPath $envPath) {
+      $envText = [System.IO.File]::ReadAllText($envPath)
+      foreach ($ln in ($envText -split '\r?\n')) {
+        $t = $ln.Trim()
+        if (-not $t -or $t.StartsWith('#') -or $t.IndexOf('=') -lt 1) { continue }
+        $idx = $t.IndexOf('=')
+        $k = $t.Substring(0, $idx).Trim()
+        if (-not $envMap.ContainsKey($k)) { $envMap[$k] = $t.Substring($idx + 1).Trim() }
+      }
+    }
+    $res.jwtLegacyAcceptUntilRaw = if ($envMap.ContainsKey('JWT_LEGACY_ACCEPT_UNTIL')) { [string]$envMap['JWT_LEGACY_ACCEPT_UNTIL'] } else { $null }
+    $res.adminWebDirRaw = if ($envMap.ContainsKey('ADMIN_WEB_DIR')) { [string]$envMap['ADMIN_WEB_DIR'] } else { $null }
+    $res.adminConsoleUrlRaw = if ($envMap.ContainsKey('ADMIN_CONSOLE_URL')) { [string]$envMap['ADMIN_CONSOLE_URL'] } else { $null }
     $res | ConvertTo-Json -Depth 5 -Compress
   }
   Log "remote info $info"
   if ($info -notmatch '"backupCnf":true') { throw 'C:\esf\backup\backup.cnf missing on host; refusing to deploy without a DB backup' }
   if ($info -notmatch '"mysqldump":true') { throw 'mysqldump missing on host; refusing to deploy without a DB backup' }
+  $infoObj = $info | ConvertFrom-Json
+  $legacyRaw = if ($infoObj.jwtLegacyAcceptUntilRaw) { ([string]$infoObj.jwtLegacyAcceptUntilRaw).Trim() } else { '' }
+  if (-not $legacyRaw) { throw 'JWT_LEGACY_ACCEPT_UNTIL missing or empty in C:\esf\server\.env; set an explicit Unix timestamp before deploy' }
+  [int64]$legacyNum = 0
+  if (-not [int64]::TryParse($legacyRaw, [ref]$legacyNum)) { throw "JWT_LEGACY_ACCEPT_UNTIL is not an integer Unix timestamp: $legacyRaw" }
+  if ($legacyNum -le 0) { throw "JWT_LEGACY_ACCEPT_UNTIL must be positive: $legacyRaw" }
+  if ($legacyNum -ge [int64]4102444800) { throw "JWT_LEGACY_ACCEPT_UNTIL looks permanent (must be before 2100-01-01): $legacyRaw" }
+  Log "env JWT_LEGACY_ACCEPT_UNTIL=$legacyNum (explicit)"
+  if ($infoObj.adminWebDirRaw) {
+    $awDir = ([string]$infoObj.adminWebDirRaw).Trim().TrimEnd('\')
+    if ($awDir -ne 'C:\esf\admin-web\dist') { throw "ADMIN_WEB_DIR must be C:\esf\admin-web\dist (got $awDir)" }
+    Log "env ADMIN_WEB_DIR=$awDir"
+  } else {
+    Log 'env ADMIN_WEB_DIR not set; deploying to default C:\esf\admin-web\dist'
+  }
+  $expectedAdminUrl = if ($infoObj.adminConsoleUrlRaw) { ([string]$infoObj.adminConsoleUrlRaw).Trim() } else { '' }
+  if ($expectedAdminUrl) { Log "env ADMIN_CONSOLE_URL=$expectedAdminUrl" } else { Log 'env ADMIN_CONSOLE_URL not set; /api/config derives it from request host' }
 
   Invoke-Remote -Label 'mkdir' -ArgumentList @('C:\esf\server-bundles') -Script {
     param($dir)
@@ -379,7 +444,12 @@ try {
     param($list)
     $res = @{}
     foreach ($e in $list) {
-      $p = Join-Path 'C:\esf\server' ($e -replace '/', '\')
+      if ($e -like 'admin-web/dist/*') {
+        $rel = $e.Substring('admin-web/dist/'.Length)
+        $p = Join-Path 'C:\esf\admin-web\dist' ($rel -replace '/', '\')
+      } else {
+        $p = Join-Path 'C:\esf\server' ($e -replace '/', '\')
+      }
       if (Test-Path $p) { $res[$e] = (Get-FileHash $p -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() } else { $res[$e] = 'MISSING' }
     }
     $res | ConvertTo-Json -Compress
@@ -445,6 +515,15 @@ try {
     $res.srcZip = $zipPath
     $res.srcZipSize = (Get-Item -LiteralPath $zipPath -ErrorAction Stop).Length
     $res.srcZipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+    $adminDist = 'C:\esf\admin-web\dist'
+    $res.adminWebExisted = (Test-Path -LiteralPath $adminDist)
+    if ($res.adminWebExisted) {
+      $awZip = Join-Path $backups "admin-web-pre-release-$stamp.zip"
+      Compress-Archive -Path $adminDist -DestinationPath $awZip -Force -ErrorAction Stop
+      $res.adminWebBackup = $awZip
+      $res.adminWebBackupSize = (Get-Item -LiteralPath $awZip -ErrorAction Stop).Length
+      $res.adminWebBackupSha = (Get-FileHash -LiteralPath $awZip -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+    }
     $envPath = Join-Path $serverDir '.env'
     if (Test-Path $envPath) {
       $envBak = Join-Path $backups "env-$stamp.bak"
@@ -457,8 +536,11 @@ try {
   $bkObj = $bk | ConvertFrom-Json
   $RemoteSrcZip = $bkObj.srcZip
   $RemoteDbDump = $bkObj.dbDump
+  $RemoteAdminWebExisted = [bool]$bkObj.adminWebExisted
+  if ($bkObj.adminWebBackup) { $RemoteAdminWebBackup = [string]$bkObj.adminWebBackup }
   Log "backup db=$($bkObj.dbDump) size=$($bkObj.dbDumpSize) sha256=$($bkObj.dbDumpSha) dumpCode=$($bkObj.dumpCode) dumpOut=$($bkObj.dumpOut)"
   Log "backup src=$($bkObj.srcZip) size=$($bkObj.srcZipSize) sha256=$($bkObj.srcZipSha)"
+  Log "backup admin-web existed=$($bkObj.adminWebExisted) zip=$($bkObj.adminWebBackup) size=$($bkObj.adminWebBackupSize) sha256=$($bkObj.adminWebBackupSha)"
   Log "backup env=$($bkObj.envBak) size=$($bkObj.envBakSize)"
   Stage-End 'BACKUP'
 
@@ -501,17 +583,64 @@ try {
 
   # ============================================================== MIGRATE
   Stage-Start 'MIGRATE'
-  $mig = Invoke-Remote -Label 'migrate' -ArgumentList @($RemoteBundle, $RemoteCheckJs, $localHashes['scripts/migrate.js']) -Script {
-    param($bundle, $checkJs, $expectedMigrateSha)
+  $adminFilesJson = ConvertTo-Json -InputObject @($manifest.adminWeb.files) -Depth 4 -Compress
+  $adminIndexExpected = [string](($manifest.adminWeb.files | Where-Object { $_.path -eq 'index.html' } | Select-Object -First 1).sha256)
+  $mig = Invoke-Remote -Label 'migrate' -ArgumentList @($RemoteBundle, $RemoteCheckJs, $localHashes['scripts/migrate.js'], $adminFilesJson, $Stamp) -Script {
+    param($bundle, $checkJs, $expectedMigrateSha, $adminFilesJson, $stamp)
     $serverDir = 'C:\esf\server'
     $nodeExe = 'C:\esf\node\node.exe'
     $npmCmd = 'C:\esf\node\npm.cmd'
     $env:Path = "C:\esf\node;$env:Path"
     $res = [ordered]@{}
-    Expand-Archive -Path $bundle -DestinationPath $serverDir -Force -ErrorAction Stop
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $adminRoot = 'C:\esf\admin-web'
+    $adminDist = Join-Path $adminRoot 'dist'
+    $adminStage = Join-Path $adminRoot ("dist.next-" + $stamp)
+    New-Item -ItemType Directory -Force -Path $adminStage -ErrorAction Stop | Out-Null
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($bundle)
+    try {
+      foreach ($entry in $zip.Entries) {
+        $name = $entry.FullName
+        if (-not $name -or $name.EndsWith('/')) { continue }
+        if ($name -like 'admin-web/dist/*') {
+          $rel = $name.Substring('admin-web/dist/'.Length)
+          if ($rel.Contains('..')) { throw "unsafe admin-web entry: $name" }
+          $dest = Join-Path $adminStage ($rel -replace '/', '\')
+        } else {
+          if ($name.Contains('..')) { throw "unsafe bundle entry: $name" }
+          $dest = Join-Path $serverDir ($name -replace '/', '\')
+        }
+        $parent = Split-Path -Parent $dest
+        if ($parent) { New-Item -ItemType Directory -Force -Path $parent -ErrorAction Stop | Out-Null }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
+      }
+    } finally {
+      $zip.Dispose()
+    }
     $res.extracted = $true
     $res.migrateJsSha = (Get-FileHash (Join-Path $serverDir 'scripts\migrate.js') -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
     if ($res.migrateJsSha -ne $expectedMigrateSha) { throw 'extracted migrate.js does not match the bundle' }
+    $adminFiles = $adminFilesJson | ConvertFrom-Json
+    $checkedAdmin = 0
+    foreach ($af in @($adminFiles)) {
+      $p = Join-Path $adminStage ($af.path -replace '/', '\')
+      if (-not (Test-Path -LiteralPath $p)) { throw "admin-web file missing after extract: $($af.path)" }
+      $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+      if ($h -ne [string]$af.sha256) { throw "admin-web file sha256 mismatch: $($af.path)" }
+      $checkedAdmin += 1
+    }
+    if ($checkedAdmin -ne @($adminFiles).Count) { throw 'admin-web file count mismatch' }
+    $adminIndex = Join-Path $adminStage 'index.html'
+    if (-not (Test-Path -LiteralPath $adminIndex)) { throw 'admin-web index.html missing after extract' }
+    $res.adminWebIndexSha = (Get-FileHash -LiteralPath $adminIndex -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+    $prevDist = Join-Path $adminRoot ("dist.prev-" + $stamp)
+    if (Test-Path -LiteralPath $adminDist) {
+      Move-Item -LiteralPath $adminDist -Destination $prevDist -Force -ErrorAction Stop
+    }
+    Move-Item -LiteralPath $adminStage -Destination $adminDist -Force -ErrorAction Stop
+    if (Test-Path -LiteralPath $prevDist) { Remove-Item -LiteralPath $prevDist -Recurse -Force -ErrorAction Stop }
+    $res.adminWebFiles = $checkedAdmin
+    $res.adminWebRoot = $adminDist
     New-Item -ItemType Directory -Force -Path 'C:\esf\logs' -ErrorAction Stop | Out-Null
     Push-Location $serverDir
     try {
@@ -543,6 +672,8 @@ try {
   Log "migrate code=$($migObj.migrateCode)"
   Log "migrate post=$($migObj.post)"
   Log "migrate remote migrate.js sha256=$($migObj.migrateJsSha) local=$($localHashes['scripts/migrate.js'])"
+  Log "migrate adminWeb files=$($migObj.adminWebFiles) root=$($migObj.adminWebRoot) indexSha256=$($migObj.adminWebIndexSha)"
+  if ([string]$migObj.adminWebIndexSha -ne $adminIndexExpected) { throw 'deployed admin-web index.html sha256 does not match manifest.adminWeb' }
   if ($migObj.migrateLogExists) {
     $migText = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($migObj.migrateLogB64))
     $migLocal = Join-Path $LogDir "migrate-remote-$Stamp.log"
@@ -594,13 +725,29 @@ try {
     try { $h = Invoke-RestMethod 'http://127.0.0.1:3000/api/health' -TimeoutSec 5; $res.health = [ordered]@{ ok = $h.ok; db = $h.data.db; version = $h.data.version; uptimeSec = $h.data.uptimeSec } } catch { $res.health = 'ERR ' + $_.Exception.Message }
     try {
       $c = Invoke-RestMethod 'http://127.0.0.1:3000/api/config' -TimeoutSec 5
-      $res.config = [ordered]@{ ok = $c.ok; version = $c.data.version; latestVersion = $c.data.latestVersion; updateFeedUrl = $c.data.updateFeedUrl; db = $c.data.db; maintenance = $c.data.maintenance; minLauncherVersion = $c.data.minLauncherVersion; noticeSource = $c.data.noticeSource }
+      $res.config = [ordered]@{ ok = $c.ok; version = $c.data.version; latestVersion = $c.data.latestVersion; updateFeedUrl = $c.data.updateFeedUrl; db = $c.data.db; maintenance = $c.data.maintenance; minLauncherVersion = $c.data.minLauncherVersion; noticeSource = $c.data.noticeSource; adminConsoleUrl = $c.data.adminConsoleUrl }
     } catch { $res.config = 'ERR ' + $_.Exception.Message }
+    try {
+      $r = Invoke-WebRequest 'http://127.0.0.1:3000/admin/' -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
+      $res.adminWeb = [ordered]@{ status = [int]$r.StatusCode; contentType = [string]$r.Headers['Content-Type']; bytes = $r.RawContentLength; hasRoot = ($r.Content -match 'id="root"') }
+    } catch {
+      $res.adminWeb = [ordered]@{ status = 0; error = $_.Exception.Message }
+    }
     $res.db = ((& 'C:\esf\node\node.exe' $checkJs 'post-deploy' 2>&1 | Out-String).Trim())
     $res.migrateJsSha = (Get-FileHash 'C:\esf\server\scripts\migrate.js' -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
     $res | ConvertTo-Json -Depth 6 -Compress
   }
   Log "verify $ver"
+  $verObj = $ver | ConvertFrom-Json
+  if (-not $verObj.health -or $verObj.health -is [string] -or -not $verObj.health.ok) { throw 'VERIFY health failed' }
+  if (-not $verObj.config -or $verObj.config -is [string]) { throw 'VERIFY /api/config failed' }
+  $consoleUrl = [string]$verObj.config.adminConsoleUrl
+  if (-not $consoleUrl) { throw 'VERIFY adminConsoleUrl is empty' }
+  if ($consoleUrl -notmatch '/admin/$') { throw "VERIFY adminConsoleUrl must end with /admin/: $consoleUrl" }
+  if ($expectedAdminUrl -and $consoleUrl -ne $expectedAdminUrl) { throw "VERIFY adminConsoleUrl=$consoleUrl expected=$expectedAdminUrl" }
+  if (-not $verObj.adminWeb -or [int]$verObj.adminWeb.status -ne 200) { throw "VERIFY /admin/ must return 200, got $($verObj.adminWeb.status) $($verObj.adminWeb.error)" }
+  if (-not $verObj.adminWeb.hasRoot) { throw 'VERIFY /admin/ response does not look like the admin index.html' }
+  Log "verify assertions OK adminWebStatus=$($verObj.adminWeb.status) adminConsoleUrl=$consoleUrl"
   Stage-End 'VERIFY'
   Log 'RESULT SUCCESS'
 } catch {
@@ -625,7 +772,9 @@ try {
   Log "remote bundle=$RemoteBundle"
   Log "backup src=$RemoteSrcZip"
   Log "backup db=$RemoteDbDump"
+  Log "backup admin-web=$RemoteAdminWebBackup existed=$RemoteAdminWebExisted"
   Log 'ROLLBACK MANUAL: kill port 3000 -> Expand-Archive <backup src zip> -DestinationPath C:\esf\server -Force -> schtasks /run /tn ESFAPI'
+  Log 'ROLLBACK MANUAL admin-web: restore <backup admin-web zip> to C:\esf\admin-web, or remove C:\esf\admin-web\dist when no prior directory existed'
   Log 'ROLLBACK DB (only if a migration was applied; none expected): restore <backup db sql> with a root account (esf_backup is read only)'
   Log "deploy end exit=$exitCode log=$LogFile"
 }

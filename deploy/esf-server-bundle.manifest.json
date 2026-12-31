@@ -1,12 +1,38 @@
 {
   "launcherVersion": "0.6.73",
   "serverVersion": "0.1.0",
-  "sha256": "dadeb43eb533262d580b27975916f576889bfc53061809c02b29427d5e189a81",
-  "size": 231613,
-  "fileCount": 113,
-  "sqlCount": 41,
-  "routeCount": 21,
-  "envTemplateVars": 53,
+  "sourceCommit": "319b3f7ca07ee33a4e78cc9cb90359358e000b73",
+  "sourceDirty": false,
+  "sha256": "dff3c102fa073a6b740760b43c15d6beb71d62c69f03dc7c99a7a2e2cb97de9f",
+  "size": 418599,
+  "fileCount": 133,
+  "serverFileCount": 130,
+  "sqlCount": 44,
+  "routeCount": 22,
+  "envTemplateVars": 56,
   "hasSettlementProcedures": true,
-  "builtAt": "2026-12-19T19:07:57.466Z"
+  "adminWeb": {
+    "root": "admin-web/dist",
+    "fileCount": 3,
+    "size": 398325,
+    "sha256": "fdebad8536adccc65157b08ff7038e8d4f6c92cdeb352bb34bf68a5e2ec505a2",
+    "files": [
+      {
+        "path": "assets/index-CdLe7GiO.css",
+        "size": 26008,
+        "sha256": "a4619eba1c4e2f30268149d6c50ff6ebe0374ed582f6ff589787d13d1ec86e2c"
+      },
+      {
+        "path": "assets/index-D7alf-Ym.js",
+        "size": 371514,
+        "sha256": "c27de784fa644035952e66f7487bb0187d12c9da4c3a135c32b8a930dcec800c"
+      },
+      {
+        "path": "index.html",
+        "size": 803,
+        "sha256": "234a30b2a001b18f32488b9f9e444b1dbc2a67896deee6cc8299a9497980cc2b"
+      }
+    ]
+  },
+  "builtAt": "2026-12-29T21:19:32.313Z"
 }

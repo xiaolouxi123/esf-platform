@@ -5,6 +5,10 @@
  * - 所有人可读
  * - admin / owner 可增删改
  * - ops 以上可给玩家授予头衔
+ *
+ * 权限守卫说明：定稿的能力矩阵（43 项）里没有「头衔管理」这项能力，所以这里仍用角色守卫
+ * （requireAtLeast），是路由守卫测试里唯一带理由的例外；对象级限制（ops 不能动 admin / owner）
+ * 已改走 canActOnRole。将来若把头衔纳入能力矩阵，这里一并迁到 requireCapability。
  */
 
 const express = require('express');
@@ -13,7 +17,8 @@ const { z } = require('zod');
 const { q, one } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { requireAtLeast } = require('../middleware/roles');
-const { badRequest, notFound, conflict } = require('../lib/errors');
+const { canActOnRole } = require('../services/permissions');
+const { badRequest, notFound, conflict, forbidden } = require('../lib/errors');
 
 const router = express.Router();
 
@@ -122,6 +127,11 @@ router.patch('/assign-title', requireAuth, requireAtLeast('ops'), async (req, re
 
     const user = await one('SELECT id, username, role FROM users WHERE id = ? LIMIT 1', [body.userId]);
     if (!user) throw notFound('玩家不存在');
+
+    // 对象级限制与值班台同一套规则：ops 只能处置玩家与作者；所有者账号只能本人改。
+    if (Number(user.id) !== Number(req.user.id) && !canActOnRole(req.user.role, user.role)) {
+      throw forbidden(req.user.role === 'ops' ? '运营只能给玩家或作者授予头衔' : '不能修改所有者账号的头衔');
+    }
 
     if (body.titleId !== null) {
       const title = await one('SELECT id, name, sort_rank FROM titles WHERE id = ? LIMIT 1', [body.titleId]);

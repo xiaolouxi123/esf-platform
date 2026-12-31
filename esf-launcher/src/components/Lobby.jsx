@@ -122,6 +122,7 @@ export default function Lobby({
     noticeUpdatedAt: null,
     maintenance: Boolean(backend?.maintenance),
     maintenanceText: '',
+    adminConsoleUrl: null,
   });
 
   // 失败 toast 3 秒内同文案只弹一次，避免连点/重复请求刷屏
@@ -549,6 +550,7 @@ export default function Lobby({
             noticeUpdatedAt: config.noticeUpdatedAt || null,
             maintenance: Boolean(config.maintenance),
             maintenanceText: config.maintenanceText || '',
+            adminConsoleUrl: config.adminConsoleUrl || null,
           });
         })
         .catch(() => {});
@@ -1407,6 +1409,7 @@ export default function Lobby({
               onRanksChanged={loadRanks}
               onOpenSettings={openSettings}
               onLogout={onLogout}
+              consoleUrl={platformState.adminConsoleUrl}
             />
           ) : (
             <>

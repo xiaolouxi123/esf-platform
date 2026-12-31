@@ -1,0 +1,24 @@
+{
+  "name": "esf-admin-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ESF 值班台：与 API 同源部署的独立 Web 管理后台",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-capabilities.mjs && vite build && node scripts/check-prod-bundle.mjs",
+    "build:review": "node scripts/check-demo.mjs && node scripts/check-capabilities.mjs && vite build --mode review && node scripts/inline.mjs",
+    "preview": "vite preview",
+    "gen:capabilities": "node scripts/gen-capabilities.mjs",
+    "check:capabilities": "node scripts/check-capabilities.mjs",
+    "check:bundle": "node scripts/check-prod-bundle.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

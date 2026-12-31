@@ -27,6 +27,15 @@ const env = {
 
   jwtSecret: str(process.env.JWT_SECRET),
   jwtTtlSeconds: num(process.env.JWT_TTL_SECONDS, 7 * 24 * 3600),
+  // JWT 声明：签发者与受众。值班台会话用单独的受众和更短的有效期（不做 refresh，过期重新登录）。
+  jwtIssuer: str(process.env.JWT_ISSUER, 'esf-platform'),
+  jwtAudience: str(process.env.JWT_AUDIENCE, 'esf-platform'),
+  adminConsoleAudience: str(process.env.JWT_ADMIN_AUDIENCE, 'esf-platform-admin-console'),
+  adminConsoleTokenTtlSeconds: num(process.env.ADMIN_CONSOLE_TOKEN_TTL_SECONDS, 2 * 3600),
+  // 旧 Token（没有 iss / aud）的宽限期：Unix 秒。留空 = 一直接受；设成上线时间 + 最长 Token 寿命后即可彻底关掉。
+  jwtLegacyAcceptUntil: num(process.env.JWT_LEGACY_ACCEPT_UNTIL, Number.MAX_SAFE_INTEGER),
+  // 管理员重置的临时密码有效期（分钟）。过期后不能登录，只能再找管理员重置。
+  tempPasswordTtlMinutes: num(process.env.ADMIN_TEMP_PASSWORD_TTL_MINUTES, 24 * 60),
 
   inviteCode: str(process.env.INVITE_CODE),
   // 连服凭证有效期：2026-12-12 从 120 调大到 300（FCX 客户端加载慢时 120 秒不够，
@@ -69,6 +78,11 @@ const env = {
 
   // 发布更新包用的一次性令牌（POST /api/admin/update-upload）
   updateUploadToken: str(process.env.UPDATE_UPLOAD_TOKEN),
+
+  // 管理台（值班台）前端包：默认仓库里的 admin-web/dist；线上可指到别处
+  adminWebDir: str(process.env.ADMIN_WEB_DIR, path.join(__dirname, '..', '..', 'admin-web', 'dist')),
+  // 对外公布的管理台地址；留空时按请求的协议与域名推 /admin/
+  adminConsoleUrl: str(process.env.ADMIN_CONSOLE_URL),
 
   // 游戏服维护通道：114 上的 agent 用这个 key 来领任务/回传结果（等价于该机 root 权限）
   opsAgentKey: str(process.env.OPS_AGENT_KEY),

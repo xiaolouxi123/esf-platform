@@ -61,6 +61,13 @@ const loginLimiter = makeLimiter({
   message: '登录尝试过于频繁，请 1 分钟后再试',
 });
 
+// 两步验证单独限速（与登录分开计数）：中间票据 5 分钟有效、动态码 6 位，5 次/分钟足够。
+const twoFactorLimiter = makeLimiter({
+  windowMs: 60_000,
+  limit: 5,
+  message: '验证过于频繁，请 1 分钟后再试',
+});
+
 const registerLimiter = makeLimiter({
   windowMs: 60_000,
   limit: 3,
@@ -173,8 +180,18 @@ const rankedFinishLimiter = makeLimiter({
   message: '结算操作太频繁，请稍后再试',
 });
 
+// 管理台高风险写操作：按操作人限速（要挂在 requireAuth 之后才拿得到 req.user）。
+// 防止脚本误循环把整库刷一遍；正常值班操作远低于阈值。
+const adminWriteLimiter = makeLimiter({
+  windowMs: windowMs(),
+  limit: threshold('ADMIN_WRITE_RATE_LIMIT', 60),
+  message: '操作过于频繁，请稍等再试',
+});
+
 module.exports = {
+  adminWriteLimiter,
   loginLimiter,
+  twoFactorLimiter,
   registerLimiter,
   chatLimiter,
   dmLimiter,

@@ -15,6 +15,7 @@ const {
 } = require('../middleware/auth');
 const {
   loginLimiter,
+  twoFactorLimiter,
   registerLimiter,
   forgotLimiter,
   emailCodeLimiter,
@@ -26,6 +27,7 @@ const {
   badRequest,
   notFound,
   duplicateConflict,
+  ApiError,
 } = require('../lib/errors');
 const mail = require('../services/mail');
 const moderation = require('../services/moderation');
@@ -56,7 +58,35 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(32),
   password: z.string().min(1).max(72),
+  // 值班台会话：单独受众 + 更短有效期（不做 refresh）。其它客户端不传。
+  client: z.enum(['admin-console']).optional(),
 });
+
+function tokenOptionsFor(client) {
+  return client === 'admin-console'
+    ? { audience: env.adminConsoleAudience, ttlSeconds: env.adminConsoleTokenTtlSeconds }
+    : {};
+}
+
+/**
+ * 管理员重置的临时密码：超过有效期就不能再登录（只能再找管理员重置）。
+ * 登记表不存在说明 061 迁移没跑：只影响「必须改密」的账号，直接报未就绪，不放行。
+ */
+async function assertTempPasswordValid(user) {
+  if (Number(user.must_change_password) !== 1) return;
+  let grant = null;
+  try {
+    grant = await one('SELECT expires_at FROM password_reset_grants WHERE user_id = ? LIMIT 1', [user.id]);
+  } catch (err) {
+    if (err && err.code === 'ER_NO_SUCH_TABLE') {
+      throw new ApiError(503, 'NOT_READY', '系统未就绪（缺少 061 迁移），请联系管理员');
+    }
+    throw err;
+  }
+  if (!grant || new Date(grant.expires_at).getTime() < Date.now()) {
+    throw new ApiError(403, 'TEMP_PASSWORD_EXPIRED', '临时密码已过期，请联系管理员重新重置');
+  }
+}
 
 const emailSchema = z.string().trim().toLowerCase().email('邮箱格式不正确').max(190);
 const codeSchema = z.string().trim().regex(/^\d{6}$/, '验证码是 6 位数字');
@@ -307,6 +337,8 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       throw forbidden(`账号已被封禁：${ban.reason || '违反社区规则'}${until}`);
     }
 
+    await assertTempPasswordValid(user);
+
     // 已开启两步验证：先发一张 5 分钟的中间票据，动态码校验通过后才发正式 token。
     if (Number(user.totp_enabled) === 1) {
       await logLogin(body.username, user.id, ip, true, 'TWO_FACTOR_REQUIRED');
@@ -314,7 +346,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         ok: true,
         data: {
           twoFactorRequired: true,
-          challengeToken: signChallengeToken(user),
+          challengeToken: signChallengeToken(user, { client: body.client }),
           expiresInSeconds: 300,
         },
       });
@@ -327,11 +359,12 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     await logLogin(body.username, user.id, ip, true, null);
 
     const jti = await sessions.createSession(user.id, req);
+    const tokenOptions = tokenOptionsFor(body.client);
     res.json({
       ok: true,
       data: {
-        accessToken: signAccessToken(user, jti),
-        expiresIn: env.jwtTtlSeconds,
+        accessToken: signAccessToken(user, jti, tokenOptions),
+        expiresIn: tokenOptions.ttlSeconds || env.jwtTtlSeconds,
         user: publicUser(user),
       },
     });
@@ -341,7 +374,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 });
 
 /** 2FA 第二步：用中间票据 + 6 位动态码换正式 token；也接受备用码（一次性）。 */
-router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
+router.post('/2fa/verify', twoFactorLimiter, async (req, res, next) => {
   try {
     const body = req.body || {};
     const payload = verifyChallengeToken(String(body.challengeToken || ''));
@@ -351,6 +384,7 @@ router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
     if (!user || user.status !== 'active') throw unauthorized('账号不可用');
     if (await moderation.isBanned(user.id)) throw forbidden('账号已被封禁');
     if (Number(user.token_version) !== Number(payload.tv)) throw unauthorized('登录状态已失效，请重新登录');
+    await assertTempPasswordValid(user);
 
     const ip = clientIp(req);
     const code = String(body.code || '').trim();
@@ -378,11 +412,12 @@ router.post('/2fa/verify', loginLimiter, async (req, res, next) => {
     await logLogin(user.username, user.id, ip, true, 'TWO_FACTOR');
 
     const jti = await sessions.createSession(user.id, req);
+    const tokenOptions = tokenOptionsFor(payload.client);
     res.json({
       ok: true,
       data: {
-        accessToken: signAccessToken(user, jti),
-        expiresIn: env.jwtTtlSeconds,
+        accessToken: signAccessToken(user, jti, tokenOptions),
+        expiresIn: tokenOptions.ttlSeconds || env.jwtTtlSeconds,
         user: publicUser(user),
       },
     });
@@ -441,6 +476,8 @@ router.post('/2fa/enable', requireAuth, async (req, res, next) => {
       JSON.stringify(hashes),
       user.id,
     ]);
+    // 安全设置变了：其它设备的会话全部失效（当前设备保留）。
+    await sessions.revokeAll(user.id, req.sessionId);
     res.json({ ok: true, data: { enabled: true, backupCodes } });
   } catch (err) {
     next(err);
@@ -459,6 +496,7 @@ router.post('/2fa/disable', requireAuth, async (req, res, next) => {
     await q('UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_backup_codes = NULL WHERE id = ?', [
       user.id,
     ]);
+    await sessions.revokeAll(user.id, req.sessionId);
     res.json({ ok: true, data: { enabled: false } });
   } catch (err) {
     next(err);

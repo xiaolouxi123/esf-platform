@@ -10,7 +10,24 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 
 const app = require('../src/app');
-const { q, ping, close } = require('../src/db');
+const { q, ping, close, getConnection } = require('../src/db');
+
+// 平台设置是全局单例：并行跑时别的测试文件也在改公告 / 当前版本。
+// 碰它的用例先拿一把命名锁互相排队，锁内的「写完再读」才是确定的。
+async function withPlatformLock(fn) {
+  const conn = await getConnection();
+  try {
+    const [[row]] = await conn.query("SELECT GET_LOCK('esf:test:platform-settings', 30) AS got");
+    if (!row || Number(row.got) !== 1) throw new Error('拿不到平台设置测试锁');
+    try {
+      return await fn();
+    } finally {
+      await conn.query("SELECT RELEASE_LOCK('esf:test:platform-settings')").catch(() => {});
+    }
+  } finally {
+    conn.release();
+  }
+}
 
 // 种子库可能还没有 A2S 轮询生成的 server_status 行。比赛服名额判断必须自带这个前置条件，
 // 不能靠 UPDATE 隐式命中一条不存在的行（全新建库时曾导致 409 断言失败）。
@@ -417,8 +434,10 @@ test('管理台：运营只能封禁玩家或作者', async () => {
   });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
 
+  // 单人封禁与批量、举报处理走同一套（services/userAdmin.js → moderation.sanctionUser）：
+  // 写处罚记录，审计动作统一为 moderation.ban。
   const audit = await q(
-    "SELECT action, actor_name FROM audit_logs WHERE action = 'user.ban' AND target_id = ? ORDER BY id DESC LIMIT 1",
+    "SELECT action, actor_name FROM audit_logs WHERE action = 'moderation.ban' AND target_id = ? ORDER BY id DESC LIMIT 1",
     [victimId]
   );
   assert.equal(audit.length, 1);
@@ -454,10 +473,13 @@ test('管理台：审计日志可查，且普通玩家无权看', async () => {
   const res = await api('GET', '/api/admin/audit?limit=20', { token: ownerToken });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.ok(res.body.data.logs.length >= 3);
-  const actions = res.body.data.logs.map((item) => item.action);
-  assert.ok(actions.includes('user.role'));
-  assert.ok(actions.includes('user.ban'));
-  assert.ok(actions.includes('user.kick'));
+  // 并行跑时别的测试文件也在写审计，最新 20 条里不一定有本文件刚才那几条：按动作筛。
+  for (const action of ['user.role', 'moderation.ban', 'user.kick']) {
+    const byAction = await api('GET', '/api/admin/audit?action=' + action + '&limit=50', { token: ownerToken });
+    assert.equal(byAction.status, 200);
+    assert.ok(byAction.body.data.logs.length >= 1, action + ' 应该查得到');
+    assert.ok(byAction.body.data.logs.every((item) => item.action === action));
+  }
 
   const filtered = await api('GET', '/api/admin/audit?action=user.kick', { token: ownerToken });
   assert.equal(filtered.status, 200);
@@ -479,7 +501,7 @@ test('房间详情：非法地址返回 400', async () => {
   assert.equal(res.status, 400);
 });
 
-test('运营设置：公告与维护模式可改，普通玩家无权', async () => {
+test('运营设置：公告与维护模式可改，普通玩家无权', async () => withPlatformLock(async () => {
   const denied = await api('PATCH', '/api/admin/platform', {
     token: accessToken,
     body: { notice: '不该生效' },
@@ -508,7 +530,7 @@ test('运营设置：公告与维护模式可改，普通玩家无权', async ()
   const after = await api('GET', '/api/config');
   assert.equal(after.body.data.maintenance, false);
   assert.equal(after.body.data.noticeSource, 'none', '管理员清空公告后来源应为 none（不回落 env）');
-});
+}));
 test('连服 Token：未知服务器 404', async () => {
   const res = await api('POST', '/api/launch-token', {
     token: accessToken,

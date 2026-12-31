@@ -29,7 +29,7 @@ const DAY_OPTIONS = [
 /**
  * 举报处理：只看被举报那一条的快照，不读私聊上下文。
  */
-export default function AdminReports({ toast, user, onChanged }) {
+export default function AdminReports({ toast, user, caps, onChanged }) {
   const [filter, setFilter] = useState('open');
   const [data, setData] = useState({ reports: [], totals: { open: 0, resolved: 0, dismissed: 0 } });
   const [loading, setLoading] = useState(false);
@@ -40,6 +40,17 @@ export default function AdminReports({ toast, user, onChanged }) {
   const [days, setDays] = useState(7);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // 能不能处置这条工单：服务端按「能力 + 被举报人角色」判断，界面用同一份规则决定要不要显示按钮。
+  // caps 为空说明连的是老服务端（没有能力矩阵接口），按原来的样子都显示，点了才 403。
+  const canActOn = (targetRole) => {
+    if (!targetRole || targetRole === 'owner') return false;
+    if (!caps) return true;
+    if (!caps.capabilities?.includes('reports.action')) return false;
+    if (user?.role === 'ops') return Boolean(caps.limits?.opsTargetRoles?.includes(targetRole));
+    return true;
+  };
+  const canRevoke = caps ? Boolean(caps.capabilities?.includes('sanctions.revoke')) : ['admin', 'owner'].includes(user?.role);
 
   const load = useCallback(
     async (status = 'open') => {
@@ -198,7 +209,7 @@ export default function AdminReports({ toast, user, onChanged }) {
               <button type="button" className="btn" onClick={closeDetail}>
                 关闭
               </button>
-              {active.status === 'open' ? (
+              {active.status === 'open' && canActOn(active.target?.role) ? (
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => submit(action)}>
                   {busy
                     ? '提交中…'
@@ -227,7 +238,7 @@ export default function AdminReports({ toast, user, onChanged }) {
                         <b>{item.kind === 'ban' ? '封禁' : item.kind === 'mute' ? '禁言' : '警告'}</b>
                         <span>{item.reason || '未填写原因'}</span>
                         <em>{item.revokedAt ? '已撤销' : item.active ? '生效中' : '已过期'}</em>
-                        {item.active && ['admin', 'owner'].includes(user?.role) ? (
+                        {item.active && canRevoke ? (
                           <button type="button" className="link-btn" onClick={() => revoke(item.id)}>
                             撤销
                           </button>
@@ -238,7 +249,15 @@ export default function AdminReports({ toast, user, onChanged }) {
                 </div>
               ) : null}
 
-              {active.status === 'open' ? (
+              {active.status === 'open' && !canActOn(active.target?.role) ? (
+                <p className="admin-report-hint">
+                  {active.target?.role === 'owner'
+                    ? '被举报人是所有者，这份工单不能在这里处置。'
+                    : user?.role === 'ops'
+                      ? `被举报人是${roleLabel(active.target?.role)}，运营只能处理玩家或作者被举报的工单，请转给管理员。`
+                      : '当前账号没有处理举报的能力。'}
+                </p>
+              ) : active.status === 'open' ? (
                 <>
                   <div className="admin-report-actions">
                     {ACTIONS.map((item) => (

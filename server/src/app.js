@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +15,17 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
 app.use(securityHeaders);
+
+// 请求 ID：贯穿 API、Service、审计与错误响应。前端报错时把它带上，运维能直接定位到那一笔。
+// 调用方可以自己带 X-Request-Id（8~64 位字母数字与 . _ -），否则服务端生成。
+app.use((req, res, next) => {
+  const incoming = String(req.get('x-request-id') || '').trim();
+  const id = /^[A-Za-z0-9._-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
+  req.requestId = id;
+  res.setHeader('X-Request-Id', id);
+  next();
+});
+
 app.use(express.json({ limit: '32kb' }));
 
 // 平台接口大多是 JSON，成员名单/状态每秒轮询；gzip 能把 12KB 的名单压到 6.8KB，
@@ -58,6 +70,7 @@ app.use('/api', require('./routes/launchReport'));
 app.use('/api', require('./routes/servers'));
 app.use('/api', require('./routes/plugins'));
 app.use('/api', require('./routes/assets'));
+app.use('/api', require('./routes/assetsAdmin'));
 app.use('/api', require('./routes/admin'));
 app.use('/api', require('./routes/presence'));
 app.use('/api', require('./routes/members'));
@@ -170,6 +183,30 @@ app.use(
     },
   })
 );
+
+// 管理台（值班台）：与 API 同源的静态单页应用。
+// 页面本身不含任何数据，鉴权全靠 Bearer JWT（前端不带 Cookie），接口各自按能力守卫。
+const adminConsole = require('./lib/adminConsole');
+if (adminConsole.isAvailable()) {
+  const adminDir = adminConsole.adminWebDir();
+  // 只给「没有结尾斜杠」的那个地址补斜杠。Express 默认不区分结尾斜杠，
+  // 写成 '/admin' 会把 '/admin/' 也接走，结果页面自己跳自己（ERR_TOO_MANY_REDIRECTS）。
+  app.get(/^\/admin$/, (req, res) => res.redirect('/admin/'));
+  app.use(
+    '/admin',
+    express.static(adminDir, {
+      index: false,
+      maxAge: '5m',
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+      },
+    })
+  );
+  app.get('/admin/*', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(adminDir, 'index.html'));
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);

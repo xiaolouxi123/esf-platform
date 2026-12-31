@@ -772,6 +772,17 @@ async function runPrecheck(conn, file) {
 }
 
 async function main() {
+  // sql/001…047 里写死了 USE esf_platform：迁移链只能落在名为 esf_platform 的库上。
+  // 换个 DB_NAME 只会让「登记 / 复核」对着一个空库跑，而表全建进了 esf_platform，
+  // 复核必然报「对象不存在」——更糟的是它会顺手把现有 esf_platform 重新执行一遍。
+  if (env.db.name !== 'esf_platform') {
+    throw new Error(
+      '迁移链写死了库名 esf_platform（sql/001…047 里的 USE），当前 DB_NAME=' +
+        env.db.name +
+        '；请改 .env，或在独立实例上用 esf_platform 演练（见 scripts/verify-migrations.cjs）。'
+    );
+  }
+
   const conn = await mysql.createConnection(rootConnectionOptions());
 
   try {
@@ -987,6 +998,65 @@ async function main() {
     //     这里立刻补签回去。过程级授权单独一步、紧贴重建，
     //     中间不夹其它耗时操作，窗口最小。
     await grantAmxxPrivileges(conn, { includeRoutines: true });
+
+    // 1.7 版本记录种子：releases 表为空时，从客户端打包的 releases.json 导入一次。
+    //     线上只部署服务端 bundle 时找不到这个文件，就跳过，之后由管理台维护。
+    //     只在表为空时导入，不会覆盖管理台改过的记录。
+    const seedReleases = async () => {
+      try {
+        const [[count]] = await conn.query('SELECT COUNT(*) AS c FROM releases');
+        if (Number(count.c) > 0) return;
+        const jsonPath = path.join(__dirname, '..', '..', 'esf-launcher', 'src', 'data', 'releases.json');
+        if (!fs.existsSync(jsonPath)) return;
+        const list = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+        if (!Array.isArray(list) || !list.length) return;
+
+        const [[latestRow]] = await conn.query(
+          "SELECT setting_value FROM platform_settings WHERE setting_key = 'release_latest_version' LIMIT 1"
+        );
+        const latestVersion = (latestRow && latestRow.setting_value) || env.latestVersion || list[0].version;
+
+        for (const item of list) {
+          if (!item || !item.version) continue;
+          await conn.query(
+            `INSERT IGNORE INTO releases (version, released_at, summary, notes, status, is_latest)
+             VALUES (?, ?, ?, ?, 'published', ?)`,
+            [
+              String(item.version),
+              String(item.date || '1970-01-01').slice(0, 10),
+              String(item.summary || '').slice(0, 300),
+              JSON.stringify(Array.isArray(item.items) ? item.items : []),
+              String(item.version) === String(latestVersion) ? 1 : 0,
+            ]
+          );
+        }
+        log(`已导入 ${list.length} 条版本记录`);
+      } catch (err) {
+        log(`版本记录导入跳过：${err.message}`);
+      }
+    };
+    await seedReleases();
+
+    // 1.8 公告基线：notice_history 为空时，把当前公告与维护模式记成第一条历史。
+    //     历史每行记的是「改完之后的状态」，没有基线的话，第一次改动之后就没法回滚到部署前的样子。
+    const seedNoticeBaseline = async () => {
+      try {
+        const [[count]] = await conn.query('SELECT COUNT(*) AS c FROM notice_history');
+        if (Number(count.c) > 0) return;
+        const [rows] = await conn.query(
+          "SELECT setting_key, setting_value FROM platform_settings WHERE setting_key IN ('notice','maintenance','maintenance_text')"
+        );
+        const map = Object.fromEntries(rows.map((row) => [row.setting_key, row.setting_value]));
+        await conn.query(
+          'INSERT INTO notice_history (notice, maintenance, maintenance_text, note, actor_name) VALUES (?, ?, ?, ?, ?)',
+          [map.notice || '', map.maintenance === '1' ? 1 : 0, map.maintenance_text || null, '部署值班台时的基线', 'system']
+        );
+        log('已写入公告基线历史');
+      } catch (err) {
+        log('公告基线写入跳过：' + err.message);
+      }
+    };
+    await seedNoticeBaseline();
 
     // 2. 结构演进（给老库补列）
     //

@@ -10,7 +10,29 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { q, one, ping, close } = require('../src/db');
+const { q, one, ping, close, getConnection } = require('../src/db');
+
+// 057 现在和 056 一样带 information_schema 守卫（旧表不存在就 DO 0），文件里是多条语句。
+// 这里按 migrate 的方式逐条执行：同一条连接上 SET → PREPARE → EXECUTE → DEALLOCATE，
+// 取 EXECUTE（真正执行 UPDATE 的那一条）的结果。
+async function runMigrationFile(sql) {
+  const conn = await getConnection();
+  try {
+    let updated = { affectedRows: 0 };
+    const statements = sql
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    for (const statement of statements) {
+      const [result] = await conn.query(statement);
+      if (/^(EXECUTE|UPDATE)\b/i.test(statement)) updated = result;
+    }
+    return updated;
+  } finally {
+    conn.release();
+  }
+}
+
 
 const sqlPath = path.join(__dirname, '..', 'sql', '057_ranked_2v2_initial_rating.sql');
 const updateSql = fs.readFileSync(sqlPath, 'utf8')
@@ -93,7 +115,7 @@ after(async () => {
 
 test('057：只重置 056 抄到 2v2 的旧 1v1 快照，真实 2v2 战绩受保护', async () => {
   const [copy, real, fresh, changed, oneChanged] = ids;
-  const result = await q(updateSql);
+  const result = await runMigrationFile(updateSql);
   assert.equal(Number(result.affectedRows), 2, '应只更新 copy 与 oneChanged 两行');
 
   assert.deepEqual((await readProfiles(copy))['2v2'], [1000, 0, 0, 0]);
@@ -108,7 +130,7 @@ test('057：只重置 056 抄到 2v2 的旧 1v1 快照，真实 2v2 战绩受保
   const legacy = await one('SELECT rating, wins, losses, matches FROM ranked_profiles WHERE user_id = ?', [copy]);
   assert.deepEqual([legacy.rating, legacy.wins, legacy.losses, legacy.matches], [870, 2, 7, 9], '旧表快照不得被改');
 
-  const again = await q(updateSql);
+  const again = await runMigrationFile(updateSql);
   assert.equal(Number(again.affectedRows), 0, '重复执行必须幂等');
   assert.deepEqual((await readProfiles(copy))['2v2'], [1000, 0, 0, 0]);
   assert.deepEqual((await readProfiles(real))['2v2'], [1125, 3, 1, 4]);
@@ -175,7 +197,7 @@ test('057 属性：随机旧快照/2v2战绩组合下，仅符合迁移指纹的
     if (c.legacy && !c.has2v2 && t && !isDefault(t) && sameTuple(t, c.legacy)) expected.add(c.id);
   }
   assert.equal(expected.size, 12, '应覆盖 4 类可重置情形 × 4 个样本');
-  await q(updateSql);
+  await runMigrationFile(updateSql);
   const after = await snapshot();
   for (const c of cases) {
     for (const mode of ['1v1', '2v2']) {
@@ -187,6 +209,6 @@ test('057 属性：随机旧快照/2v2战绩组合下，仅符合迁移指纹的
   assert.deepEqual(await legacySnap(), legacyBefore, '旧 ranked_profiles 快照必须原封不动');
   const actualChanged = cases.filter((c) => !sameTuple(before.get(c.id + '|2v2'), after.get(c.id + '|2v2'))).map((c) => c.id).sort((a, b) => a - b);
   assert.deepEqual(actualChanged, [...expected].sort((a, b) => a - b));
-  await q(updateSql);
+  await runMigrationFile(updateSql);
   assert.deepEqual(await snapshot(), after, '重复执行幂等：整张样本快照不变');
 });

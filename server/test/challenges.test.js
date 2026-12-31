@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 
 const app = require('../src/app');
 const { q, one, ping, close } = require('../src/db');
+const serversCache = require('../src/services/serversCache');
 
 const stamp = Date.now().toString(36);
 const password = 'ChallengePass_1';
@@ -105,9 +106,14 @@ test('收藏服务器：未登录 401，登录后全量同步和增删', async (
   assert.deepEqual(remove.body.data.serverKeys, []);
 });
 
-test('管理台服务器：普通玩家 403，所有者可新增和修改', async () => {
+test('管理台服务器：普通玩家 403，所有者可新增和修改，并立即清除大厅缓存', async () => {
   const denied = await api('GET', '/api/admin/servers', { token: tokens[1] });
   assert.equal(denied.status, 403);
+
+  serversCache.clear();
+  const before = await api('GET', '/api/servers', { token: tokens[1] });
+  assert.equal(before.status, 200, JSON.stringify(before.body));
+  assert.equal(before.body.data.servers.some((item) => item.serverKey === adminKey), false);
 
   const created = await api('POST', '/api/admin/servers', {
     token: tokens[0],
@@ -124,6 +130,10 @@ test('管理台服务器：普通玩家 403，所有者可新增和修改', asyn
   assert.equal(created.status, 201, JSON.stringify(created.body));
   assert.equal(created.body.data.server.serverKey, adminKey);
 
+  const afterCreate = await api('GET', '/api/servers', { token: tokens[1] });
+  assert.equal(afterCreate.status, 200, JSON.stringify(afterCreate.body));
+  assert.equal(afterCreate.body.data.servers.some((item) => item.serverKey === adminKey), true);
+
   const patched = await api('PATCH', `/api/admin/servers/${adminKey}`, {
     token: tokens[0],
     body: { name: '测试约战服 2', enabled: false },
@@ -131,6 +141,10 @@ test('管理台服务器：普通玩家 403，所有者可新增和修改', asyn
   assert.equal(patched.status, 200, JSON.stringify(patched.body));
   assert.equal(patched.body.data.server.name, '测试约战服 2');
   assert.equal(patched.body.data.server.enabled, false);
+
+  const afterPatch = await api('GET', '/api/servers', { token: tokens[1] });
+  assert.equal(afterPatch.status, 200, JSON.stringify(afterPatch.body));
+  assert.equal(afterPatch.body.data.servers.some((item) => item.serverKey === adminKey), false);
 });
 
 test('约战：建房、邀请、接受、准备、开赛、关闭', async () => {

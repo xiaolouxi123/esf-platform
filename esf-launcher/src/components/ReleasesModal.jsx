@@ -13,16 +13,16 @@ const compareVersion = (a, b) => {
   return 0;
 };
 
-const SORTED = [...releases].sort((a, b) => compareVersion(b.version, a.version));
-
 /**
  * 版本记录：按版本倒序列出每次更新改了什么。
- * 数据来自 src/data/releases.json（随构建发布），不依赖后端。
+ * 优先读平台的 GET /api/releases（值班台里维护的那份），读不到或为空时
+ * 回落到 src/data/releases.json（随构建发布），两边不会因为先后发版而打架。
  * 外壳走共用浮层原语 Sheet（md 档），只换外壳。
  */
 export default function ReleasesModal({ currentVersion = '', onClose }) {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(SORTED[0]?.version || '');
+  const [active, setActive] = useState('');
+  const [remote, setRemote] = useState(null);
   const searchRef = useRef(null);
 
   // Esc 关闭交给 Sheet 原语，这里只保留搜索框自动聚焦
@@ -30,25 +30,42 @@ export default function ReleasesModal({ currentVersion = '', onClose }) {
     searchRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    let alive = true;
+    window.electronAPI?.releases?.()
+      .then((data) => {
+        if (alive && Array.isArray(data?.releases) && data.releases.length) setRemote(data.releases);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const sorted = useMemo(() => {
+    const source = remote && remote.length ? remote : releases;
+    return [...source].sort((a, b) => compareVersion(b.version, a.version));
+  }, [remote]);
+
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return SORTED;
-    return SORTED.filter((release) => {
+    if (!keyword) return sorted;
+    return sorted.filter((release) => {
       if (`v${release.version}`.includes(keyword)) return true;
-      if (release.date.includes(keyword)) return true;
+      if ((release.date || '').includes(keyword)) return true;
       if ((release.summary || '').toLowerCase().includes(keyword)) return true;
-      return release.items.some((item) => item.toLowerCase().includes(keyword));
+      return (release.items || []).some((item) => item.toLowerCase().includes(keyword));
     });
-  }, [query]);
+  }, [query, sorted]);
 
   const selected = useMemo(
     () => filtered.find((release) => release.version === active) || filtered[0] || null,
     [filtered, active]
   );
 
-  const total = SORTED.length;
-  const oldest = SORTED[total - 1]?.version || '';
-  const hasCurrent = SORTED.some((release) => release.version === currentVersion);
+  const total = sorted.length;
+  const oldest = sorted[total - 1]?.version || '';
+  const hasCurrent = sorted.some((release) => release.version === currentVersion);
 
   const badgeOf = (release, index) => {
     if (hasCurrent && release.version === currentVersion) return '当前';
@@ -63,7 +80,7 @@ export default function ReleasesModal({ currentVersion = '', onClose }) {
       className="release-modal"
       eyebrow="CHANGELOG · 版本记录"
       title="版本记录"
-      subtitle={`从 v${oldest} 到 v${SORTED[0]?.version}，共 ${total} 个版本，只保留每次更新真正改了什么。`}
+      subtitle={`从 v${oldest} 到 v${sorted[0]?.version}，共 ${total} 个版本，只保留每次更新真正改了什么。`}
       onClose={onClose}
     >
       <div className="release-body">
@@ -82,7 +99,7 @@ export default function ReleasesModal({ currentVersion = '', onClose }) {
           <div className="release-list" role="listbox" aria-label="版本列表">
             {filtered.map((release) => {
               const isActive = selected && release.version === selected.version;
-              const badge = badgeOf(release, SORTED.indexOf(release));
+              const badge = badgeOf(release, sorted.indexOf(release));
               return (
                 <button
                   key={release.version}
@@ -111,18 +128,20 @@ export default function ReleasesModal({ currentVersion = '', onClose }) {
                 {hasCurrent && currentVersion === selected.version && (
                   <em className="release-current">当前版本</em>
                 )}
-                {!hasCurrent && selected.version === SORTED[0]?.version && (
+                {!hasCurrent && selected.version === sorted[0]?.version && (
                   <em className="release-current">最新版本</em>
                 )}
               </div>
               {selected.summary && <p className="release-summary">{selected.summary}</p>}
               <ul className="release-points">
-                {selected.items.map((item) => (
+                {(selected.items || []).map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
               <p className="release-note">
-                版本记录随安装包一起发布；更早的改动只保留摘要。
+                {remote
+                  ? '版本记录来自平台服务，由值班台维护；安装包里另有一份作兜底。'
+                  : '版本记录随安装包一起发布；更早的改动只保留摘要。'}
               </p>
             </>
           ) : (

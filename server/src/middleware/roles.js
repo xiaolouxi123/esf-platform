@@ -28,22 +28,28 @@ const isStaff = (user) => Boolean(user && ['ops', 'admin', 'owner'].includes(use
 
 /** 角色守卫：传入允许的角色；也可以用 rank 做「至少某级」 */
 function requireRole(...roles) {
-  return (req, res, next) => {
+  function roleGuard(req, res, next) {
     if (!req.user || !roles.includes(req.user.role)) {
       return next(forbidden('没有权限执行该操作'));
     }
     next();
-  };
+  }
+  roleGuard.guard = 'role';
+  roleGuard.roles = roles;
+  return roleGuard;
 }
 
 /** 至少达到某个级别（例如 atLeast('admin') 允许 admin 与 owner） */
 function requireAtLeast(minRole) {
-  return (req, res, next) => {
+  function rankGuard(req, res, next) {
     if (!req.user || rankOf(req.user.role) < rankOf(minRole)) {
       return next(forbidden('权限不足'));
     }
     next();
-  };
+  }
+  rankGuard.guard = 'role';
+  rankGuard.minRole = minRole;
+  return rankGuard;
 }
 
 module.exports = { ROLES, RANK, rankOf, requireRole, requireAtLeast, isOwner, isAdmin, isStaff };
